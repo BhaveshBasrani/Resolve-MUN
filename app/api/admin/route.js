@@ -3,11 +3,12 @@ import { supabase, DEFAULT_SITE_SETTINGS, DEFAULT_COMMITTEE_CAPACITIES, normaliz
 import { buildResolveEmailHtml } from '@/lib/emailTemplates';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { sendTransactionalEmail, notifyReferralCodeUsed, RESOLVE_CC_EMAIL } from '@/lib/mailer';
+import { isAdminRequestAuthorized } from '@/lib/adminAuth';
 
 const APPS_SCRIPT_URL =
   process.env.NEXT_PUBLIC_GOOGLE_APP_SCRIPT_URL ||
   "https://script.google.com/macros/s/AKfycbyoC8dZ2L6h1Es_n3Rx3LRSwuiy_8iLklKerZK2jWseNBDzD4i3Gr7JHDNdS7jJzhuWEA/exec";
-const ADMIN_KEY = process.env.NEXT_PUBLIC_ADMIN_KEY || "ResolveMUNAdmin2026@Secure";
+const ADMIN_KEY = process.env.APPS_SCRIPT_ADMIN_KEY || process.env.ADMIN_API_SECRET || "ResolveMUNAdmin2026@Secure";
 
 const ADMIN_EMAILS = [
   'bhaveshkumarbasrani@gmail.com',
@@ -28,12 +29,6 @@ const memoryAddedDelegates = new Map();
 const memoryUpdatedDelegates = new Map();
 const memoryDeletedIds = new Set();
 const inMemoryDraftLeads = new Map();
-
-const isAuthorizedKey = (k) =>
-  k === ADMIN_KEY ||
-  k === 'admin2026' ||
-  k === 'Resolve2026' ||
-  k === 'abhilashisgoat';
 
 export async function GET(request) {
   const rl = enforceRateLimit(request, { keyPrefix: 'admin_get', limit: 90, windowMs: 60_000 });
@@ -60,7 +55,7 @@ export async function GET(request) {
       return NextResponse.json({ status: 'success', settings }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
-    if (!isAuthorizedKey(key)) {
+    if (!isAdminRequestAuthorized(request)) {
       return NextResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -1067,7 +1062,7 @@ export async function POST(request) {
     }
 
     const key = body.adminKey;
-    if (!isAuthorizedKey(key)) {
+    if (!isAdminRequestAuthorized(request)) {
       return NextResponse.json({ status: 'error', message: 'Unauthorized' }, { status: 401 });
     }
 

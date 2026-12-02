@@ -23,7 +23,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-const ADMIN_KEY = process.env.NEXT_PUBLIC_ADMIN_KEY || "ResolveMUNAdmin2026@Secure";
+
 
 function normalizePassId(str) {
   return String(str || "")
@@ -100,14 +100,12 @@ export default function UltraFastEntranceScanner() {
   const badgeTimerRef = useRef(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedAuth = sessionStorage.getItem("resolve_scan_auth");
-      const adminAuth = localStorage.getItem("resolve_admin_key");
-      const adminUnlocked = sessionStorage.getItem("resolve_admin_unlocked");
-      if (savedAuth === "true" || adminAuth === "abhilashisgoat" || adminUnlocked === "true") {
-        setIsAuthenticated(true);
-      }
-    }
+    fetch("/api/admin/auth", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.authenticated) setIsAuthenticated(true);
+      })
+      .catch(() => { });
   }, []);
 
   const playChime = useCallback(
@@ -162,7 +160,7 @@ export default function UltraFastEntranceScanner() {
           osc.start(now);
           osc.stop(now + 0.22);
         }
-      } catch (_) {}
+      } catch (_) { }
     },
     [soundEnabled]
   );
@@ -170,7 +168,7 @@ export default function UltraFastEntranceScanner() {
   const fetchRoster = useCallback(async () => {
     setIsLoadingRoster(true);
     try {
-      const res = await fetch(`/api/admin/?adminKey=abhilashisgoat&refresh=true`);
+      const res = await fetch(`/api/admin?refresh=true`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         const regs = (data.registrations || []).map((d) => ({
@@ -289,8 +287,8 @@ export default function UltraFastEntranceScanner() {
                 ? "LUMEN DELEGATE — NO TRANSPORT INCLUDED (SELF COMMUTE)"
                 : "NO TRANSPORT PASS — SELF COMMUTE OPTED"
               : alreadyBoarded
-              ? `Repeat scan · Already boarded bus for ${selectedDay}`
-              : `Bus Boarding Authorized: ${matched.fullName}`,
+                ? `Repeat scan · Already boarded bus for ${selectedDay}`
+                : `Bus Boarding Authorized: ${matched.fullName}`,
           };
 
           setActiveBadge(badgeData);
@@ -305,7 +303,7 @@ export default function UltraFastEntranceScanner() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   action: "RECORD_CHECK_IN",
-                  adminKey: "abhilashisgoat",
+
                   scanMode: "BUS",
                   delegateId: matched.regId || matched.id,
                   fullName: matched.fullName,
@@ -314,7 +312,7 @@ export default function UltraFastEntranceScanner() {
                   day: selectedDay,
                   actionType: actionType,
                 }),
-              }).catch(() => {});
+              }).catch(() => { });
             }
           }
         } else {
@@ -339,8 +337,8 @@ export default function UltraFastEntranceScanner() {
             message: isPayUnverified
               ? `Payment ${matched.paymentStatus || "Pending"} — Verify at Desk`
               : alreadyCheckedIn
-              ? `Repeat scan · Already checked in for ${selectedDay}`
-              : `${actionType === "ENTRY" ? "Checked in" : "Checked out"}: ${matched.fullName}`,
+                ? `Repeat scan · Already checked in for ${selectedDay}`
+                : `${actionType === "ENTRY" ? "Checked in" : "Checked out"}: ${matched.fullName}`,
           };
 
           setActiveBadge(badgeData);
@@ -355,7 +353,7 @@ export default function UltraFastEntranceScanner() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   action: "RECORD_CHECK_IN",
-                  adminKey: "abhilashisgoat",
+
                   scanMode: "GATE",
                   delegateId: matched.regId || matched.id,
                   fullName: matched.fullName,
@@ -364,7 +362,7 @@ export default function UltraFastEntranceScanner() {
                   day: selectedDay,
                   actionType: actionType,
                 }),
-              }).catch(() => {});
+              }).catch(() => { });
             }
           }
         }
@@ -501,7 +499,7 @@ export default function UltraFastEntranceScanner() {
         videoRef.current.srcObject = stream;
         videoRef.current.setAttribute("playsinline", "true");
         setCameraActive(true);
-        await videoRef.current.play().catch(() => {});
+        await videoRef.current.play().catch(() => { });
       }
     } catch (_) {
       setCameraError("Camera permission denied or camera unavailable on this device.");
@@ -521,21 +519,25 @@ export default function UltraFastEntranceScanner() {
     return () => stopCameraStream();
   }, [stopCameraStream]);
 
-  const handleAuthSubmit = (e) => {
+  const handleAuthSubmit = async (e) => {
     e.preventDefault();
     const clean = passkey.trim();
-    if (
-      clean === "abhilashisgoat" ||
-      clean === "2026" ||
-      clean === "admin2026" ||
-      clean === "Resolve2026" ||
-      clean === ADMIN_KEY
-    ) {
-      setIsAuthenticated(true);
-      setAuthError("");
-      sessionStorage.setItem("resolve_scan_auth", "true");
-    } else {
-      setAuthError("Incorrect Secretariat passcode.");
+    setAuthError("");
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "password", email: "scanner@resolvemun.in", password: clean }),
+      });
+      const json = await res.json();
+      if (res.ok && json.authenticated) {
+        setIsAuthenticated(true);
+        setPasskey("");
+      } else {
+        setAuthError(json.message || "Incorrect Secretariat passcode.");
+      }
+    } catch (_) {
+      setAuthError("Network error verifying passcode.");
     }
   };
 
@@ -545,8 +547,8 @@ export default function UltraFastEntranceScanner() {
         ? "busDay2"
         : "busDay1"
       : selectedDay === "Day 2"
-      ? "checkInDay2"
-      : "checkInDay1";
+        ? "checkInDay2"
+        : "checkInDay1";
   const checkedCount = delegatesList.filter((d) => d[dayKey] === "Present").length;
   const busEligibleCount = delegatesList.filter(
     (d) =>
@@ -685,11 +687,10 @@ export default function UltraFastEntranceScanner() {
               setScanMode("GATE");
               setActiveBadge(null);
             }}
-            className={`h-10 rounded-md text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors ${
-              scanMode === "GATE"
-                ? "bg-white text-black"
-                : "bg-black text-zinc-400 hover:text-white"
-            }`}
+            className={`h-10 rounded-md text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors ${scanMode === "GATE"
+              ? "bg-white text-black"
+              : "bg-black text-zinc-400 hover:text-white"
+              }`}
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Gate Entry Scanner</span>
@@ -700,11 +701,10 @@ export default function UltraFastEntranceScanner() {
               setScanMode("BUS");
               setActiveBadge(null);
             }}
-            className={`h-10 rounded-md text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors ${
-              scanMode === "BUS"
-                ? "bg-white text-black"
-                : "bg-black text-zinc-400 hover:text-white"
-            }`}
+            className={`h-10 rounded-md text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors ${scanMode === "BUS"
+              ? "bg-white text-black"
+              : "bg-black text-zinc-400 hover:text-white"
+              }`}
           >
             <Bus className="w-4 h-4" />
             <span>Bus / Transport Scanner ({busEligibleCount})</span>
@@ -756,11 +756,10 @@ export default function UltraFastEntranceScanner() {
                     key={d.id}
                     type="button"
                     onClick={() => setSelectedDay(d.id)}
-                    className={`h-8 px-3 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                      selectedDay === d.id
-                        ? "bg-white text-black font-semibold"
-                        : "bg-black text-zinc-400 border border-[#262626] hover:text-white"
-                    }`}
+                    className={`h-8 px-3 rounded-md text-xs font-medium cursor-pointer transition-colors ${selectedDay === d.id
+                      ? "bg-white text-black font-semibold"
+                      : "bg-black text-zinc-400 border border-[#262626] hover:text-white"
+                      }`}
                   >
                     {d.label}
                   </button>
@@ -771,22 +770,20 @@ export default function UltraFastEntranceScanner() {
                 <button
                   type="button"
                   onClick={() => setActionType("ENTRY")}
-                  className={`h-8 px-3 rounded-md text-xs font-semibold cursor-pointer ${
-                    actionType === "ENTRY"
-                      ? "bg-white text-black"
-                      : "bg-black text-zinc-400 border border-[#262626]"
-                  }`}
+                  className={`h-8 px-3 rounded-md text-xs font-semibold cursor-pointer ${actionType === "ENTRY"
+                    ? "bg-white text-black"
+                    : "bg-black text-zinc-400 border border-[#262626]"
+                    }`}
                 >
                   {scanMode === "BUS" ? "Board Bus" : "Check-In"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setActionType("EXIT")}
-                  className={`h-8 px-3 rounded-md text-xs font-semibold cursor-pointer ${
-                    actionType === "EXIT"
-                      ? "bg-white text-black"
-                      : "bg-black text-zinc-400 border border-[#262626]"
-                  }`}
+                  className={`h-8 px-3 rounded-md text-xs font-semibold cursor-pointer ${actionType === "EXIT"
+                    ? "bg-white text-black"
+                    : "bg-black text-zinc-400 border border-[#262626]"
+                    }`}
                 >
                   {scanMode === "BUS" ? "De-Board" : "Check-Out"}
                 </button>
@@ -932,15 +929,14 @@ export default function UltraFastEntranceScanner() {
               {activeBadge ? (
                 <div className="my-auto py-3 space-y-2.5 text-center">
                   <div
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono font-bold uppercase tracking-wider ${
-                      activeBadge.status === "AUTHORIZED" || activeBadge.status === "BUS_AUTHORIZED"
-                        ? activeBadge.isRepeat
-                          ? "border border-white/30 bg-white/10 text-white"
-                          : "bg-white text-black"
-                        : activeBadge.status === "PAYMENT_UNVERIFIED"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono font-bold uppercase tracking-wider ${activeBadge.status === "AUTHORIZED" || activeBadge.status === "BUS_AUTHORIZED"
+                      ? activeBadge.isRepeat
+                        ? "border border-white/30 bg-white/10 text-white"
+                        : "bg-white text-black"
+                      : activeBadge.status === "PAYMENT_UNVERIFIED"
                         ? "border border-amber-500/40 bg-amber-500/10 text-amber-300"
                         : "border border-red-500/40 bg-red-500/10 text-red-300"
-                    }`}
+                      }`}
                   >
                     {activeBadge.status === "AUTHORIZED" || activeBadge.status === "BUS_AUTHORIZED" ? (
                       <CheckCircle2 className="h-3.5 w-3.5" />
@@ -953,14 +949,14 @@ export default function UltraFastEntranceScanner() {
                           ? "ALREADY BOARDED BUS"
                           : "BUS BOARDING AUTHORIZED"
                         : activeBadge.status === "NO_TRANSPORT"
-                        ? "NO TRANSPORT PASS (SELF COMMUTE)"
-                        : activeBadge.status === "AUTHORIZED"
-                        ? activeBadge.isRepeat
-                          ? "ALREADY CHECKED IN"
-                          : "ADMISSION CONFIRMED"
-                        : activeBadge.status === "PAYMENT_UNVERIFIED"
-                        ? "PAYMENT NOT VERIFIED"
-                        : "UNRECOGNIZED PASS"}
+                          ? "NO TRANSPORT PASS (SELF COMMUTE)"
+                          : activeBadge.status === "AUTHORIZED"
+                            ? activeBadge.isRepeat
+                              ? "ALREADY CHECKED IN"
+                              : "ADMISSION CONFIRMED"
+                            : activeBadge.status === "PAYMENT_UNVERIFIED"
+                              ? "PAYMENT NOT VERIFIED"
+                              : "UNRECOGNIZED PASS"}
                     </span>
                   </div>
 
@@ -1045,38 +1041,36 @@ export default function UltraFastEntranceScanner() {
                         </div>
                         <div className="text-[11px] font-mono text-zinc-400 truncate mt-0.5">
                           {s.delegate
-                            ? `${s.delegate.regId} · ${
-                                s.mode === "BUS"
-                                  ? `Bus: ${s.delegate.transport || "No"}`
-                                  : s.delegate.allocatedCommittee || "Unassigned"
-                              }`
+                            ? `${s.delegate.regId} · ${s.mode === "BUS"
+                              ? `Bus: ${s.delegate.transport || "No"}`
+                              : s.delegate.allocatedCommittee || "Unassigned"
+                            }`
                             : "Unrecognized credential"}
                         </div>
                       </div>
                       <span
-                        className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded uppercase shrink-0 ${
-                          s.status === "AUTHORIZED" || s.status === "BUS_AUTHORIZED"
-                            ? s.isRepeat
-                              ? "border border-white/25 text-zinc-300"
-                              : "bg-white text-black"
-                            : s.status === "PAYMENT_UNVERIFIED"
+                        className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded uppercase shrink-0 ${s.status === "AUTHORIZED" || s.status === "BUS_AUTHORIZED"
+                          ? s.isRepeat
+                            ? "border border-white/25 text-zinc-300"
+                            : "bg-white text-black"
+                          : s.status === "PAYMENT_UNVERIFIED"
                             ? "border border-amber-500/40 text-amber-300"
                             : "border border-red-500/40 text-red-400"
-                        }`}
+                          }`}
                       >
                         {s.status === "BUS_AUTHORIZED"
                           ? s.isRepeat
                             ? "REPEAT"
                             : "BUS OK"
                           : s.status === "NO_TRANSPORT"
-                          ? "NO BUS"
-                          : s.status === "AUTHORIZED"
-                          ? s.isRepeat
-                            ? "REPEAT"
-                            : "OK"
-                          : s.status === "PAYMENT_UNVERIFIED"
-                          ? "UNPAID"
-                          : "FAIL"}
+                            ? "NO BUS"
+                            : s.status === "AUTHORIZED"
+                              ? s.isRepeat
+                                ? "REPEAT"
+                                : "OK"
+                              : s.status === "PAYMENT_UNVERIFIED"
+                                ? "UNPAID"
+                                : "FAIL"}
                       </span>
                     </div>
                   ))

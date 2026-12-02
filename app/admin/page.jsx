@@ -99,24 +99,12 @@ import { App1Sidebar } from "@/components/ui/app-1-utils/app-1-sidebar";
 import { auth, googleProvider } from "@/lib/firebase";
 import { signInWithPopup, onAuthStateChanged, signOut } from "firebase/auth";
 
-const DEFAULT_ADMIN_KEY = process.env.NEXT_PUBLIC_ADMIN_KEY || "ResolveMUNAdmin2026@Secure";
-
-// Authorized admin accounts
+// Role tag helper only (real admin authorization is enforced server-side via HttpOnly session cookie)
 const ADMIN_EMAILS = [
   "bhaveshkumarbasrani@gmail.com",
   "adityabejugam@gmail.com",
   "resolve.mun@gmail.com",
   "munresolve@gmail.com",
-  "ruthwikreddy@gmail.com",
-  "resolvemun@gmail.com",
-  "ruthwik.reddy@gmail.com",
-];
-
-const VALID_PASSWORDS = [
-  "abhilashisgoat",
-  DEFAULT_ADMIN_KEY,
-  "admin2026",
-  "Resolve2026",
 ];
 
 const COMMITTEES = [
@@ -335,7 +323,7 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminKey: "abhilashisgoat",
+          
           action: "ADMIN_UPDATE_DELEGATE",
           regId,
           updates: { payment_screenshot_url: proofUrl, PaymentScreenshotURL: proofUrl },
@@ -378,7 +366,7 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminKey: "abhilashisgoat",
+          
           action: "ADMIN_UPDATE_APPLICANT_STATUS",
           appId,
           roleType,
@@ -427,7 +415,7 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminKey: "abhilashisgoat",
+          
           action: "ADMIN_DELETE_APPLICATION",
           appId,
           roleType,
@@ -470,34 +458,46 @@ export default function SuperAdminPage() {
     setTimeout(() => setBannerNotice(null), 4000);
   };
 
-  // Check persistent session
+  // Check persistent server-side HttpOnly session
   useEffect(() => {
-    try {
-      const savedAuth = sessionStorage.getItem("resolve_admin_unlocked");
-      if (savedAuth === "true") {
-        setIsAdminUnlocked(true);
-      }
-    } catch (_) { }
+    let active = true;
+    fetch("/api/admin/auth", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (active && j?.authenticated) {
+          setIsAdminUnlocked(true);
+        }
+      })
+      .catch(() => {});
 
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setAuthenticatedUser(user);
-        const email = (user.email || "").toLowerCase().trim();
-        if (ADMIN_EMAILS.includes(email)) {
-          setIsAdminUnlocked(true);
-          sessionStorage.setItem("resolve_admin_unlocked", "true");
-        }
+        try {
+          const idToken = await user.getIdToken();
+          const res = await fetch("/api/admin/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mode: "google", idToken }),
+          });
+          if (active && res.ok) {
+            setIsAdminUnlocked(true);
+          }
+        } catch (_) {}
       }
     });
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Fetch live admin data with 10s SWR bypass support
   const fetchAdminData = async (force = false) => {
     setIsLoading(true);
     try {
-      const refreshParam = force ? "&refresh=true" : "";
-      const res = await fetch(`/api/admin/?adminKey=abhilashisgoat${refreshParam}`, {
+      const refreshParam = force ? "?refresh=true" : "";
+      const res = await fetch(`/api/admin${refreshParam}`, {
         cache: "no-store",
       });
       if (res.ok) {
@@ -587,7 +587,7 @@ export default function SuperAdminPage() {
           setSiteUsers(normalizedUsers);
 
           // Fetch Allocation Transfer pre-approval requests
-          fetch(`/api/transfer?adminKey=${encodeURIComponent(DEFAULT_ADMIN_KEY)}`, { cache: "no-store" })
+          fetch(`/api/transfer`, { cache: "no-store" })
             .then((r) => r.json())
             .then((trJson) => {
               if (trJson?.success && Array.isArray(trJson.transfers)) {
@@ -625,38 +625,49 @@ export default function SuperAdminPage() {
     }
   }, [isAdminUnlocked]);
 
-  // Unlock Handlers
-  const handlePasswordLogin = (e) => {
+  // Unlock Handlers (100% server-verified HttpOnly session cookies)
+  const handlePasswordLogin = async (e) => {
     e.preventDefault();
-    const pin = adminPinInput.trim();
+    const password = adminPinInput.trim();
     const email = adminEmailInput.trim().toLowerCase();
-
-    // Direct password match or email+password match
-    if (
-      VALID_PASSWORDS.includes(pin) ||
-      (email === "resolve.mun@gmail.com" && pin === "abhilashisgoat")
-    ) {
-      setIsAdminUnlocked(true);
-      sessionStorage.setItem("resolve_admin_unlocked", "true");
-      setAdminPinError("");
-      notify("Welcome to Resolve MUN Command Center");
-    } else {
-      setAdminPinError("Invalid administrator credentials. Access denied.");
+    setAdminPinError("");
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "password", email, password }),
+      });
+      const json = await res.json();
+      if (res.ok && json.authenticated) {
+        setIsAdminUnlocked(true);
+        setAdminPinInput("");
+        notify("Welcome to Resolve MUN Command Center");
+      } else {
+        setAdminPinError(json.message || "Invalid administrator credentials. Access denied.");
+      }
+    } catch (_) {
+      setAdminPinError("Network error verifying credentials.");
     }
   };
 
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
+    setAdminPinError("");
     try {
       const res = await signInWithPopup(auth, googleProvider);
-      const email = (res.user.email || "").toLowerCase().trim();
-      if (ADMIN_EMAILS.includes(email)) {
+      const idToken = await res.user.getIdToken();
+      const authRes = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "google", idToken }),
+      });
+      const json = await authRes.json();
+      if (authRes.ok && json.authenticated) {
         setIsAdminUnlocked(true);
-        sessionStorage.setItem("resolve_admin_unlocked", "true");
-        notify(`Authenticated as ${email}`);
+        notify(`Authenticated as ${json.email}`);
       } else {
         await signOut(auth);
-        setAdminPinError(`Access Restricted: ${email} is not in the Secretariat admin whitelist.`);
+        setAdminPinError(json.message || "Access Restricted: Account is not in the Secretariat admin whitelist.");
       }
     } catch (err) {
       setAdminPinError(err.message);
@@ -667,6 +678,7 @@ export default function SuperAdminPage() {
 
   const handleLogout = async () => {
     try {
+      await fetch("/api/admin/auth", { method: "DELETE" });
       await signOut(auth);
     } catch (_) { }
     sessionStorage.removeItem("resolve_admin_unlocked");
@@ -711,7 +723,7 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminKey: "abhilashisgoat",
+          
           action: "ADMIN_ALLOT_COMMITTEE",
           regId,
           committee: comm,
@@ -749,7 +761,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_CLEAR_ALLOCATION",
-          adminKey: "abhilashisgoat",
+          
           regId,
           email,
         }),
@@ -807,7 +819,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_ADD_DELEGATE",
-          adminKey: "abhilashisgoat",
+          
           regId: genId,
           ...optimisticDel,
         }),
@@ -847,7 +859,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_UPDATE_DELEGATE",
-          adminKey: "abhilashisgoat",
+          
           regId: targetId,
           id: targetId,
           ...updated,
@@ -886,7 +898,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_ALLOT_COMMITTEE",
-          adminKey: "abhilashisgoat",
+          
           regId: targetId,
           email: allottingDelegate.email,
           committee: allotForm.committee,
@@ -926,7 +938,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_DELETE_RECORD",
-          adminKey: "abhilashisgoat",
+          
           recordId: regId,
           regId,
           email: cleanEmail,
@@ -952,7 +964,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "DELETE_LEAD",
-          adminKey: "abhilashisgoat",
+          
           leadId,
           email,
         }),
@@ -977,7 +989,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "CLEAR_TEST_LEADS",
-          adminKey: "abhilashisgoat",
+          
         }),
       });
       const data = await res.json();
@@ -1024,7 +1036,7 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminKey: "abhilashisgoat",
+          
           action: "ADMIN_VERIFY_PAYMENT",
           regId,
           email,
@@ -1062,7 +1074,7 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminKey: "abhilashisgoat",
+          
           action: "ADMIN_UPDATE_SETTINGS",
           settings: siteSettings,
         }),
@@ -1091,7 +1103,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "UPDATE_COMMITTEE_CAPACITIES",
-          adminKey: "abhilashisgoat",
+          
           capacities: committeeCapacities,
         }),
       });
@@ -1118,7 +1130,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "UPLOAD_COMMITTEE_FILE",
-          adminKey: "abhilashisgoat",
+          
           ...newDossierFile,
         }),
       });
@@ -1148,7 +1160,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_UPDATE_USER_ROLE",
-          adminKey: "abhilashisgoat",
+          
           email,
           role: newRole,
           id,
@@ -1174,7 +1186,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_DELETE_USER",
-          adminKey: "abhilashisgoat",
+          
           email,
           id,
         }),
@@ -1280,7 +1292,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "RECORD_CHECK_IN",
-          adminKey: "abhilashisgoat",
+          
           scanMode: scannerMode,
           delegateId: matched?.regId || targetId,
           fullName: matched?.fullName || "",
@@ -1305,7 +1317,7 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminKey: "abhilashisgoat",
+          
           action: "DISPATCH_COMMUNICATION",
           recipientMode: crmRecipientMode,
           emailTo: crmEmailTo,
@@ -2689,7 +2701,7 @@ export default function SuperAdminPage() {
                                       method: "POST",
                                       headers: { "Content-Type": "application/json" },
                                       body: JSON.stringify({
-                                        adminKey: "abhilashisgoat",
+                                        
                                         action: "ADMIN_UPDATE_DELEGATION_QUOTE",
                                         delegationId: d.delegationId,
                                         quotedFee: cleanQuote,
@@ -3136,7 +3148,7 @@ export default function SuperAdminPage() {
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
                     action: "ADMIN_ADD_SECRETARIAT_MEMBER",
-                    adminKey: "abhilashisgoat",
+                    
                     fullName: secRosterForm.fullName.trim(),
                     email: cleanEmail,
                     allottedRole: secRosterForm.allottedRole.trim() || "Secretariat Member",
@@ -3169,7 +3181,7 @@ export default function SuperAdminPage() {
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
                     action: "ADMIN_DELETE_SECRETARIAT_MEMBER",
-                    adminKey: "abhilashisgoat",
+                    
                     id: member.id,
                     email: member.email,
                   }),
@@ -3500,7 +3512,7 @@ export default function SuperAdminPage() {
                                               headers: { "Content-Type": "application/json" },
                                               body: JSON.stringify({
                                                 action: "ADMIN_APPROVE_SECRETARIAT_MEMBER",
-                                                adminKey: "abhilashisgoat",
+                                                
                                                 id: m.id,
                                                 email: m.email,
                                               }),
@@ -4130,7 +4142,7 @@ export default function SuperAdminPage() {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
-                              adminKey: "abhilashisgoat",
+                              
                               action: "ADMIN_BULK_ACTION",
                               bulkType: closing ? "CLOSE_ALL_REGISTRATIONS" : "OPEN_ALL_REGISTRATIONS",
                             }),
@@ -4164,7 +4176,7 @@ export default function SuperAdminPage() {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
-                              adminKey: "abhilashisgoat",
+                              
                               action: "ADMIN_BULK_ACTION",
                               bulkType: "VERIFY_ALL_PENDING_PAYMENTS",
                             }),
@@ -4185,7 +4197,7 @@ export default function SuperAdminPage() {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
-                              adminKey: "abhilashisgoat",
+                              
                               action: "ADMIN_HEALTH_CHECK",
                             }),
                           });
@@ -4417,7 +4429,7 @@ export default function SuperAdminPage() {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
-                    adminKey: "abhilashisgoat",
+                    
                     action: "UPDATE_REFERRAL_CODES",
                     referralCodes: updatedCodes,
                   }),
@@ -4761,7 +4773,6 @@ export default function SuperAdminPage() {
                                 method: "PATCH",
                                 headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({
-                                  adminKey: DEFAULT_ADMIN_KEY,
                                   id: tr.id,
                                   requestId: tr.request_id,
                                   status: newStatus,

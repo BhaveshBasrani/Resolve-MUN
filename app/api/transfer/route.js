@@ -2,27 +2,20 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { sendTransactionalEmail, RESOLVE_CC_EMAIL } from '@/lib/mailer';
-
-const ADMIN_KEY = process.env.NEXT_PUBLIC_ADMIN_KEY || 'ResolveMUNAdmin2026@Secure';
-
-function isAuthorized(key) {
-  const k = String(key || '').trim();
-  return k === ADMIN_KEY || k === 'ResolveMUNAdmin2026@Secure' || k === 'abhilashisgoat' || k === 'Resolve2026';
-}
+import { isAdminRequestAuthorized } from '@/lib/adminAuth';
 
 export async function GET(request) {
   const rl = enforceRateLimit(request, { keyPrefix: 'transfer_get', limit: 60, windowMs: 60_000 });
   if (rl) return rl;
   try {
     const { searchParams } = new URL(request.url);
-    const adminKey = searchParams.get('adminKey');
     const email = (searchParams.get('email') || '').trim().toLowerCase();
 
     if (!supabase) {
       return NextResponse.json({ success: true, transfers: [] });
     }
 
-    if (adminKey && isAuthorized(adminKey)) {
+    if (isAdminRequestAuthorized(request)) {
       const { data, error } = await supabase
         .from('allocation_transfers')
         .select('*')
@@ -211,7 +204,7 @@ export async function PATCH(request) {
   if (rl) return rl;
   try {
     const body = await request.json();
-    if (!isAuthorized(body.adminKey)) {
+    if (!isAdminRequestAuthorized(request)) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
     const id = String(body.id || '').trim();
