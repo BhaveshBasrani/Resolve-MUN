@@ -973,6 +973,42 @@ export async function POST(request) {
       });
     }
 
+    if (action === 'UPLOAD_OC_PAYMENT_PROOF') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const paymentUtr = String(body.paymentUtr || '').trim();
+      const paymentScreenshotUrl = String(body.paymentScreenshotUrl || '').trim();
+      const paymentScreenshotBase64 = String(body.paymentScreenshotBase64 || '').trim();
+
+      if (!email || !email.includes('@')) {
+        return NextResponse.json({ success: false, message: 'Valid email is required.' }, { status: 400 });
+      }
+      if (!paymentScreenshotUrl && !paymentScreenshotBase64) {
+        return NextResponse.json({ success: false, message: 'Please attach a payment screenshot.' }, { status: 400 });
+      }
+
+      let finalProofUrl = paymentScreenshotUrl;
+      if (!finalProofUrl && paymentScreenshotBase64) {
+        finalProofUrl = await uploadBase64ProofToStorage(paymentScreenshotBase64, 'oc-payments', `OC_${Date.now()}`);
+      }
+
+      if (supabase) {
+        const patch = {
+          payment_screenshot_url: finalProofUrl || paymentScreenshotBase64,
+        };
+        if (paymentUtr) patch.payment_utr = paymentUtr;
+        const { error } = await supabase.from('oc_applications').update(patch).ilike('email', email);
+        if (error) {
+          return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        paymentScreenshotUrl: finalProofUrl,
+        message: 'Payment screenshot & UTR attached to your OC profile!',
+      });
+    }
+
     if (action === 'COMPLETE_LUMEN_ONBOARDING') {
       const email = String(body.email || '').trim().toLowerCase();
       if (!email || !email.includes('@')) {

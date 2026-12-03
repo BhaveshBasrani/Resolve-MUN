@@ -425,6 +425,8 @@ export default function DelegateDashboard() {
     setEditForm({
       fullName: delegateRecord.fullName || "",
       phone: delegateRecord.phone || "",
+      emergencyName: delegateRecord.emergencyName || delegateRecord.emergency_name || "",
+      emergencyPhone: delegateRecord.emergencyPhone || delegateRecord.emergency_phone || "",
       institution: delegateRecord.institution || "",
       grade: delegateRecord.grade || "",
       dob: delegateRecord.dob || "",
@@ -444,6 +446,16 @@ export default function DelegateDashboard() {
 
   const handleSaveProfile = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    const cleanPh = String(editForm.phone || "").replace(/\D/g, "").slice(-10);
+    const cleanEmg = String(editForm.emergencyPhone || "").replace(/\D/g, "").slice(-10);
+    if (cleanEmg && !/^[6-9]\d{9}$/.test(cleanEmg)) {
+      alert("Please enter a valid 10-digit Indian mobile number for Parent / Emergency Phone.");
+      return;
+    }
+    if (cleanPh && cleanEmg && cleanPh === cleanEmg) {
+      alert("Parent / Emergency Phone cannot be the same as your own phone number.");
+      return;
+    }
     setEditSaving(true);
     setEditSuccessMsg("");
 
@@ -1201,6 +1213,33 @@ export default function DelegateDashboard() {
                 </p>
               </section>
             )}
+
+            {/* MISSING PARENT / EMERGENCY INFO PROMPT FOR EXISTING DELEGATES */}
+            {activeTab === "overview" &&
+              isReg &&
+              delegateRecord?.roleType === "DELEGATE" &&
+              (!delegateRecord?.emergencyName || !delegateRecord?.emergencyPhone) && (
+                <section className="rounded-md border border-amber-500/30 bg-amber-500/[0.05] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-amber-400" />
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-semibold">
+                        Incomplete Profile · Action Needed
+                      </span>
+                    </div>
+                    <p className="m-0 text-xs text-zinc-300 leading-relaxed">
+                      Your <strong className="text-white">Parent / Guardian Name &amp; Emergency Phone</strong> is missing from your registration. Please add it now for venue safety &amp; gate check-in.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openEditProfileModal}
+                    className="h-9 px-4 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 shrink-0 cursor-pointer"
+                  >
+                    Add Parent Info →
+                  </button>
+                </section>
+              )}
 
             {/* CRM OVERVIEW QUICK KPI GRID & JUMP CARDS */}
             {activeTab === "overview" && isReg && (
@@ -2359,6 +2398,37 @@ export default function DelegateDashboard() {
                           onChange={(e) => setEditForm({ ...editForm, grade: e.target.value })}
                           placeholder="e.g. 10th / 12th / 2nd Year"
                           className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs text-white focus:outline-none focus:border-white/40"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 1B. Parent / Guardian Emergency Contact */}
+                  <div className="pt-2 border-t border-white/10">
+                    <h4 className="text-xs font-mono uppercase tracking-wider text-white/50 mb-3 font-semibold">
+                      Parent / Guardian Emergency Contact
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Parent / Guardian Full Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={editForm.emergencyName || ""}
+                          onChange={(e) => setEditForm({ ...editForm, emergencyName: e.target.value })}
+                          placeholder="Parent or guardian full name"
+                          className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs text-white focus:outline-none focus:border-white/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Parent / Emergency Phone *</label>
+                        <input
+                          type="tel"
+                          required
+                          value={editForm.emergencyPhone || ""}
+                          onChange={(e) => setEditForm({ ...editForm, emergencyPhone: e.target.value })}
+                          placeholder="10-digit number (must differ from yours)"
+                          className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs text-white font-mono focus:outline-none focus:border-white/40"
                         />
                       </div>
                     </div>

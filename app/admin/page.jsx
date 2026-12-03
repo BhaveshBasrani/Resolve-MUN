@@ -3035,7 +3035,11 @@ export default function SuperAdminPage() {
                             }, 0);
 
                             return (
-                              <tr key={o.id || o.appId || idx} className="hover:bg-[#08080b] transition-colors">
+                              <tr
+                                key={o.id || o.appId || idx}
+                                onClick={() => setSelectedTeamApp({ ...o, roleType: "OC", proofUrl, feePlan, utr, ocCodes, referredDels, verifiedDels, cashEarned })}
+                                className="hover:bg-[#08080b] transition-colors cursor-pointer"
+                              >
                                 <td className="py-3.5 px-4 align-top">
                                   <div className="font-medium text-white">{o.fullName || o.name || "OC Member"}</div>
                                   <div className="text-[11px] text-zinc-400">{o.email}</div>
@@ -3103,8 +3107,15 @@ export default function SuperAdminPage() {
                                     {o.status || "Pending Approval"}
                                   </span>
                                 </td>
-                                <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                                <td className="py-3.5 px-4 align-top text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                   <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedTeamApp({ ...o, roleType: "OC", proofUrl, feePlan, utr, ocCodes, referredDels, verifiedDels, cashEarned })}
+                                      className="h-7 px-2.5 rounded-md border border-[#26262a] bg-[#0a0a0c] text-zinc-200 hover:text-white hover:border-zinc-500 text-[11px] font-medium cursor-pointer"
+                                    >
+                                      Inspect
+                                    </button>
                                     {!isApproved && (
                                       <button
                                         type="button"
@@ -7157,19 +7168,48 @@ export default function SuperAdminPage() {
                   ) : (
                     <div className="space-y-2 text-xs">
                       <div>
-                        <span className="text-zinc-500 font-mono block text-[10px]">Department Preference 1:</span>
-                        <span className="font-semibold text-white">{selectedTeamApp.department1 || selectedTeamApp.department || "General"}</span>
+                        <span className="text-zinc-500 font-mono block text-[10px]">Allotted Department:</span>
+                        <span className="font-semibold text-white">
+                          {selectedTeamApp.allocatedDepartment || selectedTeamApp.department1 || selectedTeamApp.department || "Organizing Committee"}
+                        </span>
                       </div>
-                      {selectedTeamApp.department2 && (
+                      <div>
+                        <span className="text-zinc-500 font-mono block text-[10px]">Selected OC Plan:</span>
+                        <span className="font-semibold text-white">
+                          {selectedTeamApp.feePlan || selectedTeamApp.feeTier || selectedTeamApp.paymentTier || selectedTeamApp.payment_tier || "Not Specified"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/5">
                         <div>
-                          <span className="text-zinc-500 font-mono block text-[10px]">Department Preference 2:</span>
-                          <span className="font-semibold text-zinc-300">{selectedTeamApp.department2}</span>
+                          <span className="text-zinc-500 font-mono block text-[10px]">Payment UTR:</span>
+                          <span className="font-mono text-emerald-400">
+                            {selectedTeamApp.utr || selectedTeamApp.paymentUtr || selectedTeamApp.paymentUTR || selectedTeamApp.payment_utr || "—"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-zinc-500 font-mono block text-[10px]">Transport:</span>
+                          <span className="text-zinc-200">{selectedTeamApp.transportNeeded || selectedTeamApp.transport || "No"}</span>
+                        </div>
+                      </div>
+                      {(selectedTeamApp.emergencyName || selectedTeamApp.emergencyPhone || selectedTeamApp.additionalInfo || selectedTeamApp.additional_info) && (
+                        <div className="pt-1 border-t border-white/5">
+                          <span className="text-zinc-500 font-mono block text-[10px]">Parent / Emergency Info:</span>
+                          <span className="text-zinc-200">
+                            {selectedTeamApp.emergencyName
+                              ? `${selectedTeamApp.emergencyName} (${selectedTeamApp.emergencyPhone || "—"})`
+                              : selectedTeamApp.additionalInfo || selectedTeamApp.additional_info}
+                          </span>
                         </div>
                       )}
-                      {selectedTeamApp.paymentUTR && (
+                      {Array.isArray(selectedTeamApp.ocCodes) && selectedTeamApp.ocCodes.length > 0 && (
                         <div className="pt-1 border-t border-white/5">
-                          <span className="text-zinc-500 font-mono text-[10px]">Payment UTR: </span>
-                          <span className="font-mono text-emerald-400">{selectedTeamApp.paymentUTR}</span>
+                          <span className="text-zinc-500 font-mono block text-[10px]">OC Referral Codes &amp; Cash:</span>
+                          <span className="font-mono font-semibold text-white">
+                            {selectedTeamApp.ocCodes.map((c) => c.code).join(", ")}
+                          </span>
+                          <span className="text-emerald-400 font-mono ml-2">
+                            (₹{(selectedTeamApp.cashEarned || 0).toLocaleString("en-IN")} verified)
+                          </span>
                         </div>
                       )}
                     </div>
@@ -7177,9 +7217,9 @@ export default function SuperAdminPage() {
                 </div>
               </div>
 
-              {/* Right Column: Statement, Experience & CV Preview */}
+              {/* Right Column: Statement / Payment Proof Preview */}
               <div className="space-y-4">
-                {/* Experience / Statement */}
+                {selectedTeamApp.roleType !== "OC" && (
                 <div className="p-4 rounded-xl border border-white/10 bg-zinc-900/60 space-y-2">
                   <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-zinc-400">
                     Statement &amp; Experience
@@ -7203,11 +7243,12 @@ export default function SuperAdminPage() {
                     )}
                   </div>
                 </div>
+                )}
 
-                {/* CV / Portfolio Document Section */}
+                {/* Document / Payment Proof Section */}
                 <div className="p-4 rounded-xl border border-white/10 bg-zinc-900/60 space-y-3">
                   {(() => {
-                    const candidateDocUrl = selectedTeamApp.cvUrl || selectedTeamApp.cv_url || selectedTeamApp.resumeUrl || selectedTeamApp.resume_url || selectedTeamApp.drive_url || selectedTeamApp.paymentScreenshotURL || "";
+                    const candidateDocUrl = selectedTeamApp.proofUrl || selectedTeamApp.paymentScreenshotUrl || selectedTeamApp.payment_screenshot_url || selectedTeamApp.paymentScreenshotURL || selectedTeamApp.cvUrl || selectedTeamApp.cv_url || selectedTeamApp.resumeUrl || selectedTeamApp.resume_url || selectedTeamApp.drive_url || "";
                     const candidatePortfolioUrl = selectedTeamApp.portfolioUrl || selectedTeamApp.portfolio_url || "";
                     const activeDoc = candidateDocUrl || candidatePortfolioUrl;
 
@@ -7215,7 +7256,9 @@ export default function SuperAdminPage() {
                       <>
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-zinc-400">
-                            Curriculum Vitae (CV) &amp; Portfolio
+                            {selectedTeamApp.roleType === "OC"
+                              ? "OC Payment Screenshot / Proof"
+                              : "Curriculum Vitae (CV) & Portfolio"}
                           </h4>
                           {activeDoc && (
                             <div className="flex items-center gap-2">

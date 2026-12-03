@@ -65,6 +65,8 @@ export default function OcOnboardingPortalPage() {
   const [uploadingProof, setUploadingProof] = useState(false);
   const [proofFileName, setProofFileName] = useState("");
   const [proofBase64, setProofBase64] = useState("");
+  const [quickProofUtr, setQuickProofUtr] = useState("");
+  const [quickProofSaving, setQuickProofSaving] = useState(false);
   const [paymentTiming, setPaymentTiming] = useState("PAY_NOW");
   const [upiConfig, setUpiConfig] = useState({ upiId: "6301550628@nyes", upiPayee: "Bejugam Aditya" });
 
@@ -534,6 +536,107 @@ export default function OcOnboardingPortalPage() {
                 </div>
               </div>
             )}
+
+            {/* MISSING PAYMENT PROOF UPLOADER (For non-Pay-Later OCs who haven't attached a screenshot yet) */}
+            {(() => {
+              const tierLower = String(ocMember.feeTier || "").toLowerCase();
+              const utrLower = String(ocMember.paymentUtr || "").toLowerCase();
+              const isPayLaterOc =
+                tierLower.includes("later") ||
+                tierLower.includes("exempt") ||
+                utrLower === "pay_later";
+              const hasProof = Boolean(ocMember.paymentScreenshotUrl && String(ocMember.paymentScreenshotUrl).trim());
+              if (isPayLaterOc || hasProof) return null;
+
+              const handleQuickProofSave = async (e) => {
+                e.preventDefault();
+                if (!user?.email) return;
+                if (!form.paymentScreenshotUrl && !proofBase64) {
+                  setFeedback({ type: "error", text: "Please select your payment screenshot first." });
+                  return;
+                }
+                setQuickProofSaving(true);
+                setFeedback({ type: "", text: "" });
+                try {
+                  const res = await fetch("/api/referrals", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "UPLOAD_OC_PAYMENT_PROOF",
+                      email: user.email,
+                      paymentUtr: quickProofUtr.trim() || ocMember.paymentUtr || "",
+                      paymentScreenshotUrl: form.paymentScreenshotUrl || "",
+                      paymentScreenshotBase64: proofBase64 || "",
+                    }),
+                  });
+                  const json = await res.json();
+                  if (res.ok && json.success) {
+                    setFeedback({ type: "success", text: json.message });
+                    await fetchOcProfile(user.email);
+                  } else {
+                    setFeedback({ type: "error", text: json.message || "Could not save proof." });
+                  }
+                } catch (_) {
+                  setFeedback({ type: "error", text: "Network error uploading payment proof." });
+                } finally {
+                  setQuickProofSaving(false);
+                }
+              };
+
+              return (
+                <form
+                  onSubmit={handleQuickProofSave}
+                  className="p-4 rounded-md border border-amber-500/35 bg-amber-500/[0.05] space-y-3"
+                >
+                  <div className="space-y-0.5">
+                    <span className="block text-[10px] font-mono uppercase tracking-widest text-amber-300 font-semibold">
+                      Payment Proof Missing · Action Required
+                    </span>
+                    <p className="m-0 text-xs text-zinc-300 leading-relaxed">
+                      You selected <strong className="text-white">{ocMember.feeTier || "an OC Fee Plan"}</strong>, but no payment screenshot is attached yet. Upload your UPI transaction screenshot below:
+                    </p>
+                  </div>
+                  {feedback.text && (
+                    <div
+                      className={`p-2.5 rounded border text-xs ${
+                        feedback.type === "error"
+                          ? "border-red-500/40 bg-red-500/10 text-red-300"
+                          : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                      }`}
+                    >
+                      {feedback.text}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      value={quickProofUtr}
+                      onChange={(e) => setQuickProofUtr(e.target.value)}
+                      placeholder={ocMember.paymentUtr ? `UTR: ${ocMember.paymentUtr}` : "12-digit UPI UTR (optional if already set)"}
+                      className="h-9 px-3 rounded-md bg-black border border-[#262626] text-xs font-mono text-white focus:border-white focus:outline-none"
+                    />
+                    <label className="flex items-center justify-between gap-2 h-9 px-3 rounded-md bg-black border border-[#262626] hover:border-zinc-500 text-xs text-zinc-300 cursor-pointer">
+                      <span className="truncate">
+                        {uploadingProof
+                          ? "Uploading..."
+                          : proofFileName
+                          ? `✓ ${proofFileName}`
+                          : "Select Payment Screenshot *"}
+                      </span>
+                      <Upload className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                      <input type="file" accept="image/*,.pdf" onChange={handleProofUpload} className="hidden" />
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={quickProofSaving || uploadingProof}
+                    className="h-9 px-4 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
+                  >
+                    {quickProofSaving ? "Attaching Proof..." : "Attach Payment Proof →"}
+                  </button>
+                </form>
+              );
+            })()}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               <Link
