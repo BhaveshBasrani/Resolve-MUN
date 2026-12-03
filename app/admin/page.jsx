@@ -3136,7 +3136,7 @@ export default function SuperAdminPage() {
                                     )}
                                     <button
                                       type="button"
-                                      onClick={() => handleDeleteTeamApplication({ ...o, roleType: "OC" })}
+                                      onClick={() => handleDeleteApplicant({ ...o, roleType: "OC" })}
                                       className="h-7 w-7 rounded-md border border-[#26262a] bg-black text-zinc-500 hover:text-red-400 hover:border-red-500/40 inline-flex items-center justify-center cursor-pointer"
                                       title="Delete OC record"
                                     >
@@ -4172,14 +4172,14 @@ export default function SuperAdminPage() {
                       </label>
                       <input
                         type="text"
-                        value={siteSettings.conferenceDates || "25, 26, 27 December 2026"}
+                        value={siteSettings.conferenceDates || "26, 27 December 2026"}
                         onChange={(e) =>
                           setSiteSettings((prev) => ({
                             ...prev,
                             conferenceDates: e.target.value,
                           }))
                         }
-                        placeholder="e.g. 25, 26, 27 December 2026"
+                        placeholder="e.g. 26, 27 December 2026"
                         className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs font-sans text-white focus:outline-none focus:border-white/40"
                       />
                       <span className="text-[10px] text-zinc-500 font-mono mt-1 block">

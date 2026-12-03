@@ -349,7 +349,6 @@ export default function Footer() {
         { label: "Delegate", href: "/register/delegate" },
         { label: "Delegation", href: "/register/delegation" },
         { label: "Organizing Committee", href: "/register/oc" },
-        { label: "Secretariat", href: "/register/secretariat" },
         { label: "Socials Pass", href: "/register/socials" },
         { label: "All Registrations", href: "/register" },
       ],

@@ -65,7 +65,7 @@ export const metadata = {
         width: 1024,
         height: 576,
         type: "image/jpeg",
-        alt: "Resolve MUN 2.0 — Resolve, Reform, Reconcile | 25, 26, 27 December 2026",
+        alt: "Resolve MUN 2.0 — Resolve, Reform, Reconcile | 26, 27 December 2026",
       },
       {
         url: `${siteUrl}/OG.jpg`,
@@ -227,7 +227,7 @@ export default function RootLayout({ children }) {
                       name: "What is the best MUN in Hyderabad?",
                       acceptedAnswer: {
                         "@type": "Answer",
-                        text: "Resolve MUN 2.0 is rated among the best MUNs in Hyderabad. It brings together over 500 delegates across 6 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, and Marvel) on 25, 26, and 27 December 2026 with exciting cash prizes (Total CP: TBA, with ₹25,000 Delegation CP).",
+                        text: "Resolve MUN 2.0 is rated among the best MUNs in Hyderabad. It brings together over 500 delegates across 6 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, and Marvel) on 26 and 27 December 2026 at Northfield International School, Kompally, Hyderabad.",
                       },
                     },
                     {
@@ -235,7 +235,7 @@ export default function RootLayout({ children }) {
                       name: "When and where is Resolve MUN 2.0 happening?",
                       acceptedAnswer: {
                         "@type": "Answer",
-                        text: "Resolve MUN 2.0 takes place on 25, 26, and 27 December 2026 in Hyderabad. The venue will be announced soon (TBA) with complete travel and parking details.",
+                        text: "Resolve MUN 2.0 takes place on 26 and 27 December 2026 at Northfield International School, Kompally, Hyderabad.",
                       },
                     },
                     {

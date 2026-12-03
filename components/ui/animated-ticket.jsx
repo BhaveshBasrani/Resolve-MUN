@@ -474,7 +474,7 @@ export function PaymentReceiptModal() {
             </span>
             <p className="font-bold text-sm text-zinc-900">{receipt.cardHolder}</p>
             <p className="text-zinc-600 mt-0.5 font-mono">{receipt.passCategory || "Individual Delegate"}</p>
-            <p className="text-zinc-500 text-[11px] mt-1">Convenes: 25, 26, 27 December 2026 • Hyderabad</p>
+            <p className="text-zinc-500 text-[11px] mt-1">Convenes: 26, 27 December 2026 • Northfield International School, Hyderabad</p>
           </div>
           <div className="text-right">
             <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block mb-1">
