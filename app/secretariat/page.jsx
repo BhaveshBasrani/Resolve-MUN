@@ -519,9 +519,10 @@ export default function SecretariatDashboardPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Grade / Year</label>
+                  <label className="text-[11px] text-zinc-400">Grade / Year *</label>
                   <input
                     type="text"
+                    required
                     value={onboardingForm.grade}
                     onChange={(e) => setOnboardingForm((p) => ({ ...p, grade: e.target.value }))}
                     placeholder="e.g. Grade 12 / 2nd Yr"
@@ -529,9 +530,10 @@ export default function SecretariatDashboardPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">UPI ID (for Cash Payouts)</label>
+                  <label className="text-[11px] text-zinc-400">UPI ID (for Cash Payouts) *</label>
                   <input
                     type="text"
+                    required
                     value={onboardingForm.upiId}
                     onChange={(e) => setOnboardingForm((p) => ({ ...p, upiId: e.target.value }))}
                     placeholder="yourname@okaxis"

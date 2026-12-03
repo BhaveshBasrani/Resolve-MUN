@@ -443,7 +443,7 @@ export default function SuperAdminPage() {
     ocOpen: true,
     ebOpen: false,
     socialsOpen: false,
-    secretariatOpen: true,
+    secretariatOpen: false,
     roundName: "Priority Round Applications",
     delegateFee: "2500",
     delegationFee: "2200",
@@ -1369,7 +1369,8 @@ export default function SuperAdminPage() {
       delegates: registrations.length,
       delegations: delegations.length,
       leads: abandonedLeads.length,
-      applications: ocApplications.length + secApplications.length + ebApplications.length,
+      oc: ocApplications.length,
+      applications: secApplications.length + ebApplications.length,
       transfers: transferRequests.filter((t) => t.status === "Pending Approval").length || transferRequests.length,
       secretariatRoster: secretariatRoster.length,
       users: siteUsers.length,
@@ -1764,7 +1765,8 @@ export default function SuperAdminPage() {
               { id: "secretariat", label: "Secretariat & OCs", count: navCounts.secretariatRoster },
               { id: "delegations", label: "Delegations", count: navCounts.delegations },
               { id: "leads", label: "Leads", count: navCounts.leads },
-              { id: "applications", label: "Team Apps", count: navCounts.applications },
+              { id: "oc", label: "OC Roster", count: navCounts.oc },
+              { id: "applications", label: "EB & Sec", count: navCounts.applications },
               { id: "transfers", label: "Transfers", count: navCounts.transfers },
               { id: "referrals", label: "Referrals" },
               { id: "users", label: "Accounts", count: navCounts.users },
@@ -2952,7 +2954,199 @@ export default function SuperAdminPage() {
           )}
 
           {/* ===============================================================
-              TAB: TEAM APPLICATIONS (OC, SECRETARIAT, EB)
+              TAB: DEDICATED OC ROSTER (PLANS, PAYMENT PROOFS, REFERRALS)
+              =============================================================== */}
+          {activeTab === "oc" && (() => {
+            const officialCodes = Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : [];
+            const ocPortalLink =
+              typeof window !== "undefined" ? `${window.location.origin}/oc` : "https://resolvemun.in/oc";
+
+            return (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="m-0 text-lg font-semibold tracking-tight text-white">
+                      Organizing Committee (OC) Roster ({ocApplications.length})
+                    </h2>
+                    <p className="m-0 text-xs text-zinc-500 mt-0.5">
+                      Review OC fee plans, payment screenshots, UTRs, departments, and ₹400 referral codes.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboardSafe(ocPortalLink, "OC Portal Link")}
+                      className="h-8 px-3 rounded-md border border-[#242428] bg-[#0a0a0c] text-xs text-zinc-300 hover:text-white cursor-pointer"
+                    >
+                      Copy /oc Link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exportCsv(ocApplications, "oc_roster")}
+                      className="h-8 px-3 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 cursor-pointer"
+                    >
+                      Export CSV
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-[#1c1c20] bg-black overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#18181b] text-[11px] text-zinc-500 font-medium">
+                          <th className="py-3 px-4 font-medium">OC Member</th>
+                          <th className="py-3 px-4 font-medium">Department &amp; School</th>
+                          <th className="py-3 px-4 font-medium">Payment Plan &amp; UTR</th>
+                          <th className="py-3 px-4 font-medium">Payment Proof</th>
+                          <th className="py-3 px-4 font-medium">Referral Code &amp; Cash</th>
+                          <th className="py-3 px-4 font-medium">Status</th>
+                          <th className="py-3 px-4 text-right font-medium">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#141418]">
+                        {ocApplications.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="py-12 text-center text-zinc-500">
+                              No OC members registered yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          ocApplications.map((o, idx) => {
+                            const em = String(o.email || "").trim().toLowerCase();
+                            const proofUrl = o.paymentScreenshotUrl || o.payment_screenshot_url || o.cvUrl || "";
+                            const feePlan = o.feeTier || o.paymentTier || o.payment_tier || "Not Specified";
+                            const utr = o.paymentUtr || o.payment_utr || "—";
+                            const isApproved = o.status === "Approved" || o.status === "Accepted";
+                            const isRejected = o.status === "Rejected" || o.status === "Declined";
+                            const ocCodes = officialCodes.filter(
+                              (c) => String(c.ownerEmail || "").trim().toLowerCase() === em && c.active !== false
+                            );
+                            const codeSet = new Set(ocCodes.map((c) => String(c.code || "").toUpperCase()));
+                            const referredDels = (registrations || []).filter((r) =>
+                              codeSet.has(String(r.referral || r.referralCode || "").toUpperCase())
+                            );
+                            const verifiedDels = referredDels.filter((r) => r.paymentStatus === "VERIFIED");
+                            const cashEarned = verifiedDels.reduce((sum, r) => {
+                              const cObj = ocCodes.find(
+                                (c) => String(c.code || "").toUpperCase() === String(r.referral || r.referralCode || "").toUpperCase()
+                              );
+                              return sum + Math.max(0, 400 - Number(cObj?.discountAmount || 0));
+                            }, 0);
+
+                            return (
+                              <tr key={o.id || o.appId || idx} className="hover:bg-[#08080b] transition-colors">
+                                <td className="py-3.5 px-4 align-top">
+                                  <div className="font-medium text-white">{o.fullName || o.name || "OC Member"}</div>
+                                  <div className="text-[11px] text-zinc-400">{o.email}</div>
+                                  <div className="text-[11px] font-mono text-zinc-500 mt-0.5">
+                                    {o.phone || "—"} {o.appId ? `· ${o.appId}` : ""}
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-4 align-top">
+                                  <div className="text-white font-medium">
+                                    {o.allocatedDepartment || o.department || o.department1 || "Organizing Committee"}
+                                  </div>
+                                  <div className="text-[11px] text-zinc-400 mt-0.5">
+                                    {o.school || o.institute || "—"} {o.grade ? `· ${o.grade}` : ""}
+                                  </div>
+                                  <div className="text-[11px] text-zinc-500 mt-0.5">
+                                    Transport: {o.transportNeeded || o.transport || "No"}
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-4 align-top">
+                                  <div className="text-white font-medium">{feePlan}</div>
+                                  <div className="text-[11px] font-mono text-zinc-500 mt-0.5">UTR: {utr}</div>
+                                </td>
+                                <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                                  {proofUrl && String(proofUrl).startsWith("http") ? (
+                                    <a
+                                      href={proofUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-[#242428] bg-[#0a0a0c] text-[11px] text-zinc-200 hover:text-white hover:border-zinc-500"
+                                    >
+                                      <span>View Proof ↗</span>
+                                    </a>
+                                  ) : (
+                                    <span className="text-[11px] text-zinc-600">No screenshot</span>
+                                  )}
+                                </td>
+                                <td className="py-3.5 px-4 align-top">
+                                  {ocCodes.length > 0 ? (
+                                    <div>
+                                      <div className="font-mono font-semibold text-white">
+                                        {ocCodes.map((c) => c.code).join(", ")}
+                                      </div>
+                                      <div className="text-[11px] font-mono text-zinc-400 mt-0.5">
+                                        {verifiedDels.length}/{referredDels.length} verified ·{" "}
+                                        <strong className="text-emerald-400">₹{cashEarned.toLocaleString("en-IN")}</strong>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-zinc-600">No code yet</span>
+                                  )}
+                                </td>
+                                <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center gap-1.5 text-[11px] font-medium",
+                                      isApproved ? "text-emerald-400" : isRejected ? "text-red-400" : "text-amber-400"
+                                    )}
+                                  >
+                                    <span
+                                      className={cn(
+                                        "h-1.5 w-1.5 rounded-full",
+                                        isApproved ? "bg-emerald-400" : isRejected ? "bg-red-400" : "bg-amber-400"
+                                      )}
+                                    />
+                                    {o.status || "Pending Approval"}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    {!isApproved && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateApplicantStatus({ ...o, roleType: "OC" }, "Approved")}
+                                        className="h-7 px-2.5 rounded-md bg-white text-black text-[11px] font-semibold hover:bg-zinc-200 cursor-pointer"
+                                      >
+                                        Approve
+                                      </button>
+                                    )}
+                                    {!isRejected && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateApplicantStatus({ ...o, roleType: "OC" }, "Rejected")}
+                                        className="h-7 px-2.5 rounded-md border border-[#26262a] bg-black text-zinc-300 hover:text-red-400 hover:border-red-500/40 text-[11px] font-medium cursor-pointer"
+                                      >
+                                        Reject
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteTeamApplication({ ...o, roleType: "OC" })}
+                                      className="h-7 w-7 rounded-md border border-[#26262a] bg-black text-zinc-500 hover:text-red-400 hover:border-red-500/40 inline-flex items-center justify-center cursor-pointer"
+                                      title="Delete OC record"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* ===============================================================
+              TAB: EB & SECRETARIAT APPLICATIONS (CLOSED)
               =============================================================== */}
           {activeTab === "applications" && (
             <Card>
@@ -2960,14 +3154,14 @@ export default function SuperAdminPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <CardTitle className="text-base font-semibold">
-                      Team Applications
+                      EB &amp; Secretariat Applications (Closed)
                     </CardTitle>
                     <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                      Review Organizing Committee, Secretariat, and Executive Board applicants
+                      New Executive Board and Secretariat applications are closed. Existing submissions can still be reviewed below (OC members now have their own dedicated OC Roster tab).
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
-                    {["ALL", "OC", "SEC", "EB"].map((t) => (
+                    {["ALL", "SEC", "EB"].map((t) => (
                       <Button
                         key={t}
                         variant={appTypeFilter === t ? "default" : "outline"}
@@ -2996,7 +3190,6 @@ export default function SuperAdminPage() {
                     </thead>
                     <tbody className="divide-y divide-white/5">
                       {[
-                        ...ocApplications.map((a) => ({ ...a, roleType: "OC" })),
                         ...secApplications.map((a) => ({ ...a, roleType: "SEC" })),
                         ...ebApplications.map((a) => ({ ...a, roleType: "EB" })),
                       ]

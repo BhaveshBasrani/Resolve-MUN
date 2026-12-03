@@ -832,9 +832,9 @@ export async function POST(request) {
       const paymentScreenshotUrl = String(body.paymentScreenshotUrl || '').trim();
       const paymentScreenshotBase64 = String(body.paymentScreenshotBase64 || '').trim();
 
-      if (!fullName || !phone || !school || !department) {
+      if (!fullName || !phone || !school || !department || !emergencyName || !emergencyPhone) {
         return NextResponse.json(
-          { success: false, message: 'Full Name, Phone, School/Institution, and Department are required.' },
+          { success: false, message: 'Full Name, Phone, Parent/Guardian Name, Emergency Phone, School/Institution, and Department are required.' },
           { status: 400 }
         );
       }

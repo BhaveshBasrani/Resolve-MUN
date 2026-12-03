@@ -556,9 +556,10 @@ export default function AllocationTransferPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] text-zinc-400">Incoming Delegate Residential Address</label>
+                <label className="text-[11px] text-zinc-400">Incoming Delegate Residential Address *</label>
                 <input
                   type="text"
+                  required
                   value={form.buyerAddress}
                   onChange={(e) => setForm((p) => ({ ...p, buyerAddress: e.target.value }))}
                   placeholder="Area, Hyderabad, Pincode"
@@ -568,13 +569,14 @@ export default function AllocationTransferPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
                 {[
-                  { key: "buyerPref1", label: "Committee Preference 1" },
-                  { key: "buyerPref2", label: "Committee Preference 2" },
-                  { key: "buyerPref3", label: "Committee Preference 3" },
+                  { key: "buyerPref1", label: "Committee Preference 1 *" },
+                  { key: "buyerPref2", label: "Committee Preference 2 *" },
+                  { key: "buyerPref3", label: "Committee Preference 3 *" },
                 ].map((pref) => (
                   <div key={pref.key} className="space-y-1">
                     <label className="text-[11px] text-zinc-400">{pref.label}</label>
                     <select
+                      required
                       value={form[pref.key]}
                       onChange={(e) => setForm((p) => ({ ...p, [pref.key]: e.target.value }))}
                       className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
