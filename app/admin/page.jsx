@@ -536,6 +536,9 @@ export default function SuperAdminPage() {
               allocatedCommittee: d.allocatedCommittee || "",
               allocatedCountry: d.allocatedCountry || "",
               paymentUTR: d.paymentUTR || d.utr || "",
+              referral: String(d.referral || d.referralCode || d.referral_code || "").trim().toUpperCase(),
+              referralCode: String(d.referral || d.referralCode || d.referral_code || "").trim().toUpperCase(),
+              registrationFee: d.registrationFee ?? d.registration_fee ?? null,
               paymentStatus: isFailed ? "FAILED" : isVerified ? "VERIFIED" : "PENDING",
               paymentScreenshotURL: screenshotUrl,
               hasValidProof,
@@ -2342,6 +2345,37 @@ export default function SuperAdminPage() {
                             : d.transport && d.transport !== "No"
                             ? "Bus Opted"
                             : "Self Commute";
+                          const baseFeeNum = Number(siteSettings.delegateFee || 2500);
+                          const refUsed = String(d.referral || d.referralCode || "").trim().toUpperCase();
+                          const cleanRefUsed = refUsed && refUsed !== "NONE" && refUsed !== "N/A" && refUsed !== "LUMEN-MUN" ? refUsed : "";
+                          const refMatch = cleanRefUsed
+                            ? (Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : []).find(
+                                (c) => String(c.code || "").trim().toUpperCase() === cleanRefUsed
+                              )
+                            : null;
+                          const refDiscount = isLumen
+                            ? 0
+                            : refMatch
+                            ? Math.max(
+                                0,
+                                Number(
+                                  refMatch.discountAmount !== undefined && refMatch.discountAmount !== ""
+                                    ? refMatch.discountAmount
+                                    : refMatch.finalFee !== undefined
+                                    ? baseFeeNum - Number(refMatch.finalFee)
+                                    : 0
+                                )
+                              )
+                            : d.registrationFee && Number(d.registrationFee) < baseFeeNum
+                            ? Math.max(0, baseFeeNum - Number(d.registrationFee))
+                            : 0;
+                          const expectedFee = isLumen
+                            ? 0
+                            : refMatch
+                            ? Math.max(0, baseFeeNum - refDiscount)
+                            : d.registrationFee
+                            ? Number(d.registrationFee)
+                            : baseFeeNum;
 
                           return (
                             <tr
@@ -2373,8 +2407,8 @@ export default function SuperAdminPage() {
                                   {d.institution || "Independent"} · Grade {d.grade || "—"}
                                 </span>
                                 <span className="text-[10px] font-mono text-zinc-500 block mt-0.5">
-                                  {busLabel}
-                                  {d.experience ? ` · Exp: ${d.experience.length > 22 ? d.experience.slice(0, 20) + "…" : d.experience}` : ""}
+                                  DOB: {d.dob || "—"} · {busLabel}
+                                  {d.experience ? ` · Exp: ${d.experience.length > 18 ? d.experience.slice(0, 16) + "…" : d.experience}` : ""}
                                 </span>
                               </td>
 
@@ -2465,7 +2499,17 @@ export default function SuperAdminPage() {
                               {/* 6. Payment UTR & Typographic Status Dot (Zero Colored Pill Boxes) */}
                               <td className="px-4 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs text-zinc-200">
+                                  <span className="font-mono text-xs font-semibold text-white">
+                                    {isLumen ? "Lumen Pass" : `₹${expectedFee.toLocaleString("en-IN")}`}
+                                  </span>
+                                  {cleanRefUsed && (
+                                    <span className="font-mono text-[10px] text-emerald-400">
+                                      · {cleanRefUsed}{refDiscount > 0 ? ` (−₹${refDiscount})` : ""}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <span className="font-mono text-[11px] text-zinc-400">
                                     {d.paymentUTR || "OFFLINE"}
                                   </span>
                                   {d.paymentUTR && (
@@ -6271,6 +6315,55 @@ export default function SuperAdminPage() {
                     {viewingDossier.transport && viewingDossier.transport !== "No" ? `Bus Opted (${viewingDossier.transport})` : "Self Commute (No)"}
                   </span>
                 </div>
+                {(() => {
+                  const baseFee = Number(siteSettings.delegateFee || 2500);
+                  const isLumenDoc =
+                    String(viewingDossier.regId || "").toUpperCase().startsWith("RM-LMN-") ||
+                    String(viewingDossier.paymentUTR || "").toUpperCase() === "LUMEN-ACQUIRED" ||
+                    String(viewingDossier.referral || "").toUpperCase() === "LUMEN-MUN";
+                  const codeStr = String(viewingDossier.referral || viewingDossier.referralCode || "").trim().toUpperCase();
+                  const activeCode = codeStr && codeStr !== "NONE" && codeStr !== "N/A" && codeStr !== "LUMEN-MUN" ? codeStr : "";
+                  const matched = activeCode
+                    ? (Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : []).find(
+                        (c) => String(c.code || "").trim().toUpperCase() === activeCode
+                      )
+                    : null;
+                  const disc = isLumenDoc
+                    ? 0
+                    : matched
+                    ? Math.max(0, Number(matched.discountAmount ?? (matched.finalFee !== undefined ? baseFee - Number(matched.finalFee) : 0)))
+                    : viewingDossier.registrationFee && Number(viewingDossier.registrationFee) < baseFee
+                    ? Math.max(0, baseFee - Number(viewingDossier.registrationFee))
+                    : 0;
+                  const expected = isLumenDoc
+                    ? 0
+                    : matched
+                    ? Math.max(0, baseFee - disc)
+                    : viewingDossier.registrationFee
+                    ? Number(viewingDossier.registrationFee)
+                    : baseFee;
+
+                  return (
+                    <>
+                      <div className="bg-[#050505] p-3">
+                        <span className="text-[10px] font-mono text-zinc-500 uppercase block">Expected Fee to Verify</span>
+                        <span className="font-mono text-white font-bold block mt-0.5">
+                          {isLumenDoc
+                            ? "Lumen Transfer Pass"
+                            : `₹${expected.toLocaleString("en-IN")}${disc > 0 ? ` (₹${disc} OFF)` : " (Base ₹2,500)"}`}
+                        </span>
+                      </div>
+                      <div className="bg-[#050505] p-3">
+                        <span className="text-[10px] font-mono text-zinc-500 uppercase block">Referral Code Used</span>
+                        <span className="font-mono text-emerald-400 font-semibold block mt-0.5">
+                          {activeCode
+                            ? `${activeCode}${matched?.ownerName ? ` (${matched.ownerName})` : activeCode.startsWith("RES-") ? " (+400 RES each)" : ""}`
+                            : "None (Direct Organic)"}
+                        </span>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Committee Preferences (1 · 2 · 3) */}

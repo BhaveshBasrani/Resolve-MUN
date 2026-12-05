@@ -140,6 +140,9 @@ export async function GET(request) {
             allocatedCountry: d.allocated_country || '',
             paymentUTR: d.payment_utr || '',
             paymentScreenshotURL: d.payment_screenshot_url || '',
+            referral: String(d.referral || d.referral_code || '').trim().toUpperCase(),
+            referralCode: String(d.referral || d.referral_code || '').trim().toUpperCase(),
+            registrationFee: d.registration_fee !== undefined && d.registration_fee !== null ? Number(d.registration_fee) : null,
             paymentStatus: (() => {
               const raw = String(d.payment_status || d.paymentStatus || '').toUpperCase().trim();
               const st = String(d.status || '').toUpperCase().trim();
@@ -181,6 +184,9 @@ export async function GET(request) {
             totalAmount: d.total_amount || 0,
             paymentUTR: d.payment_utr || '',
             paymentScreenshotURL: d.payment_screenshot_url || '',
+            referral: String(d.referral || d.referral_code || '').trim().toUpperCase(),
+            referralCode: String(d.referral || d.referral_code || '').trim().toUpperCase(),
+            registrationFee: d.registration_fee !== undefined && d.registration_fee !== null ? Number(d.registration_fee) : null,
             paymentStatus: (() => {
               const raw = String(d.payment_status || 'PENDING_VERIFICATION').toUpperCase();
               if (raw.includes('FAIL') || raw.includes('REJECT')) return 'FAILED';
@@ -858,6 +864,12 @@ export async function POST(request) {
       if (cleanDelPhoneDigits && cleanEmgPhoneDigits && cleanDelPhoneDigits === cleanEmgPhoneDigits && !body.adminOverride) {
         return NextResponse.json(
           { status: 'error', message: "Parent / Emergency number cannot be the same as the delegate's contact number." },
+          { status: 400 }
+        );
+      }
+      if (!String(body.dob || '').trim() && !body.adminOverride) {
+        return NextResponse.json(
+          { status: 'error', message: 'Date of Birth is required to complete delegate registration.' },
           { status: 400 }
         );
       }

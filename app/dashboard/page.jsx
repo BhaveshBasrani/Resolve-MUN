@@ -1214,32 +1214,44 @@ export default function DelegateDashboard() {
               </section>
             )}
 
-            {/* MISSING PARENT / EMERGENCY INFO PROMPT FOR EXISTING DELEGATES */}
+            {/* MISSING COMPULSORY DETAILS PROMPT FOR EXISTING DELEGATES */}
             {activeTab === "overview" &&
               isReg &&
               delegateRecord?.roleType === "DELEGATE" &&
-              (!delegateRecord?.emergencyName || !delegateRecord?.emergencyPhone) && (
-                <section className="rounded-md border border-amber-500/30 bg-amber-500/[0.05] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-amber-400" />
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-semibold">
-                        Incomplete Profile · Action Needed
-                      </span>
+              (() => {
+                const missingFields = [];
+                if (!String(delegateRecord?.dob || "").trim()) missingFields.push("Date of Birth");
+                if (!String(delegateRecord?.emergencyName || delegateRecord?.emergency_name || "").trim()) missingFields.push("Parent / Guardian Name");
+                if (!String(delegateRecord?.emergencyPhone || delegateRecord?.emergency_phone || "").trim()) missingFields.push("Parent / Emergency Phone");
+                if (!String(delegateRecord?.grade || "").trim()) missingFields.push("Grade / Year");
+                if (!String(delegateRecord?.address || "").trim()) missingFields.push("Residential Address");
+                if (!String(delegateRecord?.phone || "").trim()) missingFields.push("WhatsApp Phone");
+                if (missingFields.length === 0) return null;
+
+                return (
+                  <section className="rounded-md border border-amber-500/35 bg-amber-500/[0.06] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-amber-400" />
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-semibold">
+                          Incomplete Profile · {missingFields.length} Compulsory Field{missingFields.length > 1 ? "s" : ""} Missing
+                        </span>
+                      </div>
+                      <p className="m-0 text-xs text-zinc-300 leading-relaxed">
+                        Please complete your missing required details:{" "}
+                        <strong className="text-white">{missingFields.join(", ")}</strong>. These are mandatory for venue safety, certificates, and gate check-in.
+                      </p>
                     </div>
-                    <p className="m-0 text-xs text-zinc-300 leading-relaxed">
-                      Your <strong className="text-white">Parent / Guardian Name &amp; Emergency Phone</strong> is missing from your registration. Please add it now for venue safety &amp; gate check-in.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={openEditProfileModal}
-                    className="h-9 px-4 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 shrink-0 cursor-pointer"
-                  >
-                    Add Parent Info →
-                  </button>
-                </section>
-              )}
+                    <button
+                      type="button"
+                      onClick={openEditProfileModal}
+                      className="h-9 px-4 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 shrink-0 cursor-pointer"
+                    >
+                      Complete Profile →
+                    </button>
+                  </section>
+                );
+              })()}
 
             {/* CRM OVERVIEW QUICK KPI GRID & JUMP CARDS */}
             {activeTab === "overview" && isReg && (
@@ -2391,9 +2403,10 @@ export default function DelegateDashboard() {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Grade / Class / Year</label>
+                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Grade / Class / Year *</label>
                         <input
                           type="text"
+                          required
                           value={editForm.grade || ""}
                           onChange={(e) => setEditForm({ ...editForm, grade: e.target.value })}
                           placeholder="e.g. 10th / 12th / 2nd Year"
@@ -2441,18 +2454,19 @@ export default function DelegateDashboard() {
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                       <div>
-                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Date of Birth</label>
+                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Date of Birth *</label>
                         <input
-                          type="text"
+                          type="date"
+                          required
                           value={editForm.dob || ""}
                           onChange={(e) => setEditForm({ ...editForm, dob: e.target.value })}
-                          placeholder="DD/MM/YYYY"
                           className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs text-white focus:outline-none focus:border-white/40"
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Do You Need Transportation?</label>
+                        <label className="text-[11px] font-mono text-zinc-400 block mb-1">Do You Need Transportation? *</label>
                         <select
+                          required
                           value={editForm.transport || "No"}
                           onChange={(e) => setEditForm({ ...editForm, transport: e.target.value })}
                           className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs text-white focus:outline-none focus:border-white/40"
@@ -2465,9 +2479,10 @@ export default function DelegateDashboard() {
 
                     <div>
                       <label className="text-[11px] font-mono text-zinc-400 block mb-1">
-                        Full Residential Address (for route mapping)
+                        Full Residential Address (for route mapping) *
                       </label>
                       <textarea
+                        required
                         value={editForm.address || ""}
                         onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
                         rows={2}
