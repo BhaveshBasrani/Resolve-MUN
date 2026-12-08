@@ -1537,6 +1537,7 @@
         name: nameVal,
         fullName: nameVal,
         grade: document.getElementById("regGrade").value,
+        dob: document.getElementById("regDob")?.value || "",
         phone: document.getElementById("regPhone").value,
         email: emailVal,
         institute: document.getElementById("regInstitute").value,
@@ -1574,20 +1575,27 @@
       let submitRes = null;
 
       // 1. Primary: Server-side unified pipeline via /api/admin/
+      let apiValidationError = '';
       try {
-        const apiRes = await fetch('/api/admin/', {
+        const apiRes = await fetch('/api/admin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data),
         });
+        const apiJson = await apiRes.json().catch(() => ({}));
         if (apiRes.ok) {
-          const apiJson = await apiRes.json();
           if (apiJson && (apiJson.regId || apiJson.ticketId || apiJson.delegateId || apiJson.status === 'success')) {
             submitRes = apiJson;
           }
+        } else if (apiRes.status === 400 || apiRes.status === 403) {
+          apiValidationError = apiJson.message || 'Please check all required registration fields and try again.';
         }
       } catch (apiErr) {
         console.warn('Direct API submission notice:', apiErr);
+      }
+
+      if (apiValidationError) {
+        throw new Error(apiValidationError);
       }
 
       // 2. Secondary: Mirror via Firebase/Supabase client handler

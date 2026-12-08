@@ -867,12 +867,7 @@ export async function POST(request) {
           { status: 400 }
         );
       }
-      if (!String(body.dob || '').trim() && !body.adminOverride) {
-        return NextResponse.json(
-          { status: 'error', message: 'Date of Birth is required to complete delegate registration.' },
-          { status: 400 }
-        );
-      }
+      const resolvedDob = String(body.dob || body.regDob || body.birth_date || '').trim();
       const institute = body.institute || body.institution || body.school || 'Individual';
       const grade = body.grade || '11';
       const utr = (body.payment_utr || body.paymentUTR || body.txnID || 'PENDING').trim();
@@ -921,7 +916,7 @@ export async function POST(request) {
         school: institute,
         institution: institute,
         grade: grade,
-        dob: body.dob || '',
+        dob: resolvedDob,
         address: body.address || '',
         transport: body.transport || 'No',
         experience: body.experience || '',
@@ -979,7 +974,7 @@ export async function POST(request) {
             address: body.address || '',
             transport: body.transport || 'No',
             experience: body.experience || '',
-            dob: body.dob || '',
+            dob: resolvedDob,
             referral: String(body.referral || body.referralCode || '').trim().toUpperCase(),
             emergency_name: emergencyName,
             emergency_phone: emergencyPhone,
