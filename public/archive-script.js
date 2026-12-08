@@ -1574,43 +1574,21 @@
 
       let submitRes = null;
 
-      // 1. Primary: Server-side unified pipeline via /api/admin/
-      let apiValidationError = '';
-      try {
-        const apiRes = await fetch('/api/admin', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        });
-        const apiJson = await apiRes.json().catch(() => ({}));
-        if (apiRes.ok) {
-          if (apiJson && (apiJson.regId || apiJson.ticketId || apiJson.delegateId || apiJson.status === 'success')) {
-            submitRes = apiJson;
-          }
-        } else if (apiRes.status === 400 || apiRes.status === 403) {
-          apiValidationError = apiJson.message || 'Please check all required registration fields and try again.';
-        }
-      } catch (apiErr) {
-        console.warn('Direct API submission notice:', apiErr);
+      // 1. Primary & Authoritative: Server-side unified pipeline via /api/admin/
+      // NEVER fake an E-Receipt if /api/admin fails — preserve form data so zero registrations are ever lost.
+      const apiRes = await fetch('/api/admin/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const apiJson = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok || apiJson.status === 'error' || (!apiJson.regId && !apiJson.ticketId && !apiJson.delegateId && apiJson.status !== 'success')) {
+        throw new Error(apiJson.message || 'Could not save your registration right now. Please tap Submit again — your details are preserved.');
       }
+      submitRes = apiJson;
 
-      if (apiValidationError) {
-        throw new Error(apiValidationError);
-      }
-
-      // 2. Secondary: Mirror via Firebase/Supabase client handler
-      if (!submitRes && typeof window.submitDelegateToFirebase === 'function') {
-        try {
-          submitRes = await window.submitDelegateToFirebase(data);
-        } catch (fbErr) {
-          console.warn('Firebase submission notice, trying Google Sheets:', fbErr);
-        }
-      }
-
-      // 3. Fallback: Direct Google Apps Script dispatch
-      if (!submitRes) {
-        submitRes = await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 35000 });
-      }
+      // Non-blocking legacy Google Sheet mirror
+      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
 
       if (typeof window !== 'undefined') {
         localStorage.setItem('resolve_user_registered', 'true');
@@ -2114,24 +2092,22 @@
         totalAmount: `Custom Quote (${size} Delegates)`
       };
 
-      if (typeof window.submitDelegationToFirebase === 'function') {
-        try {
-          await window.submitDelegationToFirebase(data);
-        } catch (fbErr) {
-          const msg = fbErr && fbErr.message ? fbErr.message : '';
-          const isAuthError = msg.toLowerCase().includes('verify') || msg.toLowerCase().includes('auth');
-          if (isAuthError) throw fbErr;
-          await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
-        }
-      } else {
-        await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
+      const apiRes = await fetch('/api/admin/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const apiJson = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok || apiJson.status === 'error') {
+        throw new Error(apiJson.message || 'Failed to save delegation application. Please try again.');
       }
+      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
       if (typeof window !== 'undefined') {
         localStorage.setItem('resolve_user_registered', 'true');
         localStorage.setItem('resolve_user_email', data.adviserEmail);
         localStorage.setItem('resolve_user_name', data.adviserName);
       }
-      const delTicketId = `RM26-INST-${Math.floor(1000 + Math.random() * 9000)}`;
+      const delTicketId = apiJson.delegationId || apiJson.id || `RM-INST-${Math.floor(1000 + Math.random() * 9000)}`;
       clearDelFormData();
       delRegForm.reset();
       nextDelStep(1);
@@ -2906,19 +2882,17 @@
         munCount: document.getElementById("ebMunCount") ? document.getElementById("ebMunCount").value : ""
       };
 
-      if (typeof window.submitEbToFirebase === 'function') {
-        try {
-          await window.submitEbToFirebase(data);
-        } catch (fbErr) {
-          const msg = fbErr && fbErr.message ? fbErr.message : '';
-          const isAuthError = msg.toLowerCase().includes('verify') || msg.toLowerCase().includes('auth');
-          if (isAuthError) throw fbErr;
-          await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
-        }
-      } else {
-        await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
+      const apiRes = await fetch('/api/admin/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const apiJson = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok || apiJson.status === 'error') {
+        throw new Error(apiJson.message || 'Failed to save Executive Board application. Please try again.');
       }
-      const ebTicketId = `RM26-EB-${Math.floor(1000 + Math.random() * 9000)}`;
+      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
+      const ebTicketId = apiJson.appId || `RM-EB-${Math.floor(1000 + Math.random() * 9000)}`;
       clearEbFormData();
       ebRegForm.reset();
       nextEbStep(1);
@@ -3077,13 +3051,18 @@
           amount: 999
         };
 
-        if (typeof window.submitSocialsToFirebase === 'function') {
-          await window.submitSocialsToFirebase(data);
-        } else {
-          await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
+        const apiRes = await fetch('/api/admin/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        const apiJson = await apiRes.json().catch(() => ({}));
+        if (!apiRes.ok || apiJson.status === 'error') {
+          throw new Error(apiJson.message || 'Failed to save Socials Pass registration. Please try again.');
         }
+        submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
 
-        const socialsTicketId = `RM26-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
+        const socialsTicketId = apiJson.regId || `RM-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
         clearSocialsFormData();
         socialsRegForm.reset();
         nextSocialsStep(1);

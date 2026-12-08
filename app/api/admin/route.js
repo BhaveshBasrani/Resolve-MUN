@@ -861,7 +861,7 @@ export async function POST(request) {
         } catch (_) {}
       }
 
-      const generatedId = body.regId || body.delegateId || body.id || `RM-${Math.floor(1000 + Math.random() * 9000)}`;
+      let generatedId = body.regId || body.delegateId || body.id || `RM-${Math.floor(1000 + Math.random() * 9000)}`;
       const cleanEmail = (body.email || '').trim().toLowerCase();
       const delegateName = (body.fullName || body.name || 'Delegate').trim();
       const phone = (body.phone ? String(body.phone) : '').trim();
@@ -952,14 +952,19 @@ export async function POST(request) {
       if (phone) inMemoryDraftLeads.delete(phone);
       adminDataCache = null;
 
-      // Persist in Supabase 'delegate_applications' & sync profile
+      // Persist in Supabase 'delegate_applications' & sync profile (STRICT: never silently drop data!)
       if (supabase && cleanEmail) {
         try {
-          const { data: existingApp } = await supabase
+          const { data: existingRows } = await supabase
             .from('delegate_applications')
-            .select('id')
+            .select('id, reg_id')
             .ilike('email', cleanEmail)
-            .maybeSingle();
+            .order('created_at', { ascending: false })
+            .limit(1);
+          const existingApp = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
+          if (existingApp?.reg_id) {
+            generatedId = String(existingApp.reg_id).replace(/^RM26-DEL-/i, 'RM-');
+          }
 
           const appRecord = {
             reg_id: generatedId,
@@ -989,18 +994,29 @@ export async function POST(request) {
             updated_at: new Date().toISOString(),
           };
 
+          let dbSaveErr = null;
           if (existingApp?.id) {
-            await supabase
+            const { error: updErr } = await supabase
               .from('delegate_applications')
               .update(appRecord)
               .eq('id', existingApp.id);
+            dbSaveErr = updErr;
           } else {
-            await supabase
+            const { error: insErr } = await supabase
               .from('delegate_applications')
               .insert([appRecord]);
+            dbSaveErr = insErr;
           }
 
-          // Automatically remove completed registration from `draft_leads` so Abandoned Leads stays 100% accurate
+          if (dbSaveErr) {
+            console.error('[SUBMIT_DELEGATE] Supabase save FAILED:', dbSaveErr.message);
+            return NextResponse.json(
+              { status: 'error', message: 'Database error saving your registration. Please try submitting again — your payment is safe.' },
+              { status: 500 }
+            );
+          }
+
+          // Only remove draft_leads AFTER delegate_applications save is 100% confirmed
           await supabase.from('draft_leads').delete().ilike('email', cleanEmail);
           if (phone) await supabase.from('draft_leads').delete().eq('phone', phone);
 
@@ -1017,7 +1033,11 @@ export async function POST(request) {
             }, { onConflict: 'email' });
           }
         } catch (sbErr) {
-          console.warn("[Supabase] Delegate application save notice:", sbErr.message);
+          console.error("[Supabase] Delegate application save exception:", sbErr.message);
+          return NextResponse.json(
+            { status: 'error', message: 'Could not save your registration right now. Please retry.' },
+            { status: 500 }
+          );
         }
       }
 
@@ -1217,6 +1237,195 @@ export async function POST(request) {
         appId: savedAppId,
         message: 'OC application submitted successfully!',
       });
+    }
+
+    // 0e. PUBLIC DELEGATION SUBMISSION: SUBMIT_DELEGATION
+    if (action === 'SUBMIT_DELEGATION' || action === 'DELEGATION_APPLICATION') {
+      const adviserEmail = String(body.adviserEmail || body.advisor_email || body.email || '').trim().toLowerCase();
+      const instName = String(body.instName || body.institution_name || 'School Delegation').trim();
+      const adviserName = String(body.adviserName || body.advisor_name || 'Faculty Advisor').trim();
+      const adviserPhone = String(body.adviserPhone || body.advisor_phone || '').trim();
+      const size = Math.max(1, parseInt(body.size || body.delegateCount || 6, 10) || 6);
+      if (!adviserEmail || !adviserEmail.includes('@')) {
+        return NextResponse.json({ status: 'error', message: 'Valid advisor email is required.' }, { status: 400 });
+      }
+      const delId = `RM-INST-${Math.floor(1000 + Math.random() * 9000)}`;
+      const rawProof = String(body.payment_screenshot_link || body.screenshotBase64 || '').trim();
+      let proofUrl = rawProof.startsWith('http') ? rawProof : '';
+      if (!proofUrl && rawProof.startsWith('data:') && supabase) {
+        try {
+          const match = rawProof.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.+)$/);
+          if (match) {
+            const ext = match[1].split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+            const fileName = `delegation-proofs/INST_${delId}_${Date.now()}.${ext}`;
+            const { data: upData, error: upErr } = await supabase.storage
+              .from('resolve-uploads')
+              .upload(fileName, Buffer.from(match[2], 'base64'), { contentType: match[1], upsert: true });
+            if (!upErr && upData) {
+              const { data: urlData } = supabase.storage.from('resolve-uploads').getPublicUrl(fileName);
+              if (urlData?.publicUrl) proofUrl = urlData.publicUrl;
+            }
+          }
+        } catch (_) {}
+      }
+      if (supabase) {
+        const { error: insErr } = await supabase.from('delegations').insert([{
+          delegation_id: delId,
+          inst_name: instName,
+          adviser_name: adviserName,
+          adviser_email: adviserEmail,
+          adviser_phone: adviserPhone,
+          size,
+          total_amount: String(body.totalAmount || `Custom Quote (${size} Delegates)`),
+          payment_utr: String(body.utr || body.txnID || 'QUOTE-REQUESTED').trim(),
+          payment_screenshot_url: proofUrl,
+          payment_status: 'PENDING_VERIFICATION',
+          status: 'Pending',
+          referral_code: String(body.referral || '').trim().toUpperCase(),
+        }]);
+        if (insErr) {
+          return NextResponse.json({ status: 'error', message: `Failed to save delegation: ${insErr.message}` }, { status: 500 });
+        }
+        await supabase.from('draft_leads').delete().ilike('email', adviserEmail);
+      }
+      adminDataCache = null;
+      adminDataCacheTime = 0;
+      await sendTransactionalEmail({
+        to: adviserEmail,
+        cc: RESOLVE_CC_EMAIL,
+        name: adviserName,
+        subject: `Institutional Delegation Received [${delId}] — Resolve MUN 2.0`,
+        eyebrow: 'Institutional Delegation · Received',
+        title: `Delegation Application Received (${instName})`,
+        text: `Thank you for registering ${instName} (${size} delegates) for Resolve MUN 2.0.\n\nDelegation ID: ${delId}\nAdvisor: ${adviserName} (${adviserPhone})\n\nOur Secretariat will review your delegation roster and contact you shortly.\n\nDates: 26–27 December 2026\nVenue: Northfield International School, Kompally, Hyderabad`,
+        ctaLabel: 'Visit Resolve MUN 2.0',
+        ctaUrl: 'https://resolvemun.in',
+        highlightBox: { label: 'Delegation ID · Size', value: `${delId} · ${size} Delegates` },
+      }).catch(() => {});
+      return NextResponse.json({ status: 'success', delegationId: delId, id: delId, message: 'Delegation submitted successfully!' });
+    }
+
+    // 0f. PUBLIC EB APPLICATION SUBMISSION: SUBMIT_EB
+    if (action === 'SUBMIT_EB' || action === 'EB_APPLICATION') {
+      const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const fullName = String(body.name || body.fullName || '').trim();
+      if (!cleanEmail || !cleanEmail.includes('@') || !fullName) {
+        return NextResponse.json({ status: 'error', message: 'Full Name and valid Email are required.' }, { status: 400 });
+      }
+      const appId = `RM-EB-${Math.floor(1000 + Math.random() * 9000)}`;
+      const rawCv = String(body.cvBase64 || body.cv_base64 || body.cv_file || '').trim();
+      let cvUrl = rawCv.startsWith('http') ? rawCv : '';
+      if (!cvUrl && rawCv.startsWith('data:') && supabase) {
+        try {
+          const match = rawCv.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.+)$/);
+          if (match) {
+            const ext = match[1].includes('pdf') ? 'pdf' : (match[1].split('/')[1]?.replace('jpeg', 'jpg') || 'pdf');
+            const fileName = `eb-cvs/EB_${appId}_${Date.now()}.${ext}`;
+            const { data: upData, error: upErr } = await supabase.storage
+              .from('resolve-uploads')
+              .upload(fileName, Buffer.from(match[2], 'base64'), { contentType: match[1], upsert: true });
+            if (!upErr && upData) {
+              const { data: urlData } = supabase.storage.from('resolve-uploads').getPublicUrl(fileName);
+              if (urlData?.publicUrl) cvUrl = urlData.publicUrl;
+            }
+          }
+        } catch (_) {}
+      }
+      if (supabase) {
+        const { data: exRows } = await supabase.from('eb_applications').select('id, app_id').ilike('email', cleanEmail).order('created_at', { ascending: false }).limit(1);
+        const existing = Array.isArray(exRows) && exRows.length > 0 ? exRows[0] : null;
+        const ebPayload = {
+          app_id: existing?.app_id || appId,
+          full_name: fullName,
+          email: cleanEmail,
+          phone: String(body.phone || '').trim(),
+          school: String(body.institute || body.school || 'Individual').trim(),
+          institute: String(body.institute || body.school || 'Individual').trim(),
+          dob: String(body.dob || '').trim(),
+          role_preference: String(body.position || 'Executive Board').trim(),
+          committees: String(body.committees || '').trim(),
+          experience: String(body.experience || '').trim(),
+          why_join: String(body.why || '').trim(),
+          cv_url: cvUrl,
+          status: 'Under Review',
+        };
+        const { error: saveErr } = existing?.id
+          ? await supabase.from('eb_applications').update(ebPayload).eq('id', existing.id)
+          : await supabase.from('eb_applications').insert([ebPayload]);
+        if (saveErr) {
+          return NextResponse.json({ status: 'error', message: `Failed to save EB application: ${saveErr.message}` }, { status: 500 });
+        }
+        await supabase.from('draft_leads').delete().ilike('email', cleanEmail);
+      }
+      adminDataCache = null;
+      adminDataCacheTime = 0;
+      return NextResponse.json({ status: 'success', appId, message: 'EB application submitted successfully!' });
+    }
+
+    // 0g. PUBLIC SOCIALS PASS SUBMISSION: SUBMIT_SOCIALS
+    if (action === 'SUBMIT_SOCIALS' || action === 'SOCIALS_REGISTRATION') {
+      const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const fullName = String(body.name || body.fullName || '').trim();
+      if (!cleanEmail || !cleanEmail.includes('@') || !fullName) {
+        return NextResponse.json({ status: 'error', message: 'Full Name and valid Email are required.' }, { status: 400 });
+      }
+      const socId = `RM-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
+      const rawProof = String(body.payment_screenshot_link || body.paymentScreenshotBase64 || body.screenshotBase64 || body.screenshot_file || '').trim();
+      let proofUrl = rawProof.startsWith('http') ? rawProof : '';
+      if (!proofUrl && rawProof.startsWith('data:') && supabase) {
+        try {
+          const match = rawProof.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.+)$/);
+          if (match) {
+            const ext = match[1].split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+            const fileName = `payment-screenshots/SOC_${socId}_${Date.now()}.${ext}`;
+            const { data: upData, error: upErr } = await supabase.storage
+              .from('resolve-uploads')
+              .upload(fileName, Buffer.from(match[2], 'base64'), { contentType: match[1], upsert: true });
+            if (!upErr && upData) {
+              const { data: urlData } = supabase.storage.from('resolve-uploads').getPublicUrl(fileName);
+              if (urlData?.publicUrl) proofUrl = urlData.publicUrl;
+            }
+          }
+        } catch (_) {}
+      }
+      if (supabase) {
+        const { error: insErr } = await supabase.from('delegate_applications').insert([{
+          reg_id: socId,
+          name: fullName,
+          email: cleanEmail,
+          phone: String(body.phone || '').trim(),
+          institute: String(body.institution || 'Individual').trim(),
+          grade: String(body.grade || '').trim(),
+          dob: String(body.dob || '').trim(),
+          registration_fee: Number(body.amount || 999),
+          payment_utr: String(body.transaction_id || body.payment_utr || 'PENDING').trim(),
+          payment_screenshot_url: proofUrl,
+          payment_status: 'PENDING_VERIFICATION',
+          status: 'PENDING',
+          pref1_committee: 'SOCIALS PASS',
+          referral: String(body.referral || '').trim().toUpperCase(),
+          updated_at: new Date().toISOString(),
+        }]);
+        if (insErr) {
+          return NextResponse.json({ status: 'error', message: `Failed to save Socials Pass: ${insErr.message}` }, { status: 500 });
+        }
+        await supabase.from('draft_leads').delete().ilike('email', cleanEmail);
+      }
+      adminDataCache = null;
+      adminDataCacheTime = 0;
+      await sendTransactionalEmail({
+        to: cleanEmail,
+        cc: RESOLVE_CC_EMAIL,
+        name: fullName,
+        subject: `Socials Pass Received — Verifying Payment (${socId})`,
+        eyebrow: 'Socials Night Pass · Under Verification',
+        title: 'We Are Verifying Your Socials Pass Payment',
+        text: `Thank you for booking your Resolve MUN 2.0 Socials Night Pass (${socId}).\n\nWe are verifying your UPI payment (UTR: ${body.transaction_id || 'Submitted'}) and will send your pass shortly.`,
+        ctaLabel: 'Open Dashboard',
+        ctaUrl: 'https://resolvemun.in/dashboard',
+        highlightBox: { label: 'Pass ID · Amount', value: `${socId} · ₹${Number(body.amount || 999).toLocaleString('en-IN')}` },
+      }).catch(() => {});
+      return NextResponse.json({ status: 'success', regId: socId, id: socId, message: 'Socials Pass submitted successfully!' });
     }
 
     const key = body.adminKey;
@@ -2269,7 +2478,7 @@ export async function POST(request) {
           : `Action Required: Payment Verification Failed (${shortIdForMail})`;
         const messageBody = isVer
           ? `Your UPI payment for Resolve MUN 2.0 (26, 27 December 2026 at Northfield International School, Hyderabad) has been verified and your delegate seat is officially confirmed.\n\nYour committee and country allocation will be out soon. Below is your official Digital QR Entry Pass (${shortIdForMail}) — keep it handy for check-in at the registration desk.`
-          : `We could not verify the UPI payment / UTR submitted with your Resolve MUN 2.0 registration (${shortIdForMail}). Your payment status has been marked as FAILED and your Digital Gate Pass is currently on hold.\n\nPlease reply to this email or message us on WhatsApp at +91 92121 07797 with your valid 12-digit UPI UTR and payment screenshot so we can verify your seat immediately.`;
+          : `We could not verify the UPI payment / UTR submitted with your Resolve MUN 2.0 registration (${shortIdForMail}). Your payment status has been marked as FAILED and your Digital Gate Pass is currently on hold.\n\nPlease reply to this email or contact Delegate Affairs (4 PM – 7 PM IST) — Dhanvi Chowdary (+91 76748 53040) or Parinitha Kadiri (+91 95736 58740) — with your valid 12-digit UPI UTR and payment screenshot so we can verify your seat immediately.`;
 
         try {
           const htmlBody = buildResolveEmailHtml({

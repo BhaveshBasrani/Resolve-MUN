@@ -367,7 +367,7 @@ export const homeHtml = `
             </div>
 
             <p class="payment-verified-note">
-              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Bejugam Aditya</strong> &bull; Queries: <strong>+91 92121 07797</strong>
+              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Bejugam Aditya</strong> &bull; Delegate Affairs (4–7 PM): <strong>Dhanvi +91 76748 53040</strong> · <strong>Parinitha +91 95736 58740</strong>
             </p>
           </div>
 
@@ -1517,8 +1517,8 @@ export const homeHtml = `
       <div class="sponsor-slot">Academic</div>
       <div class="sponsor-slot">Sponsor</div>
     </div>
-    <div class="sponsors-contact" style="margin-top: 36px;">
-      Sponsorship packages available — <a href="mailto:contact@resolvemun.org">Contact Us</a>
+    <div class="sponsors-contact" style="margin-top: 36px; display: flex; flex-direction: column; align-items: center; gap: 8px;">
+      <div>Sponsorship &amp; Partnerships — <strong>Havish</strong> (USG Partnerships): <a href="tel:+918367532224">+91 836 753 2224</a> &bull; <a href="https://wa.me/918367532224?text=Hi%20Havish%2C%20reaching%20out%20regarding%20Resolve%20MUN%202.0%20Partnerships" target="_blank" rel="noopener noreferrer">WhatsApp</a> &bull; <a href="mailto:resolve.mun@gmail.com">resolve.mun@gmail.com</a></div>
     </div>
   </div>
 </section>
@@ -1666,7 +1666,7 @@ export const homeHtml = `
               </button>
             </div>
             <p class="payment-verified-note">
-              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Bejugam Aditya</strong> &bull; Queries: <strong>+91 92121 07797</strong>
+              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Bejugam Aditya</strong> &bull; OC Heads (4–7 PM): <strong>Anshu +91 891 977 9020</strong> · <strong>Devansh +91 70759 05890</strong>
             </p>
           </div>
 
@@ -2308,7 +2308,7 @@ export const homeHtml = `
         </div>
 
         <div class="payment-footer">
-          <p class="payment-contact">Verified Payee: <span>Bejugam Aditya</span> &bull; Queries: <span>+91 92121 07797</span></p>
+          <p class="payment-contact">Verified Payee: <span>Bejugam Aditya</span> &bull; Delegate Affairs (4–7 PM): <span>Dhanvi +91 76748 53040 · Parinitha +91 95736 58740</span></p>
         </div>
 
         <div class="form-actions" style="margin-top: 14px;">

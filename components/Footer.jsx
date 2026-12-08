@@ -373,6 +373,16 @@ export default function Footer() {
         { label: "Privacy Policy", href: "/terms?tab=privacy" },
       ],
     },
+    {
+      title: "Contact (4–7 PM)",
+      links: [
+        { label: "Del Affairs · Dhanvi +91 76748 53040", href: "tel:+917674853040" },
+        { label: "Del Affairs · Parinitha +91 95736 58740", href: "tel:+919573658740" },
+        { label: "OC Head · Anshu +91 891 977 9020", href: "tel:+918919779020" },
+        { label: "OC Head · Devansh +91 70759 05890", href: "tel:+917075905890" },
+        { label: "Partnerships · Havish +91 836 753 2224", href: "tel:+918367532224" },
+      ],
+    },
   ];
 
   const opts = React.useRef({ mist: 0.75, drift: 1, radius: 140, interactive: true, altimeter: true });
@@ -765,7 +775,7 @@ export default function Footer() {
               </li>
               <li className="rdf-r" style={{ "--d": 330 }}>
                 <a
-                  href="https://wa.me/919212107797?text=Hi%20Resolve%20MUN"
+                  href="https://wa.me/917674853040?text=Hi%20Resolve%20MUN%20Delegate%20Affairs"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="WhatsApp"

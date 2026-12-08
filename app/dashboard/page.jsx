@@ -1191,6 +1191,35 @@ export default function DelegateDashboard() {
             </section>
             ))}
 
+            {/* 1-WEEK NOTICE: DEC 4–8 REGISTRATIONS (Auto-expires after 15 Dec 2026) */}
+            {activeTab === "overview" && Date.now() < new Date("2026-12-16T00:00:00+05:30").getTime() && (
+              <section className="rounded-md border border-amber-500/40 bg-amber-500/[0.08] p-4 sm:p-5 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-semibold">
+                    Important Notice · Registrations Between 4th &amp; 8th December
+                  </span>
+                </div>
+                <p className="m-0 text-xs text-zinc-200 leading-relaxed">
+                  If you registered between <strong className="text-white">4th and 8th December 2026</strong>, please contact <strong className="text-white">Delegate Affairs</strong> to confirm your registration details &amp; payment receipt (Calling hours: <strong className="text-white">4:00 PM – 7:00 PM IST</strong>).
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <a
+                    href="tel:+917674853040"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-medium !no-underline transition-colors"
+                  >
+                    Dhanvi Chowdary · +91 76748 53040
+                  </a>
+                  <a
+                    href="tel:+919573658740"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#333] bg-black hover:border-white text-white text-xs font-medium !no-underline transition-colors"
+                  >
+                    Parinitha Kadiri · +91 95736 58740
+                  </a>
+                </div>
+              </section>
+            )}
+
             {/* APPLICATION UNDER REVIEW BANNER FOR PENDING EB / OC / SECRETARIAT */}
             {activeTab === "overview" && isReg && ["EB", "OC", "SECRETARIAT"].includes(delegateRecord?.roleType) && !isPaid && (
               <section className="rounded-md border border-amber-500/30 bg-amber-500/[0.06] p-4 sm:p-5 space-y-1.5">
@@ -1602,8 +1631,8 @@ export default function DelegateDashboard() {
                   {isPaymentFailed ? (
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <a
-                        href={`https://wa.me/919212107797?text=${encodeURIComponent(
-                          `Hi Resolve MUN Secretariat, my payment (${delegateRecord.delegateId || delegateRecord.email}) was marked failed. Sharing my valid UPI screenshot & UTR.`
+                        href={`https://wa.me/917674853040?text=${encodeURIComponent(
+                          `Hi Resolve MUN Delegate Affairs, my payment (${delegateRecord.delegateId || delegateRecord.email}) was marked failed. Sharing my valid UPI screenshot & UTR.`
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
