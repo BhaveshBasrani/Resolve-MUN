@@ -198,7 +198,15 @@ export async function GET(request) {
           }));
         }
         if (ocRes.data) {
-          sbOc = ocRes.data.map(o => ({
+          sbOc = ocRes.data
+            .filter(o => (o.email && String(o.email).trim()) || (o.full_name && String(o.full_name).trim()))
+            .sort((a, b) => {
+              const aProof = a.payment_screenshot_url ? 1 : 0;
+              const bProof = b.payment_screenshot_url ? 1 : 0;
+              if (aProof !== bProof) return bProof - aProof;
+              return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+            })
+            .map(o => ({
             ...o,
             id: o.id,
             _id: o.id,
@@ -1065,6 +1073,149 @@ export async function POST(request) {
         ticketId: generatedId,
         emailDispatched: registrationEmailSent,
         message: 'Registration submitted successfully!'
+      });
+    }
+
+    // 0d. PUBLIC OC APPLICATION SUBMISSION: SUBMIT_OC (Upserts by email to prevent duplicates)
+    if (action === 'SUBMIT_OC' || action === 'OC_APPLICATION') {
+      const cleanEmail = String(body.email || '').trim().toLowerCase();
+      const fullName = String(body.fullName || body.name || '').trim();
+      if (!cleanEmail || !cleanEmail.includes('@') || !fullName) {
+        return NextResponse.json({ status: 'error', message: 'Full Name and a valid Email are required.' }, { status: 400 });
+      }
+      const phone = String(body.phone || '').trim();
+      const school = String(body.institute || body.school || 'Individual').trim();
+      const grade = String(body.grade || '').trim();
+      const dob = String(body.dob || '').trim();
+      const address = String(body.address || '').trim();
+      const instagram = String(body.instagram || '').trim();
+      const munCount = String(body.munCount || body.mun_count || '').trim();
+      const why = String(body.why || '').trim();
+      const attributes = String(body.attributes || '').trim();
+      const additionalInfo = String(body.additional_info || body.additionalInfo || '').trim();
+      const feeTier = String(body.feeTier || body.payment_tier || '₹1,500 — Full Plan (Transport + T-Shirt + Meals)').trim();
+      const referral = String(body.referral || body.referral_code || '').trim().toUpperCase();
+      const isPayLater = feeTier.toLowerCase().includes('later') || feeTier.toLowerCase().includes('exempt');
+      const utr = String(body.payment_utr || body.paymentUTR || body.txnID || '').trim() || (isPayLater ? 'PAY_LATER' : 'PENDING');
+      const transport = feeTier.toLowerCase().includes('excluded') || feeTier.toLowerCase().includes('no transport') || feeTier.includes('750') || feeTier.includes('1,000')
+        ? 'No'
+        : String(body.transport || 'Yes').trim();
+
+      let savedAppId = String(body.appId || `RM-OC-${Math.floor(1000 + Math.random() * 9000)}`).replace(/^RM26-OC-/i, 'RM-OC-');
+      const rawProof = String(body.payment_screenshot_url || body.paymentScreenshotUrl || body.payment_screenshot_link || body.paymentScreenshotBase64 || body.screenshotBase64 || body.cvBase64 || '').trim();
+      let finalProofUrl = rawProof.startsWith('http') ? rawProof : '';
+
+      if (!finalProofUrl && rawProof.startsWith('data:') && supabase) {
+        try {
+          const match = rawProof.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.+)$/);
+          if (match) {
+            const mimeType = match[1];
+            const buffer = Buffer.from(match[2], 'base64');
+            const ext = mimeType.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+            const fileName = `oc-payments/OC_PAY_${savedAppId}_${Date.now()}.${ext}`;
+            const { data: upData, error: upErr } = await supabase.storage
+              .from('resolve-uploads')
+              .upload(fileName, buffer, { contentType: mimeType, upsert: true });
+            if (!upErr && upData) {
+              const { data: urlData } = supabase.storage.from('resolve-uploads').getPublicUrl(fileName);
+              if (urlData?.publicUrl) finalProofUrl = urlData.publicUrl;
+            }
+          }
+        } catch (upErr) {
+          console.warn('[SUBMIT_OC] Screenshot upload notice:', upErr.message);
+        }
+      }
+
+      if (supabase) {
+        try {
+          const { data: existingRows } = await supabase
+            .from('oc_applications')
+            .select('id, app_id, status, payment_status, payment_screenshot_url, payment_utr')
+            .ilike('email', cleanEmail)
+            .order('created_at', { ascending: false });
+
+          const existing = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
+          if (existing?.app_id) {
+            savedAppId = String(existing.app_id).replace(/^RM26-OC-/i, 'RM-OC-');
+          }
+          const alreadyApproved =
+            String(existing?.status || '').toLowerCase() === 'approved' ||
+            String(existing?.status || '').toLowerCase() === 'accepted';
+
+          const mergedProofUrl = finalProofUrl || existing?.payment_screenshot_url || '';
+          const mergedUtr = (utr && utr !== 'PENDING') ? utr : (existing?.payment_utr || utr);
+
+          const ocPayload = {
+            app_id: savedAppId,
+            full_name: fullName,
+            email: cleanEmail,
+            phone,
+            school,
+            institute: school,
+            grade,
+            dob,
+            residential_address: address,
+            address,
+            instagram,
+            mun_count: munCount,
+            why,
+            sop: why,
+            attributes,
+            additional_info: additionalInfo,
+            department1: String(body.department || 'Organizing Committee').trim(),
+            allocated_department: String(body.department || 'Organizing Committee').trim(),
+            fee_tier: feeTier,
+            payment_tier: feeTier,
+            referral_code: referral,
+            transport,
+            transport_needed: transport,
+            payment_utr: mergedUtr,
+            payment_screenshot_url: mergedProofUrl,
+            payment_status: alreadyApproved ? 'VERIFIED' : (isPayLater ? 'PAY_LATER' : 'PENDING_VERIFICATION'),
+            status: alreadyApproved ? 'Approved' : 'Pending Approval',
+          };
+
+          if (existing?.id) {
+            const { error: updErr } = await supabase.from('oc_applications').update(ocPayload).eq('id', existing.id);
+            if (updErr) return NextResponse.json({ status: 'error', message: updErr.message }, { status: 500 });
+          } else {
+            const { error: insErr } = await supabase.from('oc_applications').insert([ocPayload]);
+            if (insErr) return NextResponse.json({ status: 'error', message: insErr.message }, { status: 500 });
+          }
+        } catch (ocErr) {
+          return NextResponse.json({ status: 'error', message: ocErr.message || 'Failed to save OC application.' }, { status: 500 });
+        }
+      }
+
+      adminDataCache = null;
+      adminDataCacheTime = 0;
+
+      // Send "Waiting for Approval" email via Resend (with Apps Script failover)
+      await sendTransactionalEmail({
+        to: cleanEmail,
+        cc: RESOLVE_CC_EMAIL,
+        name: fullName,
+        subject: `OC Application Received — Waiting for Admin Approval [${savedAppId}]`,
+        eyebrow: 'Organizing Committee · Pending Approval',
+        title: 'OC Application Received — Waiting for Approval',
+        text:
+          `We have received your Resolve MUN 2.0 Organizing Committee (OC) application.\n\n` +
+          `Application ID: ${savedAppId}\nSelected Plan: ${feeTier}\nUTR: ${utr}\n\n` +
+          `Your application is waiting for Admin approval. Once approved, you will receive an approval email and your OC Pass & ₹400 Referral Cash Dashboard will unlock at https://resolvemun.in/oc.\n\n` +
+          `Dates: 26–27 December 2026\nVenue: Northfield International School, Kompally, Hyderabad\n\n` +
+          `Resolve MUN 2.0 Secretariat`,
+        ctaLabel: 'Open OC Portal',
+        ctaUrl: 'https://resolvemun.in/oc',
+        highlightBox: {
+          label: 'OC Application ID · Status',
+          value: `${savedAppId} · Waiting for Admin Approval`,
+        },
+      }).catch(() => {});
+
+      return NextResponse.json({
+        status: 'success',
+        appId: savedAppId,
+        message: 'OC application submitted successfully!',
       });
     }
 

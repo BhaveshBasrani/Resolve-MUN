@@ -2393,16 +2393,22 @@
         cvBase64: fileBase64,
         cvName: fileName,
         recaptcha_token: token,
-        name: document.getElementById("ocName").value,
-        grade: document.getElementById("ocGrade").value,
-        phone: document.getElementById("ocPhone").value,
-        email: document.getElementById("ocEmail").value,
-        dob: document.getElementById("ocDob").value,
-        institute: document.getElementById("ocInst").value,
-        instagram: document.getElementById("ocInsta").value,
-        munCount: document.getElementById("ocMunCount").value,
-        why: document.getElementById("ocWhy").value,
-        attributes: document.getElementById("ocAttributes").value,
+        name: document.getElementById("ocName")?.value || "",
+        fullName: document.getElementById("ocName")?.value || "",
+        grade: document.getElementById("ocGrade")?.value || "",
+        phone: document.getElementById("ocPhone")?.value || "",
+        email: document.getElementById("ocEmail")?.value || "",
+        dob: document.getElementById("ocDob")?.value || "",
+        institute: document.getElementById("ocInst")?.value || "",
+        address: document.getElementById("ocAddress")?.value || "",
+        instagram: document.getElementById("ocInsta")?.value || "",
+        munCount: document.getElementById("ocMunCount")?.value || "",
+        why: document.getElementById("ocWhy")?.value || "",
+        attributes: document.getElementById("ocAttributes")?.value || "",
+        additional_info: document.getElementById("ocAdditionalInfo")?.value || "",
+        feeTier: document.getElementById("ocFeeTier")?.value || "",
+        payment_tier: document.getElementById("ocFeeTier")?.value || "",
+        referral: document.getElementById("ocReferral")?.value || "",
         payment_utr: document.getElementById("ocTxnID")?.value || document.getElementById("ocUTR")?.value || "",
         payment_screenshot_link: fileBase64,
         paymentScreenshotBase64: fileBase64,
@@ -2410,18 +2416,20 @@
         screenshotName: fileName,
       };
 
-      if (typeof window.submitOcToFirebase === 'function') {
-        try {
-          await window.submitOcToFirebase(data);
-        } catch (fbErr) {
-          const msg = fbErr && fbErr.message ? fbErr.message : '';
-          const isAuthError = msg.toLowerCase().includes('verify') || msg.toLowerCase().includes('auth');
-          if (isAuthError) throw fbErr;
-          await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
-        }
-      } else {
-        await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
+      // Always persist directly to Next.js /api/admin -> Supabase `oc_applications` + Resend email
+      const apiRes = await fetch("/api/admin/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const apiJson = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok || apiJson.status === "error") {
+        throw new Error(apiJson.message || "Failed to save OC application. Please try again.");
       }
+
+      // Non-blocking mirror to legacy Google Sheet if configured
+      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
+
       showCustomAlert('Application submitted successfully! We will review your application soon.', 'success', 6000);
       ocRegForm.reset();
       clearOcFormData();

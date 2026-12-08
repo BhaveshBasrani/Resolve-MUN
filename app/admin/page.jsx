@@ -2324,7 +2324,7 @@ export default function SuperAdminPage() {
                             {!delegateSortBy.startsWith("PAYMENT") && <ArrowUpDown className="h-3 w-3 text-zinc-700" />}
                           </div>
                         </th>
-                        <th className="px-4 py-3 text-right">Actions</th>
+                        <th className="px-3 py-3 text-right sticky right-0 z-10 bg-[#050505] border-l border-[#141414]">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#141414] font-sans">
@@ -2384,7 +2384,7 @@ export default function SuperAdminPage() {
                               className="admin-fast-row hover:bg-white/[0.025] transition-colors cursor-pointer group"
                             >
                               {/* 1. ID / Date */}
-                              <td className="px-4 py-3.5 whitespace-nowrap align-top">
+                              <td className="px-3 py-3.5 whitespace-nowrap align-top">
                                 <span className="font-mono text-xs font-semibold text-white block">
                                   {d.regId}
                                 </span>
@@ -2399,11 +2399,11 @@ export default function SuperAdminPage() {
                               </td>
 
                               {/* 2. Delegate Name & School (Pure Typography — Zero Pills) */}
-                              <td className="px-4 py-3.5 align-top">
+                              <td className="px-3 py-3.5 align-top">
                                 <span className="font-semibold text-white group-hover:underline block">
                                   {d.fullName}
                                 </span>
-                                <span className="text-[11px] text-zinc-400 block truncate max-w-[230px] mt-0.5">
+                                <span className="text-[11px] text-zinc-400 block truncate max-w-[190px] mt-0.5">
                                   {d.institution || "Independent"} · Grade {d.grade || "—"}
                                 </span>
                                 <span className="text-[10px] font-mono text-zinc-500 block mt-0.5">
@@ -2413,7 +2413,7 @@ export default function SuperAdminPage() {
                               </td>
 
                               {/* 3. Preferences (1 · 2 · 3) — Clean Typographic Lines, Zero Colored Pills */}
-                              <td className="px-4 py-3.5 align-top">
+                              <td className="px-3 py-3.5 align-top">
                                 <div className="space-y-0.5 text-[11px] font-mono leading-snug">
                                   {[1, 2, 3].map((n) => {
                                     const cm = d[`pref${n}_committee`];
@@ -2422,7 +2422,7 @@ export default function SuperAdminPage() {
                                     return (
                                       <div
                                         key={n}
-                                        className="truncate max-w-[220px] text-zinc-300"
+                                        className="truncate max-w-[180px] text-zinc-300"
                                         title={`Choice ${n}: ${cm}${ct ? " — " + ct : ""}`}
                                       >
                                         <span className="text-zinc-600">{n}.</span>{" "}
@@ -2438,8 +2438,8 @@ export default function SuperAdminPage() {
                               </td>
 
                               {/* 4. Contact & Parent Emergency Info */}
-                              <td className="px-4 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
-                                <span className="text-zinc-200 block font-mono text-[11px] truncate max-w-[190px]" title={d.email}>
+                              <td className="px-3 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
+                                <span className="text-zinc-200 block font-mono text-[11px] truncate max-w-[165px]" title={d.email}>
                                   {d.email}
                                 </span>
                                 <a
@@ -2458,7 +2458,7 @@ export default function SuperAdminPage() {
                               </td>
 
                               {/* 5. Assigned Committee & Portfolio (Pure Typography — No Pill) */}
-                              <td className="px-4 py-3.5 align-top" onClick={(e) => e.stopPropagation()}>
+                              <td className="px-3 py-3.5 align-top" onClick={(e) => e.stopPropagation()}>
                                 {d.allocatedCommittee ? (
                                   <div>
                                     <div className="flex items-center gap-1.5">
@@ -2497,7 +2497,7 @@ export default function SuperAdminPage() {
                               </td>
 
                               {/* 6. Payment UTR & Typographic Status Dot (Zero Colored Pill Boxes) */}
-                              <td className="px-4 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
+                              <td className="px-3 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex items-center gap-1.5">
                                   <span className="font-mono text-xs font-semibold text-white">
                                     {isLumen ? "Lumen Pass" : `₹${expectedFee.toLocaleString("en-IN")}`}
@@ -2563,7 +2563,7 @@ export default function SuperAdminPage() {
                               </td>
 
                               {/* 7. Actions */}
-                              <td className="px-4 py-3.5 text-right whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
+                              <td className="px-3 py-3.5 text-right whitespace-nowrap align-top sticky right-0 z-10 bg-[#050505] group-hover:bg-[#0c0c0c] border-l border-[#141414]" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex items-center justify-end gap-1">
                                   {d.paymentStatus !== "VERIFIED" && (
                                     <Button
@@ -2680,7 +2680,7 @@ export default function SuperAdminPage() {
                         <th className="px-4 py-3">Size (Min 15)</th>
                         <th className="px-4 py-3">Custom Quote / Fee</th>
                         <th className="px-4 py-3">Status / UTR</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
+                        <th className="px-3 py-3 text-right sticky right-0 z-10 bg-[#050505] border-l border-[#141414]">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#1f1f1f]">
@@ -5624,7 +5624,7 @@ export default function SuperAdminPage() {
                           <th className="px-4 py-3">Email Address</th>
                           <th className="px-4 py-3">Registered Delegate Pass</th>
                           <th className="px-4 py-3">Role</th>
-                          <th className="px-4 py-3 text-right">Actions</th>
+                          <th className="px-3 py-3 text-right sticky right-0 z-10 bg-[#050505] border-l border-[#141414]">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5 font-sans">
