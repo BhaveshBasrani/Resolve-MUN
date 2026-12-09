@@ -146,7 +146,7 @@ export default function RootLayout({ children }) {
                   "@id": `${siteUrl}/#event`,
                   name: "Resolve MUN 2.0",
                     description:
-                      "Resolve MUN 2.0 convenes on 26, 27 December 2026 at Northfield International School, Hyderabad. 6 elite committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel), cash prizes (Total CP: TBA, Delegation CP: ₹25,000), and premier diplomatic simulations.",
+                      "Resolve MUN 2.0 convenes on 26, 27 December 2026 at Northfield International School, Hyderabad. 6 elite committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel), cash prizes (Total CP: TBA, Delegation CP: ₹15,000), and premier diplomatic simulations.",
                     startDate: "2026-12-26T08:30:00+05:30",
                     endDate: "2026-12-27T18:30:00+05:30",
                     eventStatus: "https://schema.org/EventScheduled",
@@ -259,7 +259,7 @@ export default function RootLayout({ children }) {
                       name: "What are the cash prizes at Resolve MUN 2.0?",
                       acceptedAnswer: {
                         "@type": "Answer",
-                        text: "Resolve MUN 2.0 total cash prize pool (Total CP) will be announced soon (TBA) across all committees. A guaranteed ₹25,000 cash prize pool (Delegation CP) is reserved for the Best Delegation, along with official Best Delegate, High Commendation, and Special Mention trophies and certificates.",
+                        text: "Resolve MUN 2.0 total cash prize pool (Total CP) will be announced soon (TBA) across all committees. A guaranteed ₹15,000 cash prize pool (Delegation CP) is reserved for the Best Delegation. Scoring criteria: Best Delegate = 15 points, Outstanding Delegate / High Commendation = 10 points, Special Mention = 5 points. Marksheets are NOT averaged by delegation size — rankings are based strictly on total cumulative points (e.g., 4 BDs + 3 HCs in a 20-delegate contingent beats 2 BDs + 1 HC in a 15-delegate contingent).",
                       },
                     },
                     {

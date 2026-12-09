@@ -5,7 +5,7 @@ import React, { useState } from "react";
 const FAQ_ITEMS = [
   {
     q: "Why is Resolve MUN 2.0 rated the best MUN in Hyderabad?",
-    a: "Resolve MUN is built from the ground up for delegates. It brings together 500+ students from top schools and colleges across India. With 6 top-tier committees, exciting cash prizes (Total CP: TBA, with ₹25,000 Delegation CP), and experienced executive boards that genuinely help delegates speak and grow, Resolve is recognized as the best MUN in Hyderabad.",
+    a: "Resolve MUN is built from the ground up for delegates. It brings together 500+ students from top schools and colleges across India. With 6 top-tier committees, exciting cash prizes (Total CP: TBA, with ₹15,000 Delegation CP), and experienced executive boards that genuinely help delegates speak and grow, Resolve is recognized as the best MUN in Hyderabad.",
   },
   {
     q: "When and where is Resolve MUN 2.0 taking place?",
@@ -21,7 +21,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What are the cash prizes and delegate awards?",
-    a: "The Total Cash Prize (Total CP) for Resolve MUN 2.0 will be announced soon (TBA) across all committees. A guaranteed ₹25,000 cash prize pool (Delegation CP) is reserved for the Best Delegation, along with official Best Delegate, High Commendation, and Special Mention trophies, certificates, and letters of recommendation.",
+    a: "The Total Cash Prize (Total CP) for Resolve MUN 2.0 will be announced soon (TBA) across all committees. A guaranteed ₹15,000 Delegation Cash Prize (Delegation CP) is awarded to the Best Delegation. Scoring criteria: Best Delegate = 15 Points, Outstanding Delegate (HC) = 10 Points, Special Mention = 5 Points. Important: The delegation marksheet is NOT averaged by delegation size — winners are decided purely on total cumulative points (for example, 4 BDs + 3 HCs in a 20-member delegation beats 2 BDs + 1 HC in a 15-member delegation).",
   },
   {
     q: "How do I register and get my delegate pass?",

@@ -59,7 +59,8 @@ const POLICY_CONTENT = {
           "Committee and portfolio preferences submitted during registration are indicative only and do not guarantee a specific allotment. All allocation decisions by the Secretariat are final and binding.",
           "Delegates are permitted a maximum of one (1) preference edit prior to allotment through their Delegate Dashboard. Requests for post-allotment changes are not guaranteed.",
           "Full attendance across all committee sessions, opening ceremony, and closing ceremony on 26–27 December 2026 is mandatory. Unexplained absences or leaving campus without written parental and Secretariat clearance may disqualify a Delegate from awards and participation certificates.",
-          "Executive Board (EB) judging and award decisions (Best Delegate, High Commendation, Special Mention, Verbal/Honourable Mention, and Best School Delegation) are final and non-contestable.",
+          "Executive Board (EB) judging and award decisions (Best Delegate, Outstanding Delegate / High Commendation, Special Mention, Verbal/Honourable Mention, and Best School Delegation) are final and non-contestable.",
+          "Best Delegation Cash Prize (₹15,000) Eligibility & Scoring Criteria: A delegation requires a minimum of 8 delegates, all of whom must register individually, with at least 1 delegate present in each of the 6 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel). The Delegation Head must send the consolidated delegation roster sheet at least 3 days before the conference (by 23 December 2026). Scoring: Best Delegate = 15 Points, Outstanding Delegate (HC) = 10 Points, Special Mention = 5 Points. Delegation marksheets are NOT averaged by contingent size — rankings are determined strictly by total cumulative points (e.g. 4 BDs + 3 HCs in a 20-delegate contingent wins over 2 BDs + 1 HC in a 15-delegate contingent).",
         ],
       },
       {

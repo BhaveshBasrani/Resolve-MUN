@@ -4470,7 +4470,7 @@ export default function SuperAdminPage() {
                       </label>
                       <input
                         type="text"
-                        value={siteSettings.delegationPrizePool || "₹25,000"}
+                        value={siteSettings.delegationPrizePool || "₹15,000"}
                         onChange={(e) =>
                           setSiteSettings((prev) => ({
                             ...prev,

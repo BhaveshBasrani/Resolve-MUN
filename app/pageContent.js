@@ -71,13 +71,13 @@ export const homeHtml = `
       <!-- 2. Institutional Delegation -->
       <div id="pathwayCardDelegation" class="selection-card selection-card--delegation selection-card--featured" style="border: 1.5px solid rgba(56, 189, 248, 0.45); background: linear-gradient(135deg, rgba(12, 74, 110, 0.4) 0%, rgba(15, 23, 42, 0.92) 100%); cursor: pointer;" onclick="selectPathway('delegation')">
         <div class="selection-card-header">
-          <span id="pathwayBadgeDelegation" class="selection-badge" style="background: #0284c7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">MIN 15 · CUSTOM QUOTE</span>
-          <span id="delegationPrizePoolBadge" style="font-size: 10px; color: #7dd3fc; font-family: monospace;">₹25,000 PRIZE POOL</span>
+          <span id="pathwayBadgeDelegation" class="selection-badge" style="background: #0284c7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">MIN 8 · ALL 6 COMMITTEES</span>
+          <span id="delegationPrizePoolBadge" style="font-size: 10px; color: #7dd3fc; font-family: monospace;">₹15,000 PRIZE POOL</span>
         </div>
         <div class="selection-card-body" style="padding: 8px 0;">
           <h3 style="font-size: 1.25rem; color: #ffffff;">DELEGATION</h3>
           <p id="delegationPrizePoolDesc" style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.78); line-height: 1.45;">
-            Register a contingent of 15+ delegates with custom Secretariat pricing and compete for the ₹25,000 Best Delegation cash prize pool.
+            Min 8 delegates · Register individually · At least 1 delegate per committee · Submit sheet max 3 days prior · ₹15,000 Best Delegation CP (not averaged).
           </p>
         </div>
         <div class="selection-card-action">
@@ -2074,7 +2074,32 @@ export const homeHtml = `
     
     <div class="modal-header">
       <h2 class="modal-title">DELEGATION REGISTRATION</h2>
-      <span class="modal-subtitle">School Contingent · 15+ Delegates · Custom Quote</span>
+      <span class="modal-subtitle">Min 8 Delegates · Individual Signups · 1+ Per Committee · ₹15,000 CP</span>
+    </div>
+
+    <div style="margin: 0 0 18px 0; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(125, 211, 252, 0.25); background: linear-gradient(135deg, rgba(14, 165, 233, 0.1) 0%, rgba(10, 10, 14, 0.92) 100%);">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+        <span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #7dd3fc;">Best Delegation Cash Prize &amp; Scoring Criteria</span>
+        <span style="font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #ffffff; background: rgba(255,255,255,0.1); padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18);">DELEGATION CP: ₹15,000</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; text-align: center;">
+        <div style="padding: 8px 6px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #ffffff;">15 Points</div>
+          <div style="font-size: 0.68rem; color: rgba(255,255,255,0.68); margin-top: 2px;">Best Delegate</div>
+        </div>
+        <div style="padding: 8px 6px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #ffffff;">10 Points</div>
+          <div style="font-size: 0.68rem; color: rgba(255,255,255,0.68); margin-top: 2px;">Outstanding Delegate</div>
+        </div>
+        <div style="padding: 8px 6px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #ffffff;">5 Points</div>
+          <div style="font-size: 0.68rem; color: rgba(255,255,255,0.68); margin-top: 2px;">Special Mention</div>
+        </div>
+      </div>
+      <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 0.73rem; line-height: 1.5; color: #e4e4e7;">
+        <strong style="color: #ffffff;">Eligibility:</strong> Minimum <strong>8 delegates</strong> · Every delegate must <strong>register individually</strong> · At least <strong>1 delegate in each of the 6 committees</strong> · Delegation Head must send the final roster sheet <strong>at least 3 days before the conference (by 23 Dec 2026)</strong>.
+        <span style="display: block; margin-top: 5px;"><strong style="color: #ffffff;">Marksheet will NOT be averaged:</strong> Total cumulative points win (e.g., 4 BDs + 3 HCs in 20 beats 2 BDs + 1 HC in 15). <a href="/delegation" style="color: #7dd3fc; text-decoration: underline;">View full Delegation Policy &rarr;</a></span>
+      </div>
     </div>
     
     <form id="delRegForm" novalidate>

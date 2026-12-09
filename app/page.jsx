@@ -1184,13 +1184,13 @@ export default function Home() {
         // Update live prize pool in DOM
         const delPrizeBadge = document.getElementById("delegationPrizePoolBadge");
         if (delPrizeBadge) {
-          const delCp = settings.delegationPrizePool || "₹25,000";
+          const delCp = settings.delegationPrizePool || "₹15,000";
           delPrizeBadge.innerText = `${delCp.toUpperCase()} PRIZE POOL`;
         }
         const delPrizeDesc = document.getElementById("delegationPrizePoolDesc");
         if (delPrizeDesc) {
-          const delCp = settings.delegationPrizePool || "₹25,000";
-          delPrizeDesc.innerText = `Register a contingent of 15+ delegates with custom Secretariat pricing and compete for the ${delCp} Best Delegation cash prize pool.`;
+          const delCp = settings.delegationPrizePool || "₹15,000";
+          delPrizeDesc.innerText = `Min 8 delegates · Register individually · At least 1 delegate per committee · Submit sheet max 3 days prior · ${delCp} Best Delegation CP (not averaged).`;
         }
         const aboutCash = document.getElementById("aboutCashpoolNum");
         if (aboutCash) {
