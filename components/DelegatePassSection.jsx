@@ -273,13 +273,13 @@ export default function DelegatePassSection() {
     return () => unsubscribe();
   }, []);
 
-  // Compact responsive ticket sizing so passes never clip or overflow on mobile screens
+  // Compact responsive ticket sizing so real AdmitOneTicket passes render cleanly on phones & desktops
   useEffect(() => {
     const updateSize = () => {
       const w = window.innerWidth;
       setIsMobile(w <= 768);
       if (w < 640) {
-        setTicketWidth(Math.min(295, Math.max(250, w - 36)));
+        setTicketWidth(Math.min(316, Math.max(264, w - 32)));
       } else {
         setTicketWidth(328);
       }
@@ -289,98 +289,16 @@ export default function DelegatePassSection() {
     return () => window.removeEventListener("resize", updateSize);
   }, []);
 
-  if (isMobile) {
-    return (
-      <section
-        id="delegate-pass"
-        className="relative bg-black text-white py-10 px-5 border-t border-[#262626] scroll-mt-16"
-        style={{ backgroundColor: "#000000" }}
-      >
-        <div className="max-w-xl mx-auto">
-          <div className="text-center mb-6">
-            <div className="section-label" style={{ justifyContent: "center", margin: "0 auto 10px auto" }}>
-              Resolve MUN 2.0
-            </div>
-            <h2
-              className="text-3xl font-extrabold uppercase tracking-tight text-white mb-1.5"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              Official Passes
-            </h2>
-            <p className="text-sm text-[#a3a3a3] leading-relaxed">
-              Select your pass below to register.
-            </p>
-          </div>
+  const visiblePasses = PASSES.filter((pass) => isPassOpen(pass.id));
 
-          <div className="flex flex-col gap-3">
-            {PASSES.map((pass) => {
-              const open = isPassOpen(pass.id);
-              const priceTag = getPassPriceTag(pass.id);
-              const handlePassClick = () => {
-                if (!open) {
-                  if (typeof window !== "undefined" && window.showCustomAlert) {
-                    window.showCustomAlert(
-                      `${pass.label} registrations are currently unavailable / closed.`,
-                      "info"
-                    );
-                  }
-                  return;
-                }
-                pass.action();
-              };
-
-              return (
-                <button
-                  key={pass.id}
-                  type="button"
-                  aria-disabled={!open}
-                  onClick={handlePassClick}
-                  className={`w-full text-left p-4 rounded-lg border bg-black flex flex-col gap-3 ${
-                    open
-                      ? "border-white cursor-pointer"
-                      : "border-[#262626] opacity-50 cursor-not-allowed"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-['Oswald'] text-lg font-bold uppercase tracking-wide text-white">
-                      {pass.label}
-                    </span>
-                    <span
-                      className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold uppercase tracking-wider ${
-                        open
-                          ? "bg-white text-black"
-                          : "bg-black text-[#a3a3a3] border border-[#404040]"
-                      }`}
-                    >
-                      {open ? "OPEN" : "CLOSED"}
-                    </span>
-                  </div>
-
-                  <div className="text-xs font-mono text-[#d4d4d4] uppercase tracking-wide">
-                    {open ? priceTag || "DIPLOMACY · REFORM · RECONCILE" : "REGISTRATIONS CLOSED"}
-                  </div>
-
-                  <div className="pt-2.5 border-t border-[#262626] flex items-center justify-between gap-2 text-[11px] font-mono text-[#a3a3a3]">
-                    <span className="truncate">
-                      {(siteSettings.conferenceDates || "26, 27 DEC 2026").toUpperCase()}
-                    </span>
-                    <span className="shrink-0 font-bold text-white">
-                      {open ? "CLAIM PASS →" : "UNAVAILABLE"}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-    );
+  if (visiblePasses.length === 0) {
+    return null;
   }
 
   return (
     <section
       id="delegate-pass"
-      className="reveal relative bg-black text-white py-10 sm:py-24 overflow-hidden border-t border-white/10"
+      className="reveal relative bg-black text-white py-12 sm:py-24 overflow-hidden border-t border-white/10"
       style={{ backgroundColor: "#000000" }}
     >
       {/* Background Halftone Grid & Ambient Glow */}
@@ -415,25 +333,15 @@ export default function DelegatePassSection() {
         </h2>
 
         {/* Minimal Uncluttered Description */}
-        <p className="text-xs sm:text-sm text-white/60 max-w-xl mx-auto font-light leading-relaxed mb-6 sm:mb-14 text-center">
-          Select your pass below.
+        <p className="text-xs sm:text-sm text-white/60 max-w-xl mx-auto font-light leading-relaxed mb-8 sm:mb-14 text-center">
+          Select your pass below to register.
         </p>
 
-        {/* All 5 Passes Laid Out (Grid / Flex-Wrap like the folder cards) */}
-        <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-9 lg:gap-10">
-          {PASSES.map((pass) => {
-            const open = isPassOpen(pass.id);
+        {/* Only Open / Active Passes — Real AdmitOneTicket on BOTH Mobile & Desktop */}
+        <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-9 lg:gap-10">
+          {visiblePasses.map((pass) => {
             const priceTag = getPassPriceTag(pass.id);
             const handlePassClick = () => {
-              if (!open) {
-                if (typeof window !== "undefined" && window.showCustomAlert) {
-                  window.showCustomAlert(
-                    `${pass.label} registrations are currently unavailable / closed.`,
-                    "info"
-                  );
-                }
-                return;
-              }
               pass.action();
             };
 
@@ -442,7 +350,6 @@ export default function DelegatePassSection() {
                 key={pass.id}
                 role="button"
                 tabIndex={0}
-                aria-disabled={!open}
                 onClick={handlePassClick}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -450,31 +357,28 @@ export default function DelegatePassSection() {
                     handlePassClick();
                   }
                 }}
-                className={`group relative select-none outline-none transition-all duration-300 rounded-xl flex flex-col items-center gap-3 ${open
-                  ? "cursor-pointer hover:scale-[1.04] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-white/40"
-                  : "cursor-not-allowed grayscale opacity-45 contrast-75 hover:opacity-55"
-                  }`}
-                title={open ? `Click to claim ${pass.label}` : `${pass.label} — Currently Closed`}
-                aria-label={open ? `Claim ${pass.label} for ${delegateName}` : `${pass.label} Closed`}
+                className="group relative select-none outline-none transition-all duration-300 rounded-xl flex flex-col items-center gap-3 cursor-pointer hover:scale-[1.04] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-white/40"
+                title={`Click to claim ${pass.label}`}
+                aria-label={`Claim ${pass.label} for ${delegateName}`}
               >
                 <div
                   className="relative perspective-[1200px] drop-shadow-[0_12px_32px_rgba(0,0,0,0.85)] group-hover:drop-shadow-[0_20px_45px_rgba(0,0,0,0.95)] transition-all duration-300"
                   style={{
-                    filter: open ? `drop-shadow(0 0 16px ${pass.glow})` : "none",
+                    filter: `drop-shadow(0 0 16px ${pass.glow})`,
                   }}
                 >
                   <AdmitOneTicket
                     name={delegateName}
                     presenter="RESOLVE MODEL UNITED NATIONS 2.0"
-                    event={open ? priceTag || "DIPLOMACY · REFORM · RECONCILE" : "REGISTRATIONS CLOSED"}
+                    event={priceTag || "DIPLOMACY · REFORM · RECONCILE"}
                     venue={siteSettings.venueShort || siteSettings.conferenceVenue || "NORTHFIELD INTERNATIONAL SCHOOL"}
                     dates={(siteSettings.conferenceDates || "26, 27 DECEMBER 2026").toUpperCase()}
-                    stubText={open ? pass.stub : "UNAVAILABLE"}
+                    stubText={pass.stub}
                     watermark="2026"
                     width={ticketWidth}
                     texture={pass.texture}
                     layout={RESOLVE_TICKET_LAYOUT}
-                    tilt={open ? { maxTilt: 11, scale: 1.02, glare: 0.16 } : { maxTilt: 0, scale: 1, glare: 0 }}
+                    tilt={isMobile ? { maxTilt: 0, scale: 1, glare: 0 } : { maxTilt: 11, scale: 1.02, glare: 0.16 }}
                   />
                 </div>
               </div>

@@ -9997,10 +9997,13 @@ img[src*="Logo.svg"],
   color: rgba(255, 255, 255, 0.82) !important;
 }
 
-/* Split Grid Layout */
+/* Split Grid Layout — Centered Single Map Card */
 .venue-split-grid {
   display: grid !important;
-  grid-template-columns: 1.1fr 1fr !important;
+  grid-template-columns: 1fr !important;
+  max-width: 840px !important;
+  width: 100% !important;
+  margin: 0 auto !important;
   gap: 28px !important;
   align-items: start !important;
 }

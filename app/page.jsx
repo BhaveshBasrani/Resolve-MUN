@@ -1249,14 +1249,13 @@ export default function Home() {
           if (!el) return;
           if (open) {
             el.classList.remove("selection-card--closed");
+            el.style.display = "";
             el.style.opacity = "1";
             el.style.filter = "none";
             el.style.cursor = "pointer";
           } else {
             el.classList.add("selection-card--closed");
-            el.style.opacity = "0.45";
-            el.style.filter = "grayscale(1)";
-            el.style.cursor = "not-allowed";
+            el.style.display = "none";
           }
         });
 
