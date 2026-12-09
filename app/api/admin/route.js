@@ -685,11 +685,40 @@ export async function GET(request) {
       } catch (_) {}
     }
 
+    const isSocialsRow = (r) => {
+      const idStr = String(r?.regId || r?.id || r?.delegateId || '').toUpperCase();
+      const prefStr = String(r?.pref1_committee || '').toUpperCase();
+      return idStr.startsWith('RM-SOC-') || idStr.startsWith('RM26-SOC-') || prefStr === 'SOCIALS PASS';
+    };
+    const sbSocialsPasses = mergedRegistrations.filter(isSocialsRow);
+    const munRegistrations = mergedRegistrations.filter((r) => !isSocialsRow(r));
+    const asSocialsPasses = (asData.socialsPasses || []).map((s, idx) => ({
+      id: s.PassID || s.RegID || s.id || `RM-SOC-${1000 + idx}`,
+      regId: s.PassID || s.RegID || s.id || `RM-SOC-${1000 + idx}`,
+      fullName: s.FullName || s.name || 'Socials Attendee',
+      name: s.FullName || s.name || 'Socials Attendee',
+      email: s.Email || s.email || '',
+      phone: s.Phone ? String(s.Phone) : '',
+      institution: s.Institution || s.School || 'Individual',
+      grade: s.Grade || '',
+      dob: s.DOB || '',
+      transport: s.Transport || 'Individual (Self Commute)',
+      referral: String(s.Referral || '').trim().toUpperCase(),
+      registrationFee: Number(s.Amount || 499),
+      paymentUTR: s.TransactionID || s.PaymentUTR || '',
+      paymentScreenshotURL: s.ScreenshotURL || s.PaymentScreenshotURL || '',
+      paymentStatus: String(s.PaymentStatus || s.Status || 'PENDING').toUpperCase().includes('VERIF') ? 'VERIFIED' : 'PENDING',
+      timestamp: s.Timestamp || new Date().toISOString(),
+    }));
+    const mergedSocialsPasses = dedupeByEmailOrId([sbSocialsPasses, asSocialsPasses], 'regId')
+      .filter((s) => !memoryDeletedIds.has(s.id) && !memoryDeletedIds.has(s.regId));
+
     const resultPayload = {
       status: 'success',
       settings: liveSettings,
       siteSettings: liveSettings,
-      registrations: mergedRegistrations,
+      registrations: munRegistrations,
+      socialsPasses: mergedSocialsPasses,
       delegations: mergedDelegations,
       abandonedLeads: activeAbandonedLeads,
       ebApplicants: mergedEb,
@@ -1397,7 +1426,8 @@ export async function POST(request) {
           institute: String(body.institution || 'Individual').trim(),
           grade: String(body.grade || '').trim(),
           dob: String(body.dob || '').trim(),
-          registration_fee: Number(body.amount || 999),
+          transport: String(body.transport || 'Individual (Self Commute)').trim(),
+          registration_fee: Number(body.amount || 499),
           payment_utr: String(body.transaction_id || body.payment_utr || 'PENDING').trim(),
           payment_screenshot_url: proofUrl,
           payment_status: 'PENDING_VERIFICATION',
@@ -1413,6 +1443,7 @@ export async function POST(request) {
       }
       adminDataCache = null;
       adminDataCacheTime = 0;
+      const socAmount = Number(body.amount || 499);
       await sendTransactionalEmail({
         to: cleanEmail,
         cc: RESOLVE_CC_EMAIL,
@@ -1420,10 +1451,10 @@ export async function POST(request) {
         subject: `Socials Pass Received — Verifying Payment (${socId})`,
         eyebrow: 'Socials Night Pass · Under Verification',
         title: 'We Are Verifying Your Socials Pass Payment',
-        text: `Thank you for booking your Resolve MUN 2.0 Socials Night Pass (${socId}).\n\nWe are verifying your UPI payment (UTR: ${body.transaction_id || 'Submitted'}) and will send your pass shortly.`,
+        text: `Thank you for booking your Resolve MUN 2.0 Socials Night Pass (${socId}).\n\nPass Fee: ₹${socAmount.toLocaleString('en-IN')}\nTransport: ${body.transport || 'Individual (Self Commute)'}\nUTR: ${body.transaction_id || 'Submitted'}\n\nWe are verifying your UPI payment and will send your pass shortly. For group of 30+ transport coordination, contact Delegate Affairs (4–7 PM IST): Dhanvi +91 76748 53040 or Parinitha +91 95736 58740.`,
         ctaLabel: 'Open Dashboard',
         ctaUrl: 'https://resolvemun.in/dashboard',
-        highlightBox: { label: 'Pass ID · Amount', value: `${socId} · ₹${Number(body.amount || 999).toLocaleString('en-IN')}` },
+        highlightBox: { label: 'Pass ID · Amount', value: `${socId} · ₹${socAmount.toLocaleString('en-IN')}` },
       }).catch(() => {});
       return NextResponse.json({ status: 'success', regId: socId, id: socId, message: 'Socials Pass submitted successfully!' });
     }

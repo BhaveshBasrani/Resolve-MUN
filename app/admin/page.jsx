@@ -174,6 +174,7 @@ export default function SuperAdminPage() {
 
   // Database Records
   const [registrations, setRegistrations] = useState([]);
+  const [socialsPasses, setSocialsPasses] = useState([]);
   const [delegations, setDelegations] = useState([]);
   const [abandonedLeads, setAbandonedLeads] = useState([]);
   const [ebApplications, setEbApplications] = useState([]);
@@ -577,6 +578,32 @@ export default function SuperAdminPage() {
           }));
 
           setRegistrations(normalizedDels);
+          const rawSocials = json.socialsPasses || [];
+          setSocialsPasses(
+            rawSocials.map((s, idx) => {
+              const screenshotUrl = s.paymentScreenshotURL || s.payment_screenshot_url || "";
+              const rawPay = String(s.paymentStatus || "PENDING").toUpperCase();
+              const isFailed = rawPay.includes("FAIL") || rawPay.includes("REJECT");
+              const isVerified = !isFailed && (rawPay === "VERIFIED" || rawPay.includes("VERIF"));
+              return {
+                ...s,
+                regId: s.regId || s.id || `RM-SOC-${1000 + idx}`,
+                fullName: s.fullName || s.name || "Socials Attendee",
+                email: s.email || "",
+                phone: String(s.phone || ""),
+                institution: s.institution || s.school || "Individual",
+                grade: s.grade || "",
+                dob: s.dob || "",
+                transport: s.transport || "Individual (Self Commute)",
+                referral: String(s.referral || s.referralCode || "").trim().toUpperCase(),
+                registrationFee: Number(s.registrationFee ?? s.registration_fee ?? 499),
+                paymentUTR: s.paymentUTR || s.payment_utr || "",
+                paymentScreenshotURL: screenshotUrl,
+                paymentStatus: isFailed ? "FAILED" : isVerified ? "VERIFIED" : "PENDING",
+                timestamp: s.timestamp || s.created_at || "",
+              };
+            })
+          );
           setDelegations(normalizedDelegations);
           // Retain all leads with valid contact credentials (email, phone, or name)
           const validLeads = (json.abandonedLeads || []).filter(
@@ -1370,6 +1397,7 @@ export default function SuperAdminPage() {
   const navCounts = useMemo(
     () => ({
       delegates: registrations.length,
+      socials: socialsPasses.length,
       delegations: delegations.length,
       leads: abandonedLeads.length,
       oc: ocApplications.length,
@@ -1378,7 +1406,7 @@ export default function SuperAdminPage() {
       secretariatRoster: secretariatRoster.length,
       users: siteUsers.length,
     }),
-    [registrations, delegations, abandonedLeads, ocApplications, secApplications, ebApplications, transferRequests, secretariatRoster, siteUsers]
+    [registrations, socialsPasses, delegations, abandonedLeads, ocApplications, secApplications, ebApplications, transferRequests, secretariatRoster, siteUsers]
   );
 
   // Dynamic Chart Data based on live registrations
@@ -2996,6 +3024,189 @@ export default function SuperAdminPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* ===============================================================
+              TAB: SOCIALS NIGHT PASSES (₹499 & GROUP 30+ TRANSPORT)
+              =============================================================== */}
+          {activeTab === "socials" && (() => {
+            const socialsLink =
+              typeof window !== "undefined" ? `${window.location.origin}/register/socials` : "https://resolvemun.in/register/socials";
+            const verifiedSocials = socialsPasses.filter((s) => s.paymentStatus === "VERIFIED").length;
+            const groupTransportCount = socialsPasses.filter((s) => String(s.transport || "").toLowerCase().includes("30+") || String(s.transport || "").toLowerCase().includes("group")).length;
+
+            return (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="m-0 text-lg font-semibold tracking-tight text-white">
+                      Socials Night Passes ({socialsPasses.length})
+                    </h2>
+                    <p className="m-0 text-xs text-zinc-500 mt-0.5">
+                      ₹{Number(siteSettings.socialsFee || 499).toLocaleString("en-IN")} per pass · {verifiedSocials} verified · {groupTransportCount} group 30+ transport requests.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboardSafe(socialsLink, "Socials Pass Link")}
+                      className="h-8 px-3 rounded-md border border-[#242428] bg-[#0a0a0c] text-xs text-zinc-300 hover:text-white cursor-pointer"
+                    >
+                      Copy /register/socials
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportToCSV(
+                          socialsPasses.map((s) => ({
+                            PassID: s.regId,
+                            Name: s.fullName,
+                            Email: s.email,
+                            Phone: s.phone,
+                            School: s.institution,
+                            Grade: s.grade,
+                            DOB: s.dob,
+                            Transport: s.transport,
+                            Fee: s.registrationFee || 499,
+                            Referral: s.referral || "",
+                            UTR: s.paymentUTR,
+                            Status: s.paymentStatus,
+                            Proof: s.paymentScreenshotURL,
+                          })),
+                          "Resolve_MUN_Socials_Passes"
+                        )
+                      }
+                      className="h-8 px-3 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-medium cursor-pointer"
+                    >
+                      Export CSV
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#1c1c20] bg-[#050507] overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#18181c] text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                          <th className="py-3 px-4">Pass ID / Date</th>
+                          <th className="py-3 px-4">Attendee &amp; School</th>
+                          <th className="py-3 px-4">Contact</th>
+                          <th className="py-3 px-4">Transport / Group</th>
+                          <th className="py-3 px-4">Payment &amp; Proof</th>
+                          <th className="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#141418] text-xs">
+                        {socialsPasses.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-12 text-center text-zinc-500">
+                              No Socials Pass registrations yet. Share {socialsLink} to start selling ₹499 passes!
+                            </td>
+                          </tr>
+                        ) : (
+                          socialsPasses.map((s) => {
+                            const isGroup30 = String(s.transport || "").toLowerCase().includes("30+") || String(s.transport || "").toLowerCase().includes("group");
+                            return (
+                              <tr key={s.regId} className="hover:bg-white/[0.02] transition-colors">
+                                <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                                  <div className="font-mono font-semibold text-white">{s.regId}</div>
+                                  <div className="text-[10px] font-mono text-zinc-500 mt-0.5">{formatDisplayDate(s.timestamp)}</div>
+                                </td>
+                                <td className="py-3.5 px-4 align-top">
+                                  <div className="font-semibold text-white">{s.fullName}</div>
+                                  <div className="text-[11px] text-zinc-400 mt-0.5">
+                                    {s.institution || "Individual"}{s.grade ? ` · ${s.grade}` : ""}
+                                  </div>
+                                  {s.dob && <div className="text-[10px] font-mono text-zinc-500 mt-0.5">DOB: {s.dob}</div>}
+                                </td>
+                                <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                                  <div className="font-mono text-[11px] text-zinc-200">{s.email}</div>
+                                  <a
+                                    href={`https://wa.me/91${String(s.phone || "").replace(/[^0-9]/g, "")}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="font-mono text-[11px] text-zinc-400 hover:text-white block mt-0.5"
+                                  >
+                                    +91 {s.phone || "—"}
+                                  </a>
+                                </td>
+                                <td className="py-3.5 px-4 align-top">
+                                  {isGroup30 ? (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono text-emerald-300">
+                                      30+ Group Transport
+                                    </span>
+                                  ) : (
+                                    <span className="text-[11px] font-mono text-zinc-400">{s.transport || "Self Commute"}</span>
+                                  )}
+                                </td>
+                                <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-mono font-semibold text-white">₹{Number(s.registrationFee || 499).toLocaleString("en-IN")}</span>
+                                    {s.referral && <span className="font-mono text-[10px] text-emerald-400">· {s.referral}</span>}
+                                  </div>
+                                  <div className="font-mono text-[11px] text-zinc-400 mt-0.5">{s.paymentUTR || "PENDING"}</div>
+                                  <div className="flex items-center gap-2.5 mt-1 text-[11px] font-mono">
+                                    {s.paymentStatus === "VERIFIED" ? (
+                                      <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                        Verified
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1.5 text-amber-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                                        Pending
+                                      </span>
+                                    )}
+                                    {s.paymentScreenshotURL && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openScreenshotLightbox(s.paymentScreenshotURL, s)}
+                                        className="text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
+                                      >
+                                        Proof
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-4 text-right whitespace-nowrap align-top">
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    {s.paymentStatus !== "VERIFIED" && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={async () => {
+                                          await handleVerifyPayment(s.regId, s.email, "VERIFIED");
+                                          setSocialsPasses((prev) => prev.map((x) => (x.regId === s.regId ? { ...x, paymentStatus: "VERIFIED" } : x)));
+                                        }}
+                                        className="h-7 px-2.5 text-[10px] font-mono text-white border-[#262626] hover:bg-white hover:text-black cursor-pointer"
+                                      >
+                                        Verify
+                                      </Button>
+                                    )}
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={async () => {
+                                        await handleDeleteDelegate(s.regId, s.fullName, s.email);
+                                        setSocialsPasses((prev) => prev.filter((x) => x.regId !== s.regId));
+                                      }}
+                                      className="h-7 w-7 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                                      title="Delete Socials Pass"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ===============================================================
               TAB: DEDICATED OC ROSTER (PLANS, PAYMENT PROOFS, REFERRALS)

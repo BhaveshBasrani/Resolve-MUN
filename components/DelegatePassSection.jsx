@@ -235,7 +235,7 @@ export default function DelegatePassSection() {
       case "eb":
         return "EXECUTIVE BOARD";
       case "socials":
-        return `₹${Number(siteSettings.socialsFee || 999).toLocaleString("en-IN")} · SOCIALS NIGHT`;
+        return `₹${Number(siteSettings.socialsFee || 499).toLocaleString("en-IN")} · GROUP 30+ TRANSPORT`;
       case "secretariat":
         return "FREE APPLICATION · INTERVIEW";
       default:

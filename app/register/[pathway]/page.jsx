@@ -37,9 +37,9 @@ const PATHWAY_CONFIG = {
       "Apply as Executive Board (Chair / Vice-Chair / Moderator) for Resolve MUN 2.0 committees.",
   },
   socials: {
-    title: "Socials Night Pass | Resolve MUN 2026",
+    title: "Socials Night Pass | Resolve MUN 2.0",
     description:
-      "Official entry pass for Resolve MUN 2026 Socials Night. Music, networking, and banquet access.",
+      "Official ₹499 entry pass for Resolve MUN 2.0 Socials Night at Northfield International School — Live Band, Stalls & Networking. Group of 30+ gets complimentary transport.",
   },
 };
 

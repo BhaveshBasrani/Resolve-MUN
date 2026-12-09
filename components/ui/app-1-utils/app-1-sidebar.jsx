@@ -40,6 +40,13 @@ export function App1Sidebar({ activeTab = "overview", onTabChange, counts = {}, 
       hint: "Allocations & Passes",
     },
     {
+      id: "socials",
+      label: "Socials Passes",
+      icon: Ticket,
+      count: counts.socials || 0,
+      hint: "₹499 Night Passes & Groups",
+    },
+    {
       id: "allocations",
       label: "Allocations Matrix",
       icon: Layers,

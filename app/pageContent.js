@@ -2194,7 +2194,23 @@ export const homeHtml = `
     
     <div class="modal-header">
       <h2 class="modal-title">SOCIALS NIGHT PASS</h2>
-      <span class="modal-subtitle">Delegate &amp; Visitor Access</span>
+      <span class="modal-subtitle">₹499 · Held at Northfield · Live Band, Stalls &amp; Networking · Group 30+ Transport</span>
+    </div>
+
+    <div style="margin: 0 0 18px 0; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(251, 113, 133, 0.28); background: linear-gradient(135deg, rgba(225, 29, 72, 0.12) 0%, rgba(10, 10, 14, 0.9) 100%);">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+        <span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #fda4af;">Resolve MUN 2.0 · Socials Night @ Northfield</span>
+        <span style="font-family: monospace; font-size: 0.85rem; font-weight: 700; color: #ffffff; background: rgba(255,255,255,0.1); padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18);">₹499 / PASS</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; font-size: 0.7rem; color: rgba(255,255,255,0.78);">
+        <span style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);">Live Band</span>
+        <span style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);">Stalls (Pay-as-you-go)</span>
+        <span style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);">Networking &amp; Entry</span>
+        <span style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);">Venue: Northfield International School</span>
+      </div>
+      <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 0.73rem; line-height: 1.5; color: #e4e4e7;">
+        <strong style="color: #ffffff;">Group of 30+ People? Complimentary Transport Included!</strong> Registering with 30+ friends or a school/college group unlocks dedicated Resolve MUN bus transport. Mention your group/school below or call Delegate Affairs (4–7 PM): <strong>Dhanvi +91 76748 53040</strong> · <strong>Parinitha +91 95736 58740</strong>.
+      </div>
     </div>
     
     <form id="socialsRegForm" novalidate>
@@ -2242,14 +2258,23 @@ export const homeHtml = `
           <input type="text" id="socialsDob" required data-required="true" readonly tabindex="-1" style="position:absolute;opacity:0;pointer-events:none;height:1px;width:1px;bottom:0;left:0;">
         </div>
 
-        <div class="form-group">
-          <label for="socialsReferral">Referral Code (Optional)</label>
-          <input type="text" id="socialsReferral" placeholder="e.g. RES-123" autocomplete="off">
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+          <div>
+            <label for="socialsGroupTransport">Group of 30+ Transport?</label>
+            <select id="socialsGroupTransport">
+              <option value="Individual (Self Commute)" selected>Individual (Self Commute)</option>
+              <option value="Group 30+ (Transport Requested)">Part of 30+ Group (Transport Requested)</option>
+            </select>
+          </div>
+          <div>
+            <label for="socialsReferral">Referral Code (Optional)</label>
+            <input type="text" id="socialsReferral" placeholder="e.g. RES-123" autocomplete="off">
+          </div>
         </div>
 
         <div class="form-sticky-footer">
           <button type="button" class="btn-next btn-full-width" onclick="nextSocialsStep(2)">
-            Next: UPI Payment
+            Next: UPI Payment (₹499)
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           </button>
         </div>
@@ -2258,23 +2283,23 @@ export const homeHtml = `
       <!-- STEP 2: UPI PAYMENT -->
       <div class="form-step" id="socialsStep2">
         <div class="payment-banner">
-          <h3 id="socialsFeeDisplay">Pass Fee: ₹999</h3>
-          <p class="non-refundable-notice">Admit One · Socials Night Access</p>
+          <h3 id="socialsFeeDisplay">Pass Fee: ₹499</h3>
+          <p class="non-refundable-notice">Admit One · Socials Night Access · Group 30+ Gets Transport</p>
         </div>
 
         <div class="payment-card">
           <div class="form-group" style="margin-bottom: 0;">
-            <label style="text-align: center; margin-bottom: 12px; font-size: 0.65rem; letter-spacing: 0.2em; opacity: 0.6; display: block;">1. SCAN UPI QR CODE TO PAY</label>
+            <label style="text-align: center; margin-bottom: 12px; font-size: 0.65rem; letter-spacing: 0.2em; opacity: 0.6; display: block;">1. SCAN UPI QR CODE TO PAY ₹499</label>
             <div style="text-align: center;">
               <div class="qr-container">
-                <img id="socialsPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D6301550628%40nyes%26pn%3DBejugam%2520Aditya%26am%3D999%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Socials%2520Pass&ecLevel=M&margin=1" alt="Socials Pass Payment QR Code">
+                <img id="socialsPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D6301550628%40nyes%26pn%3DBejugam%2520Aditya%26am%3D499%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Socials%2520Pass&ecLevel=M&margin=1" alt="Socials Pass Payment QR Code">
               </div>
 
               <!-- Direct UPI Launch Button for Mobile Users -->
               <div style="margin: 10px 0 12px; display: flex; justify-content: center;">
-                <a id="socialsPayUpiMobileLink" href="upi://pay?pa=6301550628@nyes&pn=Bejugam%20Aditya&am=999&cu=INR&tn=Resolve%20MUN%202026%20Socials%20Pass" class="upi-mobile-pay-btn" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 320px; height: 38px; padding: 0 12px; border-radius: 8px; background: #ffffff; color: #000000; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; text-decoration: none; transition: all 0.2s;">
+                <a id="socialsPayUpiMobileLink" href="upi://pay?pa=6301550628@nyes&pn=Bejugam%20Aditya&am=499&cu=INR&tn=Resolve%20MUN%202026%20Socials%20Pass" class="upi-mobile-pay-btn" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 320px; height: 38px; padding: 0 12px; border-radius: 8px; background: #ffffff; color: #000000; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; text-decoration: none; transition: all 0.2s;">
                   <svg width="15" height="15" style="flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-                  <span>Pay via UPI</span>
+                  <span>Pay ₹499 via UPI</span>
                 </a>
               </div>
 

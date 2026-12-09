@@ -444,30 +444,46 @@ export default function Home() {
 
       const nameVal = document.getElementById("socialsName")?.value?.trim() || "";
       const emailVal = document.getElementById("socialsEmail")?.value?.trim() || "";
-      const socialsFee = Number(window.__siteSettings?.socialsFee || 999);
+      const socialsFee = Number(window.__siteSettings?.socialsFee || 499);
+      const groupTransport = document.getElementById("socialsGroupTransport")?.value || "Individual (Self Commute)";
 
       const data = {
+        action: "SUBMIT_SOCIALS",
+        type: "SOCIALS_REGISTRATION",
         name: nameVal,
         fullName: nameVal,
         phone: document.getElementById("socialsPhone")?.value?.trim() || "",
         email: emailVal,
+        institution: document.getElementById("socialsInst")?.value?.trim() || "",
         institute: document.getElementById("socialsInst")?.value?.trim() || "",
         dob: document.getElementById("socialsDob")?.value || "",
         grade: document.getElementById("socialsGrade")?.value || "",
+        transport: groupTransport,
         referral: document.getElementById("socialsReferral")?.value?.trim() || "",
+        amount: socialsFee,
         registration_fee: socialsFee,
+        transaction_id: txnId,
         payment_utr: txnId,
         payment_screenshot_link: screenshotBase64,
+        paymentScreenshotBase64: screenshotBase64,
       };
 
       const spinner = document.getElementById("submitSpinner");
       try {
         if (spinner) spinner.style.display = "flex";
-        const res = await window.submitSocialsToFirebase(data);
+        const apiRes = await fetch("/api/admin/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        const res = await apiRes.json().catch(() => ({}));
+        if (!apiRes.ok || res.status === "error") {
+          throw new Error(res.message || "Failed to save Socials Pass. Please try again.");
+        }
         localStorage.removeItem("resolveMunSocialsRegForm");
         form.reset();
         if (window.closeModalById) window.closeModalById("socialsModal");
-        const socTicketId = res?.regId || `RM26-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
+        const socTicketId = res?.regId || res?.id || `RM-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
         if (typeof window.showPaymentReceiptModal === "function") {
           window.showPaymentReceiptModal({
             ticketId: socTicketId,

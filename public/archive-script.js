@@ -3044,11 +3044,12 @@
           institution: document.getElementById('socialsInst') ? document.getElementById('socialsInst').value : '',
           grade: document.getElementById('socialsGrade') ? document.getElementById('socialsGrade').value : '',
           dob: document.getElementById('socialsDob') ? document.getElementById('socialsDob').value : '',
+          transport: document.getElementById('socialsGroupTransport') ? document.getElementById('socialsGroupTransport').value : 'Individual (Self Commute)',
           referral: document.getElementById('socialsReferral') ? document.getElementById('socialsReferral').value : '',
           transaction_id: document.getElementById('socialsTxnID') ? document.getElementById('socialsTxnID').value : '',
           screenshot_file: fileBase64,
           screenshot_filename: fileName,
-          amount: 999
+          amount: Number(window.__siteSettings?.socialsFee || 499)
         };
 
         const apiRes = await fetch('/api/admin/', {
@@ -3071,7 +3072,7 @@
         if (typeof window.showPaymentReceiptModal === 'function') {
           window.showPaymentReceiptModal({
             ticketId: socialsTicketId,
-            amount: 999,
+            amount: data.amount,
             date: new Date(),
             cardHolder: data.name,
             utrNumber: data.transaction_id,
