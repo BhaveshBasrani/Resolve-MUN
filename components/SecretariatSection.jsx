@@ -48,6 +48,17 @@ const BASE_MEMBERS = [
     tone: 3,
   },
   {
+    id: "cofounder-jayakrishna",
+    name: "Jayakrishna Elapanti",
+    email: "jelapanti@gmail.com",
+    role: "Co-Founder",
+    team: "Resolve MUN 2.0",
+    image: "/images/secretariat/jayakrishna-elapanti-co-founder.jpg",
+    bio: "Co-Founder of Resolve MUN 2.0, driving executive strategy, institutional growth, and conference leadership.",
+    tags: ["Co-Founder", "Edition 2.0"],
+    tone: 4,
+  },
+  {
     id: "sg-vibhav",
     name: "Vibhav Reddy",
     role: "Secretary General",
@@ -259,6 +270,7 @@ const BASE_MEMBERS = [
   {
     id: "usg-cc-himavarshith",
     name: "Hima Varshith",
+    email: "himavarshith672@gmail.com",
     role: "USG Content Creation",
     team: "Resolve MUN 2.0",
     image: "/images/secretariat/himavarshith-cc.jpg",
