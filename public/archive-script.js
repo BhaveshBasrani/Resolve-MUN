@@ -442,23 +442,7 @@
       document.body.style.overflow = '';
     }
 
-    // AUTO-OPEN REGISTRATION VIA URL PARAMETER ?open=registration
-    try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const openParam = urlParams.get('open');
-
-      if (openParam === 'registration' || openParam === 'selection') {
-        setTimeout(openSelection, 500);
-      } else if (openParam === 'delegate') {
-        setTimeout(openRegistration, 500);
-      } else if (openParam === 'eb') {
-        setTimeout(openEbRegistration, 500);
-      } else if (openParam === 'oc') {
-        setTimeout(openOcRegistration, 500);
-      } else if (openParam === 'delegation') {
-        setTimeout(openDelRegistration, 500);
-      }
-    } catch (_) { }
+    // URL ?open= handling is strictly managed by React auth-gated selectPathway() in app/page.jsx
   }
   // Submission spinner and simple client-side validation helpers
   function showSpinner() {
@@ -594,23 +578,7 @@
       document.body.style.overflow = '';
     }
 
-    // AUTO-OPEN REGISTRATION VIA URL PARAMETER ?open=registration
-    try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const openParam = urlParams.get('open');
-
-      if (openParam === 'registration' || openParam === 'selection') {
-        setTimeout(openSelection, 500);
-      } else if (openParam === 'delegate') {
-        setTimeout(openRegistration, 500);
-      } else if (openParam === 'eb') {
-        setTimeout(openEbRegistration, 500);
-      } else if (openParam === 'oc') {
-        setTimeout(openOcRegistration, 500);
-      } else if (openParam === 'delegation') {
-        setTimeout(openDelRegistration, 500);
-      }
-    } catch (_) { }
+    // URL ?open= handling is strictly managed by React auth-gated selectPathway() in app/page.jsx
   }
 
   if (document.readyState === 'complete') {
@@ -1241,6 +1209,10 @@
   }
 
   function openRegistration() {
+    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+      if (typeof window.selectPathway === 'function') window.selectPathway('delegate');
+      return;
+    }
     restoreFormData();
     try {
       const urlRef = (new URLSearchParams(window.location.search).get('ref') || new URLSearchParams(window.location.search).get('referral') || '').trim().toUpperCase();

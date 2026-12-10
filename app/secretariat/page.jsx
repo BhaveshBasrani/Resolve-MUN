@@ -43,6 +43,7 @@ const SECRETARIAT_ROLES = [
   "Conference Lead",
   "Chief Advisor",
   "USG Policy",
+  "USG Partnerships and Strategy",
   "Chief Of Operations",
   "USG Logistics",
   "USG Design",
@@ -80,10 +81,46 @@ export default function SecretariatDashboardPage() {
   const [onboardingSaving, setOnboardingSaving] = useState(false);
   const [badgeBio, setBadgeBio] = useState("");
   const [badgeAvatarUrl, setBadgeAvatarUrl] = useState("");
-  const [badgeAvatarBase64, setBadgeAvatarBase64] = useState("");
-  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [rawCropSrc, setRawCropSrc] = useState("");
+  const [cropZoom, setCropZoom] = useState(1);
+  const [cropX, setCropX] = useState(0);
+  const [cropY, setCropY] = useState(0);
+  const [cropRotate, setCropRotate] = useState(0);
   const [bioSaving, setBioSaving] = useState(false);
   const [bioFeedback, setBioFeedback] = useState({ type: "", text: "" });
+
+  const renderCroppedAvatarBase64 = () =>
+    new Promise((resolve) => {
+      if (!rawCropSrc) return resolve("");
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const size = 512;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve("");
+          ctx.fillStyle = "#0b0b0f";
+          ctx.fillRect(0, 0, size, size);
+          ctx.save();
+          ctx.translate(size / 2 + (cropX / 100) * size, size / 2 + (cropY / 100) * size);
+          ctx.rotate((cropRotate * Math.PI) / 180);
+          const minSide = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height) || 1;
+          const baseScale = size / minSide;
+          const drawW = (img.naturalWidth || img.width) * baseScale * cropZoom;
+          const drawH = (img.naturalHeight || img.height) * baseScale * cropZoom;
+          ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+          ctx.restore();
+          resolve(canvas.toDataURL("image/jpeg", 0.9));
+        } catch (_) {
+          resolve("");
+        }
+      };
+      img.onerror = () => resolve("");
+      img.src = rawCropSrc;
+    });
 
   const baseFee = data?.baseFee || 2500;
   const pool = data?.cashPoolPerReferral || 400;
@@ -660,7 +697,7 @@ export default function SecretariatDashboardPage() {
               </div>
             </section>
 
-            {/* 1B. LANYARD BADGE PHOTO & BACKSIDE BIO EDITOR */}
+            {/* 1B. LANYARD BADGE PHOTO & BACKSIDE BIO STUDIO */}
             <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -668,10 +705,10 @@ export default function SecretariatDashboardPage() {
                     HOMEPAGE MEET THE TEAM BADGE
                   </span>
                   <h2 className="m-0 text-base font-bold text-white mt-0.5">
-                    Lanyard Badge Photo &amp; Backside Bio
+                    Lanyard Badge Studio (Photo Crop &amp; Backside Bio)
                   </h2>
                   <p className="m-0 text-xs text-zinc-400 mt-1">
-                    Update your portrait photo or the short description printed on the back of your lanyard badge on the homepage.
+                    Upload a photo, zoom/reposition/rotate it inside the circle, and edit your backside bio. Updates live on the homepage lanyard!
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-zinc-500 shrink-0">
@@ -679,59 +716,142 @@ export default function SecretariatDashboardPage() {
                 </span>
               </div>
 
-              {/* Portrait Photo Picker */}
-              <div className="flex items-center gap-4 p-3 rounded-md border border-[#1f1f1f] bg-[#070709]">
-                <div className="w-14 h-14 rounded-full overflow-hidden border border-[#2a2a30] bg-zinc-900 shrink-0 flex items-center justify-center">
-                  {badgeAvatarUrl || badgeAvatarBase64 ? (
-                    <img
-                      src={badgeAvatarUrl || badgeAvatarBase64}
-                      alt="Lanyard Portrait"
-                      className="w-full h-full object-cover object-top"
-                    />
-                  ) : (
-                    <span className="text-sm font-bold text-zinc-500 uppercase">
-                      {(onboardingForm.fullName || user?.displayName || "RM").slice(0, 2)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-medium text-white">Badge Portrait Photo</div>
-                  <div className="text-[11px] text-zinc-500 mt-0.5">
-                    Square portrait works best · JPG, PNG, or WebP (max 6MB)
+              {/* Portrait Photo Picker + Live Reshape Studio */}
+              <div className="p-3.5 rounded-md border border-[#1f1f1f] bg-[#070709] space-y-3.5">
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-white/25 bg-zinc-900 shrink-0 relative flex items-center justify-center">
+                    {rawCropSrc ? (
+                      <img
+                        src={rawCropSrc}
+                        alt="Crop Preview"
+                        className="w-full h-full object-cover select-none pointer-events-none"
+                        style={{
+                          transform: `translate(${cropX}%, ${cropY}%) rotate(${cropRotate}deg) scale(${cropZoom})`,
+                          transformOrigin: "center center",
+                        }}
+                      />
+                    ) : badgeAvatarUrl ? (
+                      <img
+                        src={badgeAvatarUrl}
+                        alt="Lanyard Portrait"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="text-base font-bold text-zinc-500 uppercase">
+                        {(onboardingForm.fullName || user?.displayName || "RM").slice(0, 2)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-[180px]">
+                    <div className="text-xs font-semibold text-white">Badge Portrait Photo</div>
+                    <div className="text-[11px] text-zinc-500 mt-0.5">
+                      Pick any image to zoom, move, and rotate it into a crisp circular badge portrait.
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                      <label className="h-8 px-3 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{rawCropSrc ? "Choose Another Photo" : "Upload / Change Photo"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            if (file.size > 10 * 1024 * 1024) {
+                              setBioFeedback({ type: "error", text: "Photo must be under 10MB." });
+                              return;
+                            }
+                            setBioFeedback({ type: "", text: "" });
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              setRawCropSrc(String(reader.result || ""));
+                              setCropZoom(1);
+                              setCropX(0);
+                              setCropY(0);
+                              setCropRotate(0);
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                        />
+                      </label>
+                      {rawCropSrc && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setCropRotate((r) => (r + 90) % 360)}
+                            className="h-8 px-2.5 rounded-md border border-[#333] bg-black hover:border-white text-xs text-zinc-200 cursor-pointer"
+                          >
+                            Rotate 90°
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCropZoom(1);
+                              setCropX(0);
+                              setCropY(0);
+                              setCropRotate(0);
+                            }}
+                            className="h-8 px-2.5 rounded-md border border-[#333] bg-black hover:border-white text-xs text-zinc-400 hover:text-white cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <label className="shrink-0 h-8 px-3 rounded-md border border-[#333] bg-black hover:border-white text-xs text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{avatarUploading ? "Uploading..." : "Change Photo"}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    disabled={avatarUploading}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (file.size > 6 * 1024 * 1024) {
-                        setBioFeedback({ type: "error", text: "Photo must be under 6MB." });
-                        return;
-                      }
-                      setAvatarUploading(true);
-                      setBioFeedback({ type: "", text: "" });
-                      try {
-                        const reader = new FileReader();
-                        reader.onload = () => setBadgeAvatarBase64(String(reader.result || ""));
-                        reader.readAsDataURL(file);
-                        const uploaded = await uploadFileToSupabase(file, "secretariat-avatars", "SEC_AVATAR");
-                        if (uploaded) {
-                          setBadgeAvatarUrl(uploaded);
-                        }
-                      } catch (_) {
-                      } finally {
-                        setAvatarUploading(false);
-                      }
-                    }}
-                  />
-                </label>
+
+                {/* Live Zoom / Position Sliders when reshaping a photo */}
+                {rawCropSrc && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2.5 border-t border-[#1f1f1f]">
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
+                        <span>ZOOM</span>
+                        <span>{cropZoom.toFixed(2)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="1"
+                        max="3"
+                        step="0.05"
+                        value={cropZoom}
+                        onChange={(e) => setCropZoom(Number(e.target.value))}
+                        className="w-full accent-white cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
+                        <span>LEFT / RIGHT</span>
+                        <span>{cropX}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-45"
+                        max="45"
+                        step="1"
+                        value={cropX}
+                        onChange={(e) => setCropX(Number(e.target.value))}
+                        className="w-full accent-white cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
+                        <span>UP / DOWN</span>
+                        <span>{cropY}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-45"
+                        max="45"
+                        step="1"
+                        value={cropY}
+                        onChange={(e) => setCropY(Number(e.target.value))}
+                        className="w-full accent-white cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <textarea
@@ -766,12 +886,16 @@ export default function SecretariatDashboardPage() {
                 </a>
                 <button
                   type="button"
-                  disabled={bioSaving || avatarUploading || (!badgeBio.trim() && !badgeAvatarUrl && !badgeAvatarBase64)}
+                  disabled={bioSaving || (!badgeBio.trim() && !rawCropSrc && !badgeAvatarUrl)}
                   onClick={async () => {
                     if (!user?.email) return;
                     setBioSaving(true);
                     setBioFeedback({ type: "", text: "" });
                     try {
+                      let croppedBase64 = "";
+                      if (rawCropSrc) {
+                        croppedBase64 = await renderCroppedAvatarBase64();
+                      }
                       const res = await fetch("/api/referrals", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -781,15 +905,18 @@ export default function SecretariatDashboardPage() {
                           fullName: onboardingForm.fullName || data?.memberName || user.displayName || "",
                           allottedRole: onboardingForm.allottedRole || data?.memberRole || "Secretariat Member",
                           bio: badgeBio.trim(),
-                          avatarUrl: badgeAvatarUrl,
-                          avatarBase64: badgeAvatarUrl ? "" : badgeAvatarBase64,
+                          avatarUrl: croppedBase64 ? "" : badgeAvatarUrl,
+                          avatarBase64: croppedBase64,
                         }),
                       });
                       const json = await res.json();
                       if (!res.ok || !json.success) {
                         setBioFeedback({ type: "error", text: json.message || "Failed to save badge updates." });
                       } else {
-                        if (json.avatarUrl) setBadgeAvatarUrl(json.avatarUrl);
+                        if (json.avatarUrl) {
+                          setBadgeAvatarUrl(json.avatarUrl);
+                          setRawCropSrc("");
+                        }
                         setBioFeedback({ type: "success", text: json.message });
                       }
                     } catch (_) {

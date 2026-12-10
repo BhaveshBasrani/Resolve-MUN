@@ -3334,14 +3334,15 @@
     background: rgba(255,255,255,0.06);
   }
 
-  /* SECRETARIAT CAROUSEL */
+  /* SECRETARIAT CAROUSEL — Full Edge-to-Edge */
   #secretariat {
-    padding-top: 160px;
-    padding-bottom: 160px;
-    padding-left: 0;
-    padding-right: 0;
-    max-width: 1400px;
-    margin: 0 auto;
+    padding-top: 80px;
+    padding-bottom: 80px;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
     position: relative;
     overflow: hidden;
   }
@@ -7032,7 +7033,7 @@ body.loaded .hero-actions { opacity: 1; transform: translateY(0); }
 
   /* 9. Secretariat / Team Section */
   #secretariat {
-    padding: 55px 18px !important;
+    padding: 55px 0 !important;
   }
 
   .sec-header {

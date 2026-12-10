@@ -1342,6 +1342,9 @@ export default function Home() {
         closeModalById("selectionModal");
 
         // Strict Auth Gate: Must be signed in via Google or Email to open any registration form
+        if (typeof window !== "undefined") {
+          window.__resolveIsAuthenticated = isVerifiedEmailOrGoogleUser;
+        }
         const isAuthenticated = isVerifiedEmailOrGoogleUser();
 
         if (!isAuthenticated) {

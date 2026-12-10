@@ -24,8 +24,8 @@ const REST_Z = [-1.6, 1.2, -2, 1.5, -1, 1.8, -1.3, 2];
 const DROPS = [6, 20, 0, 13, 22, 4, 16, 9];
 const TONE_HEX = ["#818cf8", "#38bdf8", "#34d399", "#f59e0b", "#fb7185"];
 const DEFAULT_LABELS = {
-  flip: "Click or press Enter to flip the badge · Drag or use arrows to slide",
-  back: "Click again or press Esc to turn it back",
+  flip: "Hover any badge to flip · Drag or use arrows to slide",
+  back: "Move off to turn back · Scan QR to register",
   show: "Show",
 };
 
@@ -1128,19 +1128,15 @@ export function TeamLanyardRail({
     const hoverV = (event.clientX - p.hoverX) / Math.max(1, now - p.hoverT);
     p.hoverX = event.clientX;
     p.hoverT = now;
-    if (L.size.carousel) {
-      const center = L.active ?? L.carouselIndex;
-      if (hit !== null && hit === center && L.active !== hit) {
-        stop();
-        setActive(hit);
-      }
-      return;
+    if (hit !== null && hit !== p.hoverHit) {
+      impulse(hit, clamp(-hoverV * 20, -22, 22));
     }
-    if (hit !== null && hit !== p.hoverHit) impulse(hit, clamp(-hoverV * 22, -24, 24));
     p.hoverHit = hit ?? -1;
-    if (hit !== null && hit !== L.active) {
+    if (hit !== null) {
       stop();
-      setActive(hit);
+      if (L.flipped !== hit) setFlipped(hit);
+    } else if (L.flipped !== null) {
+      setFlipped(null);
     }
   };
 
@@ -1312,8 +1308,11 @@ export function TeamLanyardRail({
         onPointerCancel={(event) => finishPointer(event, true)}
         onPointerLeave={(event) => {
           pointer.current.hoverHit = -1;
-          if (event.pointerType === "mouse" && pointer.current.id < 0 && !size.carousel && !document.activeElement?.matches("[data-badge]:focus-visible")) {
-            setActive(null);
+          if (event.pointerType === "mouse" && pointer.current.id < 0) {
+            if (live.current.flipped !== null) setFlipped(null);
+            if (!size.carousel && !document.activeElement?.matches("[data-badge]:focus-visible")) {
+              setActive(null);
+            }
           }
         }}
         onKeyDown={onKeyDown}

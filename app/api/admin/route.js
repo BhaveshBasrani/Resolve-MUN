@@ -678,6 +678,8 @@ export async function GET(request) {
           grade: r.grade || '',
           upiId: r.upi_id || '',
           instagram: r.instagram || '',
+          bio: r.bio || '',
+          avatarUrl: r.avatar_url || '',
           onboarded: Boolean(r.onboarded),
           onboardedAt: r.onboarded_at || null,
           createdAt: r.created_at,
@@ -1469,6 +1471,91 @@ export async function POST(request) {
     adminDataCacheTime = 0;
 
     // 0a. SECRETARIAT ROSTER MANAGEMENT (Admin manually adds/removes allotted Secretariat members)
+    if (action === 'ADMIN_SEND_SEC_MOU') {
+      const recipients = Array.isArray(body.recipients) ? body.recipients : [];
+      const rawSubject = String(body.subject || 'Resolve MUN 2.0 — Secretariat MOU').trim();
+      const rawBodyHtml = String(body.bodyHtml || '').trim();
+      const rawBodyText = String(body.bodyText || '').trim();
+      const includeSignature = body.includeSignature !== false;
+      const sig = body.signature || {};
+      const sigName = String(sig.name || 'Niveditt Basrani').trim();
+      const sigTitle = String(sig.title || 'Co-Founder · Resolve MUN').trim();
+      const sigPhone = String(sig.phone || '+91 92121 07797').trim();
+
+      if (recipients.length === 0) {
+        return NextResponse.json({ status: 'error', message: 'No Secretariat recipients selected.' }, { status: 400 });
+      }
+
+      const signatureHtml = includeSignature
+        ? `<div style="margin-top:24px;font-family:Arial,Helvetica,sans-serif;max-width:560px;">
+            <div style="font-size:17px;font-weight:700;color:#111827;line-height:1.3;">${sigName}</div>
+            <div style="font-size:13px;color:#4b5563;margin-top:2px;">${sigTitle}</div>
+            <div style="font-size:13px;color:#4b5563;margin-top:4px;">${sigPhone}</div>
+            <img src="https://resolvemun.in/images/email-signature-banner.jpg" alt="Resolve MUN — Resolve Reform Reconcile" width="520" style="width:100%;max-width:520px;height:auto;display:block;margin-top:12px;border-radius:2px;" />
+            <div style="margin-top:10px;padding:12px 14px;background-color:#f3f4f6;color:#4b5563;font-size:11px;line-height:1.5;">
+              <div style="font-weight:700;color:#374151;margin-bottom:4px;letter-spacing:0.02em;">CONFIDENTIALITY NOTICE</div>
+              This email and any attachments are intended solely for the designated recipient and may contain confidential, proprietary or legally privileged information. If you received this message in error, any review, use, copying, forwarding, disclosure, distribution or reliance on its contents is strictly prohibited. Notify the sender immediately by reply email, then permanently delete the original message and all attachments and destroy any printed copies. Any applicable confidentiality protections and legal privileges are expressly reserved.
+            </div>
+          </div>`
+        : '';
+
+      let sentCount = 0;
+      let failedCount = 0;
+      const failures = [];
+
+      for (const r of recipients) {
+        const em = String(r.email || '').trim().toLowerCase();
+        if (!em || !em.includes('@')) continue;
+        const rName = String(r.name || em.split('@')[0]).trim();
+        const rRole = String(r.role || 'Secretariat Member').trim();
+
+        const personalizedSubject = rawSubject
+          .replace(/\{\{name\}\}/gi, rName)
+          .replace(/\{\{role\}\}/gi, rRole);
+        const personalizedBodyHtml = rawBodyHtml
+          .replace(/\{\{name\}\}/gi, rName)
+          .replace(/\{\{role\}\}/gi, rRole);
+        const personalizedText = rawBodyText
+          .replace(/\{\{name\}\}/gi, rName)
+          .replace(/\{\{role\}\}/gi, rRole);
+
+        // Pure Gmail-style white email (zero heavy marketing dark frame)
+        const pureEmailHtml = `<!DOCTYPE html><html><body style="margin:0;padding:16px;background:#ffffff;color:#222222;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;">
+          <div style="max-width:640px;">
+            <div>${personalizedBodyHtml}</div>
+            ${signatureHtml}
+          </div>
+        </body></html>`;
+
+        try {
+          const mailRes = await sendTransactionalEmail({
+            to: em,
+            cc: RESOLVE_CC_EMAIL,
+            name: rName,
+            subject: personalizedSubject,
+            text: `${personalizedText}\n\n--\n${sigName}\n${sigTitle}\n${sigPhone}`,
+            html: pureEmailHtml,
+          });
+          if (mailRes?.sent) sentCount++;
+          else {
+            failedCount++;
+            failures.push(em);
+          }
+        } catch (_) {
+          failedCount++;
+          failures.push(em);
+        }
+      }
+
+      return NextResponse.json({
+        status: 'success',
+        sentCount,
+        failedCount,
+        failures,
+        message: `Dispatched MOU individually to ${sentCount}/${recipients.length} Secretariat member(s).`,
+      });
+    }
+
     if (action === 'ADMIN_ADD_SECRETARIAT_MEMBER') {
       const email = String(body.email || '').trim().toLowerCase();
       const fullName = String(body.fullName || body.name || '').trim();

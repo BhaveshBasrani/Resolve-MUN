@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import SecMouComposerModal from "@/components/admin/SecMouComposerModal";
 import {
   getDelegateReferralCode,
   getStallCouponCode,
@@ -273,6 +274,10 @@ export default function SuperAdminPage() {
   const [imageRotation, setImageRotation] = useState(0);
   const [imageLoadError, setImageLoadError] = useState(false);
   const [lightboxMode, setLightboxMode] = useState("image"); // "image" | "preview"
+
+  // Secretariat MOU Gmail-Style Composer Modal
+  const [mouComposerOpen, setMouComposerOpen] = useState(false);
+  const [mouInitialRecipients, setMouInitialRecipients] = useState(null);
 
   // Google Drive URL & Thumbnail Resolvers
   const getDriveFileId = (url) => {
@@ -4151,6 +4156,7 @@ export default function SuperAdminPage() {
                           <option value="Conference Lead" />
                           <option value="Chief Advisor" />
                           <option value="USG Policy" />
+                          <option value="USG Partnerships and Strategy" />
                           <option value="Chief Of Operations" />
                           <option value="USG Logistics" />
                           <option value="USG Design" />
@@ -4175,19 +4181,50 @@ export default function SuperAdminPage() {
                   </CardContent>
                 </Card>
 
-                {/* 3. LIVE SECRETARIAT ROSTER TABLE (WITH REFERRAL CODES & CASH EARNED) */}
+                {/* 3. LIVE SECRETARIAT ROSTER TABLE (WITH REFERRAL CODES, PROFILE BIO & MOU DISPATCH) */}
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-base font-semibold">
-                      Secretariat Roster &amp; Referral Performance ({secretariatRoster.length})
-                    </CardTitle>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-base font-semibold">
+                          Secretariat Roster &amp; Referral Performance ({secretariatRoster.length})
+                        </CardTitle>
+                        <CardDescription className="text-xs text-zinc-400 mt-0.5">
+                          Dedicated Secretariat database — OC and Lumen rosters live in their own sidebar tabs.
+                        </CardDescription>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setMouInitialRecipients(null);
+                            setMouComposerOpen(true);
+                          }}
+                          className="h-8 text-xs bg-white text-black hover:bg-zinc-200 font-semibold cursor-pointer"
+                        >
+                          <Mail className="h-3.5 w-3.5 mr-1.5" />
+                          Send Sec MOU
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => exportCsv(secretariatRoster, "secretariat_roster")}
+                          className="h-8 text-xs border-white/15 cursor-pointer"
+                        >
+                          <Download className="h-3.5 w-3.5 mr-1.5" />
+                          Export CSV
+                        </Button>
+                      </div>
+                    </div>
                   </CardHeader>
                   <CardContent className="p-0">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="border-y border-white/10 bg-zinc-950 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                            <th className="py-2.5 px-4">Member</th>
+                            <th className="py-2.5 px-4">Member &amp; Badge Bio</th>
                             <th className="py-2.5 px-4">Allotted Role</th>
                             <th className="py-2.5 px-4">Status</th>
                             <th className="py-2.5 px-4">Contact &amp; School</th>
@@ -4225,11 +4262,31 @@ export default function SuperAdminPage() {
                               return (
                                 <tr key={m.id || m.email} className="hover:bg-white/[0.02]">
                                   <td className="py-3 px-4">
-                                    <div className="font-medium text-white">{m.fullName || "Pending Name"}</div>
-                                    <div className="text-[11px] font-mono text-zinc-400">{m.email}</div>
-                                    {m.instagram && (
-                                      <div className="text-[10px] font-mono text-zinc-500">{m.instagram}</div>
-                                    )}
+                                    <div className="flex items-start gap-2.5">
+                                      {m.avatarUrl ? (
+                                        <img
+                                          src={m.avatarUrl}
+                                          alt={m.fullName || "Avatar"}
+                                          className="h-9 w-9 rounded-full object-cover border border-white/15 shrink-0 mt-0.5"
+                                        />
+                                      ) : (
+                                        <div className="h-9 w-9 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center text-[11px] font-semibold text-zinc-400 shrink-0 mt-0.5">
+                                          {(m.fullName || m.email || "?").slice(0, 2).toUpperCase()}
+                                        </div>
+                                      )}
+                                      <div className="min-w-0">
+                                        <div className="font-medium text-white">{m.fullName || "Pending Name"}</div>
+                                        <div className="text-[11px] font-mono text-zinc-400 truncate max-w-[220px]">{m.email}</div>
+                                        {m.instagram && (
+                                          <div className="text-[10px] font-mono text-zinc-500">{m.instagram}</div>
+                                        )}
+                                        {m.bio && (
+                                          <div className="text-[11px] text-zinc-400 mt-1 line-clamp-2 max-w-[260px]" title={m.bio}>
+                                            “{m.bio}”
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
                                   </td>
                                   <td className="py-3 px-4 font-medium text-white">
                                     {m.allottedRole}
@@ -4273,6 +4330,20 @@ export default function SuperAdminPage() {
                                   </td>
                                   <td className="py-3 px-4 text-right whitespace-nowrap">
                                     <div className="flex items-center justify-end gap-1.5">
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                          setMouInitialRecipients([m]);
+                                          setMouComposerOpen(true);
+                                        }}
+                                        className="h-7 px-2 text-xs border-white/15 text-zinc-200 hover:text-white cursor-pointer"
+                                        title={`Send MOU email to ${m.fullName || m.email}`}
+                                      >
+                                        <Mail className="h-3 w-3 mr-1" />
+                                        MOU
+                                      </Button>
                                       {!m.onboarded && (
                                         <Button
                                           size="sm"
@@ -4321,285 +4392,13 @@ export default function SuperAdminPage() {
                   </CardContent>
                 </Card>
 
-                {/* 4. ONBOARDED / EXISTING OC ROSTER TABLE */}
-                <Card>
-                  <CardHeader>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <CardTitle className="text-base font-semibold">
-                          Organizing Committee (OC) Database Roster ({ocApplications.length})
-                        </CardTitle>
-                        <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                          Includes existing OCs who self-onboarded via {ocOnboardingLink} as well as OC applicants.
-                        </CardDescription>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => exportCsv(ocApplications, "oc_roster")}
-                        className="h-8 text-xs border-white/15 cursor-pointer self-start sm:self-auto"
-                      >
-                        <Download className="h-3.5 w-3.5 mr-1.5" />
-                        Export OC CSV
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-y border-white/10 bg-zinc-950 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                            <th className="py-2.5 px-4">OC Member</th>
-                            <th className="py-2.5 px-4">Department</th>
-                            <th className="py-2.5 px-4">School &amp; Grade</th>
-                            <th className="py-2.5 px-4">DOB &amp; Transport</th>
-                            <th className="py-2.5 px-4">Status</th>
-                            <th className="py-2.5 px-4 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/10 text-xs">
-                          {ocApplications.length === 0 ? (
-                            <tr>
-                              <td colSpan={6} className="py-10 text-center text-zinc-500">
-                                No OC members in database yet. Share {ocOnboardingLink} with your existing OCs!
-                              </td>
-                            </tr>
-                          ) : (
-                            ocApplications.map((o, idx) => (
-                              <tr key={o.id || idx} className="hover:bg-white/[0.02]">
-                                <td className="py-3 px-4">
-                                  <div className="font-medium text-white">{o.fullName || o.name}</div>
-                                  <div className="text-[11px] font-mono text-zinc-400">{o.email}</div>
-                                  <div className="text-[11px] font-mono text-zinc-500">
-                                    {o.phone || "—"}{o.instagram ? ` · ${o.instagram}` : ""}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4 text-white font-medium">
-                                  {o.allocatedDepartment || o.department1 || "Organizing Committee"}
-                                </td>
-                                <td className="py-3 px-4 text-zinc-300">
-                                  <div>{o.school || o.institution || "—"}</div>
-                                  <div className="text-[11px] text-zinc-500">Grade: {o.grade || "—"}</div>
-                                </td>
-                                <td className="py-3 px-4 text-zinc-300">
-                                  <div className="font-medium text-white truncate max-w-[180px]" title={o.feeTier || ""}>
-                                    {o.feeTier || "Standard OC"}
-                                  </div>
-                                  <div className="text-[11px] text-zinc-500">
-                                    Transport: {o.transportNeeded || o.transport || "No"}
-                                    {o.paymentUTR ? ` · UTR: ${o.paymentUTR}` : ""}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4 text-[11px]">
-                                  {o.status === "Approved" || o.status === "Accepted" ? (
-                                    <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                                      Approved
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1.5 text-amber-400 font-medium">
-                                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                                      {o.status || "Pending Approval"}
-                                    </span>
-                                  )}
-                                  {o.paymentScreenshotURL && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openScreenshotLightbox(o.paymentScreenshotURL, o)}
-                                      className="block text-[10px] text-zinc-400 hover:text-white underline mt-0.5 cursor-pointer"
-                                    >
-                                      View Proof
-                                    </button>
-                                  )}
-                                </td>
-                                <td className="py-3 px-4 text-right whitespace-nowrap">
-                                  <div className="flex items-center justify-end gap-1.5">
-                                    {o.status !== "Approved" && o.status !== "Accepted" && (
-                                      <Button
-                                        size="sm"
-                                        onClick={() => handleUpdateApplicantStatus({ ...o, roleType: "OC" }, "Approved")}
-                                        className="h-7 px-2.5 text-xs bg-white text-black hover:bg-zinc-200 font-semibold cursor-pointer"
-                                      >
-                                        Approve
-                                      </Button>
-                                    )}
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => setSelectedTeamApp({ ...o, roleType: "OC" })}
-                                      className="h-7 text-xs border-[#262626] text-zinc-300 hover:text-white cursor-pointer"
-                                    >
-                                      Inspect
-                                    </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => handleDeleteApplicant({ ...o, roleType: "OC" })}
-                                      className="h-7 text-xs border-red-500/30 text-red-400 hover:bg-red-500/10 cursor-pointer"
-                                    >
-                                      <Trash2 className="h-3 w-3" />
-                                    </Button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* 5. ACQUIRED LUMEN DELEGATES ROSTER TABLE */}
-                <Card>
-                  <CardHeader>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <CardTitle className="text-base font-semibold">
-                          Acquired Lumen MUN Delegates Roster ({lumenDelegatesList.length})
-                        </CardTitle>
-                        <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                          Delegates onboarded via {lumenOnboardingLink} · Registration fee covered · Transport excluded (Self-Commute).
-                        </CardDescription>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => exportCsv(lumenDelegatesList, "lumen_delegates_roster")}
-                        className="h-8 text-xs border-[#262626] cursor-pointer self-start sm:self-auto"
-                      >
-                        <Download className="h-3.5 w-3.5 mr-1.5" />
-                        Export Lumen CSV
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-y border-[#1f1f1f] bg-black text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                            <th className="py-2.5 px-4">ID &amp; Delegate</th>
-                            <th className="py-2.5 px-4">School &amp; Grade</th>
-                            <th className="py-2.5 px-4">3 Committee Preferences</th>
-                            <th className="py-2.5 px-4">Allotted Committee</th>
-                            <th className="py-2.5 px-4 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#1f1f1f] text-xs">
-                          {lumenDelegatesList.length === 0 ? (
-                            <tr>
-                              <td colSpan={5} className="py-10 text-center text-zinc-500">
-                                No Lumen delegates onboarded yet. Share {lumenOnboardingLink} with your acquired Lumen MUN delegates!
-                              </td>
-                            </tr>
-                          ) : (
-                            lumenDelegatesList.map((d) => (
-                              <tr key={d.regId || d.email} className="hover:bg-white/[0.02]">
-                                <td className="py-3 px-4">
-                                  <span className="font-mono font-bold text-white block">{d.regId}</span>
-                                  <div className="font-medium text-white mt-0.5">{d.fullName}</div>
-                                  <div className="text-[11px] font-mono text-zinc-400">
-                                    {d.email} · {d.phone}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4 text-zinc-300">
-                                  <div>{d.institution || "—"}</div>
-                                  <div className="text-[11px] text-zinc-500">
-                                    Grade: {d.grade || "—"} · DOB: {d.dob || "—"}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4">
-                                  <div className="space-y-0.5 text-[11px] font-mono">
-                                    {[1, 2, 3].map((n) => {
-                                      const cm = d[`pref${n}_committee`];
-                                      const ct = d[`pref${n}_country`];
-                                      if (!cm) return null;
-                                      return (
-                                        <div key={n} className="text-zinc-300">
-                                          <span className="text-zinc-600">{n}.</span>{" "}
-                                          <span className="text-white font-medium">{cm}</span>
-                                          {ct ? <span className="text-zinc-500"> · {ct}</span> : ""}
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4">
-                                  {d.allocatedCommittee ? (
-                                    <div>
-                                      <span className="font-mono font-bold text-white">{d.allocatedCommittee}</span>
-                                      <span className="block text-[11px] text-zinc-400">{d.allocatedCountry}</span>
-                                    </div>
-                                  ) : (
-                                    <span className="text-[11px] text-zinc-500 italic">Unassigned</span>
-                                  )}
-                                  <div className="flex items-center gap-2 mt-1 text-[11px]">
-                                    {d.paymentStatus === "VERIFIED" ? (
-                                      <span className="inline-flex items-center gap-1 text-emerald-400">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                                        Approved
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center gap-1 text-amber-400">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                                        Pending Approval
-                                      </span>
-                                    )}
-                                    {d.paymentScreenshotURL && (
-                                      <button
-                                        type="button"
-                                        onClick={() => openScreenshotLightbox(d.paymentScreenshotURL, d)}
-                                        className="text-zinc-400 hover:text-white underline cursor-pointer"
-                                      >
-                                        Proof
-                                      </button>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4 text-right whitespace-nowrap">
-                                  <div className="flex items-center justify-end gap-1.5">
-                                    {d.paymentStatus !== "VERIFIED" && (
-                                      <Button
-                                        size="sm"
-                                        onClick={() => handleVerifyPayment(d.regId, d.email, "VERIFIED")}
-                                        className="h-7 px-2.5 text-xs bg-white text-black hover:bg-zinc-200 font-semibold cursor-pointer"
-                                      >
-                                        Approve
-                                      </Button>
-                                    )}
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => {
-                                        setAllottingDelegate(d);
-                                        setAllotForm({
-                                          committee: d.allocatedCommittee || d.pref1_committee || "DISEC",
-                                          country: d.allocatedCountry || "",
-                                          sendEmail: false,
-                                        });
-                                      }}
-                                      className="h-7 text-xs border-[#262626] text-zinc-200 hover:text-white cursor-pointer"
-                                    >
-                                      Allot
-                                    </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => setViewingDossier(d)}
-                                      className="h-7 text-xs border-[#262626] text-zinc-300 cursor-pointer"
-                                    >
-                                      Inspect
-                                    </Button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
+                <SecMouComposerModal
+                  open={mouComposerOpen}
+                  onClose={() => setMouComposerOpen(false)}
+                  secretariatRoster={secretariatRoster}
+                  initialRecipients={mouInitialRecipients}
+                  onNotify={notify}
+                />
               </div>
             );
           })()}

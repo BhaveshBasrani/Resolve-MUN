@@ -1518,7 +1518,7 @@ export const homeHtml = `
       <div class="sponsor-slot">Sponsor</div>
     </div>
     <div class="sponsors-contact" style="margin-top: 36px; display: flex; flex-direction: column; align-items: center; gap: 8px;">
-      <div>Sponsorship &amp; Partnerships — <strong>Havish</strong> (USG Partnerships): <a href="tel:+918367532224">+91 836 753 2224</a> &bull; <a href="https://wa.me/918367532224?text=Hi%20Havish%2C%20reaching%20out%20regarding%20Resolve%20MUN%202.0%20Partnerships" target="_blank" rel="noopener noreferrer">WhatsApp</a> &bull; <a href="mailto:resolve.mun@gmail.com">resolve.mun@gmail.com</a></div>
+      <div>Sponsorship &amp; Partnerships — <strong>Havish</strong> (USG Partnerships and Strategy): <a href="tel:+918367532224">+91 836 753 2224</a> &bull; <a href="https://wa.me/918367532224?text=Hi%20Havish%2C%20reaching%20out%20regarding%20Resolve%20MUN%202.0%20Partnerships" target="_blank" rel="noopener noreferrer">WhatsApp</a> &bull; <a href="mailto:resolve.mun@gmail.com">resolve.mun@gmail.com</a></div>
     </div>
   </div>
 </section>

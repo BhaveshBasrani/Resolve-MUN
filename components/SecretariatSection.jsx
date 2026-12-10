@@ -107,7 +107,7 @@ const BASE_MEMBERS = [
   {
     id: "usg-partnerships-havish",
     name: "Puram Hema Havish",
-    role: "USG Partnerships",
+    role: "USG Partnerships and Strategy",
     team: "Resolve MUN 2.0",
     image: "/images/secretariat/puramhemahavish-usgpartnerships.jpg",
     bio: "Managing institutional alliances, sponsor partnerships, and school delegations.",
@@ -371,7 +371,7 @@ export default function SecretariatSection() {
       {/* Interactive Self-Moving Sideways Lanyard Rail (1 Card at a Time on Phones) */}
       <TeamLanyardRail
         items={members}
-        caption="Click any badge to flip & scan their registration QR · Drag or use arrows to slide."
+        caption="Hover any badge to flip & scan their registration QR · Drag or use arrows to slide."
         autoplay={true}
         interval={2600}
         className="!bg-black !text-white"

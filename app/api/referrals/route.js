@@ -870,9 +870,21 @@ export async function POST(request) {
       if (!bio && !rawAvatarUrl && !avatarBase64) {
         return NextResponse.json({ success: false, message: 'Please enter a bio or upload a photo.' }, { status: 400 });
       }
-      let finalAvatarUrl = rawAvatarUrl.startsWith('http') ? rawAvatarUrl : '';
-      if (!finalAvatarUrl && avatarBase64.startsWith('data:')) {
-        finalAvatarUrl = await uploadBase64ProofToStorage(avatarBase64, 'secretariat-avatars', email.split('@')[0] || 'SEC');
+      let finalAvatarUrl = '';
+      if (avatarBase64.startsWith('data:')) {
+        finalAvatarUrl = await uploadBase64ProofToStorage(
+          avatarBase64,
+          'secretariat-avatars',
+          `${email.split('@')[0].replace(/[^a-zA-Z0-9_-]/g, '') || 'SEC'}_${Date.now()}`
+        );
+        if (!finalAvatarUrl) {
+          return NextResponse.json(
+            { success: false, message: 'Could not upload photo to storage. Please try a smaller JPG/PNG image.' },
+            { status: 500 }
+          );
+        }
+      } else if (rawAvatarUrl.startsWith('http')) {
+        finalAvatarUrl = rawAvatarUrl;
       }
       if (supabase) {
         const nowIso = new Date().toISOString();
