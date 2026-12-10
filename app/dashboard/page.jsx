@@ -555,6 +555,20 @@ export default function DelegateDashboard() {
       ]);
 
       if (record && record.found !== false) {
+        // Official Secretariat Roster members go straight to the Secretariat Dashboard
+        const allowDelegatePreview =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("view") === "delegate";
+        if (
+          !allowDelegatePreview &&
+          (record.isSecretariatMember || record.roleType === "SECRETARIAT_ROSTER")
+        ) {
+          if (typeof window !== "undefined") {
+            window.location.replace("/secretariat");
+          }
+          return;
+        }
+
         const roleType =
           record.roleType ||
           (String(record.appId || record.regId || "").includes("-OC-")

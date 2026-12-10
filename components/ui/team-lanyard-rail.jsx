@@ -316,6 +316,9 @@ const BadgeFaces = React.memo(function BadgeFaces({ item, toneColor }) {
   const bars = React.useMemo(() => barcode(seed), [seed]);
   const digits = String(seed % 1000000000).padStart(9, "0");
   const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => {
+    setFailed(false);
+  }, [item.image]);
   const links = (item.links ?? []).slice(0, 3);
   const qrTargetUrl = item.qrUrl || "https://resolvemun.in/register/delegate";
   const qrImageSrc = `https://quickchart.io/qr?size=220&text=${encodeURIComponent(qrTargetUrl)}&ecLevel=M&margin=0&dark=ffffff&light=00000000`;

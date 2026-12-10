@@ -19,9 +19,44 @@ export async function GET(request) {
       return NextResponse.json({ found: false, message: 'Email or userId required' }, { status: 400 });
     }
 
-    // 1. Check Supabase across all 6 application tracks with dual table name fallbacks
+    // 1. Check Supabase across all application tracks
     if (supabase && email) {
       try {
+        // 1.0 Secretariat Roster Members -> route straight to Secretariat Dashboard
+        try {
+          const { data: rosterRow } = await supabase
+            .from('secretariat_roster')
+            .select('id, full_name, email, allotted_role, onboarded, avatar_url, bio')
+            .ilike('email', email)
+            .limit(1)
+            .maybeSingle();
+
+          if (rosterRow) {
+            return NextResponse.json({
+              found: true,
+              isSecretariatMember: true,
+              redirectTo: '/secretariat',
+              delegate: {
+                ...rosterRow,
+                id: rosterRow.id,
+                regId: `RM-SEC-${String(rosterRow.id || '').replace(/-/g, '').slice(0, 4).toUpperCase() || 'TEAM'}`,
+                delegateId: `RM-SEC-${String(rosterRow.id || '').replace(/-/g, '').slice(0, 4).toUpperCase() || 'TEAM'}`,
+                fullName: rosterRow.full_name || 'Secretariat Member',
+                email: rosterRow.email || email,
+                institution: 'Resolve MUN 2.0 Secretariat',
+                status: 'Approved',
+                paymentStatus: 'VERIFIED',
+                paymentUTR: 'SECRETARIAT-EXEMPT',
+                allocatedCommittee: 'Resolve Secretariat',
+                allocatedCountry: rosterRow.allotted_role || 'Secretariat Member',
+                roleType: 'SECRETARIAT_ROSTER',
+                isSecretariatMember: true,
+                isApproved: true,
+              },
+            });
+          }
+        } catch (_) {}
+
         // 1A. Delegate (check 'delegates' then 'delegate_applications')
         let delRow = null;
         try {
