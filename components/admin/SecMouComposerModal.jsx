@@ -34,14 +34,19 @@ export default function SecMouComposerModal({
     if (Array.isArray(initialRecipients) && initialRecipients.length > 0) {
       setSelectedEmails(initialRecipients.map((r) => String(r.email || r).trim().toLowerCase()));
     } else {
-      setSelectedEmails(validRoster.map((m) => String(m.email).trim().toLowerCase()));
+      setSelectedEmails(
+        secretariatRoster
+          .filter((m) => m && m.email && String(m.email).includes("@"))
+          .map((m) => String(m.email).trim().toLowerCase())
+      );
     }
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       if (editorRef.current && !editorRef.current.innerHTML.trim()) {
         editorRef.current.innerHTML = DEFAULT_MOU_HTML;
       }
-    }, 40);
-  }, [open, initialRecipients]);
+    }, 30);
+    return () => clearTimeout(timer);
+  }, [open, initialRecipients, secretariatRoster]);
 
   if (!open) return null;
 
@@ -154,18 +159,37 @@ export default function SecMouComposerModal({
         className="w-full max-w-3xl max-h-[92vh] rounded-xl border border-[#2a2a30] bg-[#0b0b0f] shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Scoped styles so the white compose paper has a dark I-beam cursor, dark caret, and crisp blue selection */}
+        <style>{`
+          .sec-mou-paper {
+            color-scheme: light;
+          }
+          .sec-mou-editor {
+            cursor: text !important;
+            caret-color: #111827 !important;
+          }
+          .sec-mou-paper ::selection {
+            background: #bfdbfe !important;
+            color: #111827 !important;
+            text-shadow: none !important;
+          }
+          .sec-mou-paper ::-moz-selection {
+            background: #bfdbfe !important;
+            color: #111827 !important;
+            text-shadow: none !important;
+          }
+        `}</style>
+
         {/* Gmail-style Top Header Bar */}
         <div className="flex items-center justify-between px-4 py-3 bg-[#141419] border-b border-[#24242b]">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span className="text-xs font-semibold text-white">
-              New Secretariat MOU Dispatch (Individual Pure-Text Gmail Format)
-            </span>
-          </div>
+          <span className="text-xs font-semibold text-white tracking-tight">
+            New Message — Secretariat MOU
+          </span>
           <button
             type="button"
             onClick={onClose}
-            className="h-7 w-7 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
+            aria-label="Close composer"
+            className="h-7 w-7 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 flex items-center justify-center cursor-pointer transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -209,15 +233,30 @@ export default function SecMouComposerModal({
                     onClick={() => toggleEmail(em)}
                     className={`px-2 py-1 rounded-md text-[11px] font-mono border transition-colors cursor-pointer inline-flex items-center gap-1 ${
                       isSel
-                        ? "bg-white text-black border-white font-semibold"
-                        : "bg-black text-zinc-400 border-[#26262c] hover:border-zinc-500"
+                        ? "bg-zinc-800 text-white border-zinc-500 hover:bg-zinc-700 font-semibold"
+                        : "bg-[#0e0e13] text-zinc-400 border-[#26262c] hover:bg-zinc-900 hover:text-zinc-200 hover:border-zinc-600"
                     }`}
                   >
-                    {isSel && <Check className="h-3 w-3" />}
+                    {isSel && <Check className="h-3 w-3 text-emerald-400" />}
                     <span>{m.fullName || em}</span>
                   </button>
                 );
               })}
+              {selectedEmails
+                .filter((em) => !validRoster.some((m) => String(m.email).trim().toLowerCase() === em))
+                .map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => toggleEmail(em)}
+                    title="Click to remove"
+                    className="px-2 py-1 rounded-md text-[11px] font-mono border bg-zinc-800 text-white border-zinc-500 hover:bg-zinc-700 font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
+                  >
+                    <Check className="h-3 w-3 text-emerald-400" />
+                    <span>{em}</span>
+                    <X className="h-3 w-3 text-zinc-400 ml-0.5" />
+                  </button>
+                ))}
             </div>
 
             <div className="flex items-center gap-2">
@@ -253,27 +292,27 @@ export default function SecMouComposerModal({
 
           {/* Formatting & Copy/Paste Toolbar */}
           <div className="flex flex-wrap items-center gap-1.5 bg-[#121217] border border-[#222229] rounded-md px-2 py-1.5">
-            <button type="button" onClick={() => execFmt("bold")} title="Bold" className="h-7 w-7 rounded hover:bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer">
+            <button type="button" onClick={() => execFmt("bold")} title="Bold" className="h-7 w-7 rounded bg-transparent hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors">
               <Bold className="h-3.5 w-3.5" />
             </button>
-            <button type="button" onClick={() => execFmt("italic")} title="Italic" className="h-7 w-7 rounded hover:bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer">
+            <button type="button" onClick={() => execFmt("italic")} title="Italic" className="h-7 w-7 rounded bg-transparent hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors">
               <Italic className="h-3.5 w-3.5" />
             </button>
-            <button type="button" onClick={() => execFmt("underline")} title="Underline" className="h-7 w-7 rounded hover:bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer">
+            <button type="button" onClick={() => execFmt("underline")} title="Underline" className="h-7 w-7 rounded bg-transparent hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors">
               <Underline className="h-3.5 w-3.5" />
             </button>
-            <button type="button" onClick={() => execFmt("insertUnorderedList")} title="Bullet List" className="h-7 w-7 rounded hover:bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer">
+            <button type="button" onClick={() => execFmt("insertUnorderedList")} title="Bullet List" className="h-7 w-7 rounded bg-transparent hover:bg-zinc-800 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors">
               <List className="h-3.5 w-3.5" />
             </button>
-            <button type="button" onClick={handleInsertImage} title="Embed Image URL" className="h-7 px-2 rounded hover:bg-white/10 text-[11px] font-mono text-zinc-300 hover:text-white inline-flex items-center gap-1 cursor-pointer">
+            <button type="button" onClick={handleInsertImage} title="Embed Image URL" className="h-7 px-2 rounded bg-transparent hover:bg-zinc-800 text-[11px] font-mono text-zinc-300 hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors">
               <ImageIcon className="h-3.5 w-3.5" />
               Image
             </button>
             <span className="h-4 w-px bg-[#2a2a30] mx-1" />
-            <button type="button" onClick={() => insertToken("{{name}}")} className="h-7 px-2 rounded bg-white/5 hover:bg-white/15 text-[11px] font-mono text-zinc-200 cursor-pointer">
+            <button type="button" onClick={() => insertToken("{{name}}")} className="h-7 px-2 rounded bg-zinc-900 border border-zinc-700/80 hover:bg-zinc-800 hover:border-zinc-500 text-[11px] font-mono text-zinc-200 hover:text-white cursor-pointer transition-colors">
               + &#123;&#123;name&#125;&#125;
             </button>
-            <button type="button" onClick={() => insertToken("{{role}}")} className="h-7 px-2 rounded bg-white/5 hover:bg-white/15 text-[11px] font-mono text-zinc-200 cursor-pointer">
+            <button type="button" onClick={() => insertToken("{{role}}")} className="h-7 px-2 rounded bg-zinc-900 border border-zinc-700/80 hover:bg-zinc-800 hover:border-zinc-500 text-[11px] font-mono text-zinc-200 hover:text-white cursor-pointer transition-colors">
               + &#123;&#123;role&#125;&#125;
             </button>
             <span className="ml-auto text-[10px] font-mono text-zinc-500 hidden sm:inline">
@@ -282,12 +321,12 @@ export default function SecMouComposerModal({
           </div>
 
           {/* Gmail-Style White Paper Compose Surface */}
-          <div className="rounded-lg border border-[#2a2a30] bg-white text-[#222222] p-4 sm:p-5 space-y-5">
+          <div className="sec-mou-paper rounded-lg border border-[#2a2a30] bg-white text-[#222222] p-4 sm:p-5 space-y-5">
             <div
               ref={editorRef}
               contentEditable
               suppressContentEditableWarning
-              className="min-h-[160px] text-[14px] leading-relaxed text-[#222222] focus:outline-none [&_a]:text-blue-600 [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5"
+              className="sec-mou-editor min-h-[170px] text-[14px] leading-relaxed text-[#222222] focus:outline-none [&_a]:text-blue-600 [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full"
               style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
             />
 
@@ -370,13 +409,13 @@ export default function SecMouComposerModal({
         {/* Bottom Send Bar */}
         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[#141419] border-t border-[#24242b]">
           <span className="text-[11px] font-mono text-zinc-500">
-            Sends via Resend (no-reply@resolvemun.in · Reply-To: resolve.mun@gmail.com)
+            From: no-reply@resolvemun.in · Sent individually
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-3.5 rounded-md border border-[#2a2a30] text-xs text-zinc-300 hover:text-white cursor-pointer"
+              className="h-9 px-3.5 rounded-md border border-[#2a2a30] bg-zinc-900 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white cursor-pointer transition-colors"
             >
               Close
             </button>

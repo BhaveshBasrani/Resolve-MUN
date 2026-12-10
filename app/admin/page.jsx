@@ -4190,7 +4190,7 @@ export default function SuperAdminPage() {
                           Secretariat Roster &amp; Referral Performance ({secretariatRoster.length})
                         </CardTitle>
                         <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                          Dedicated Secretariat database — OC and Lumen rosters live in their own sidebar tabs.
+                          Manage Secretariat members, referral payouts, and official MOU dispatches.
                         </CardDescription>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">

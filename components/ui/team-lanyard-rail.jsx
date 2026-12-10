@@ -991,6 +991,78 @@ export function TeamLanyardRail({
     if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
   }, []);
 
+  // Two-finger trackpad horizontal swipe & Shift+Wheel gesture support
+  const wheelState = React.useRef({ accum: 0, snapTimer: 0 });
+  React.useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const onWheel = (event) => {
+      const L = live.current;
+      if (!L.size.carousel || L.count <= 1) return;
+
+      const absX = Math.abs(event.deltaX);
+      const absY = Math.abs(event.deltaY);
+      const isHorizontalTrackpad = absX > absY && absX > 1.5;
+      const isShiftScroll = event.shiftKey && absY > 1.5;
+      if (!isHorizontalTrackpad && !isShiftScroll) return;
+
+      // Prevent browser back/forward history swipe while sliding the rail
+      event.preventDefault();
+
+      const rawDelta = isHorizontalTrackpad ? event.deltaX : event.deltaY;
+      // Normalize line/page wheel units to pixels
+      const pxDelta =
+        event.deltaMode === 1 ? rawDelta * 28 : event.deltaMode === 2 ? rawDelta * 240 : rawDelta;
+
+      stop();
+      pointer.current.hoverHit = -1;
+      if (L.flipped !== null) setFlipped(null);
+
+      const ws = wheelState.current;
+      ws.accum += pxDelta;
+
+      const stepPx = Math.max(75, L.size.W * 0.58);
+      if (Math.abs(ws.accum) >= stepPx) {
+        const steps = Math.trunc(ws.accum / stepPx);
+        ws.accum -= steps * stepPx;
+        pointer.current.swipe = clamp(-ws.accum * 0.45, -stepPx, stepPx);
+        const cur = L.active ?? L.carouselIndex;
+        const next = L.cyclic
+          ? (((cur + steps) % L.count) + L.count) % L.count
+          : clamp(cur + steps, 0, L.count - 1);
+        setActive(next);
+      } else {
+        pointer.current.swipe = clamp(-ws.accum * 0.55, -stepPx, stepPx);
+        retarget();
+      }
+
+      if (ws.snapTimer) window.clearTimeout(ws.snapTimer);
+      ws.snapTimer = window.setTimeout(() => {
+        const leftover = ws.accum;
+        ws.accum = 0;
+        pointer.current.swipe = 0;
+        if (Math.abs(leftover) > 30) {
+          const dir = leftover > 0 ? 1 : -1;
+          const cur = live.current.active ?? live.current.carouselIndex;
+          const next = live.current.cyclic
+            ? (((cur + dir) % live.current.count) + live.current.count) % live.current.count
+            : clamp(cur + dir, 0, live.current.count - 1);
+          if (next === live.current.active) retarget();
+          else setActive(next);
+        } else {
+          retarget();
+        }
+      }, 110);
+    };
+
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      stage.removeEventListener("wheel", onWheel);
+      if (wheelState.current.snapTimer) window.clearTimeout(wheelState.current.snapTimer);
+    };
+  }, [stop, setActive, setFlipped]);
+
   React.useEffect(() => {
     if (!playing || reduced || count === 0 || !ready) return;
     let timer = 0;
@@ -1301,7 +1373,7 @@ export function TeamLanyardRail({
         aria-label={heading ?? "Team"}
         aria-roledescription="lanyard rail"
         className="relative mt-4 w-full touch-pan-y select-none"
-        style={{ height: g.height, overflowX: "clip" }}
+        style={{ height: g.height, overflowX: "clip", overscrollBehaviorX: "contain" }}
         onPointerMove={onPointerMove}
         onPointerDown={onPointerDown}
         onPointerUp={(event) => finishPointer(event, false)}

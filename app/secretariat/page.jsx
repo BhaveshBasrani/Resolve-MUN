@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   auth,
@@ -23,6 +23,9 @@ import {
   LogOut,
   ShieldCheck,
   Upload,
+  RotateCw,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 
 const SPLIT_PRESETS = [
@@ -86,8 +89,24 @@ export default function SecretariatDashboardPage() {
   const [cropX, setCropX] = useState(0);
   const [cropY, setCropY] = useState(0);
   const [cropRotate, setCropRotate] = useState(0);
+  const [isDraggingCrop, setIsDraggingCrop] = useState(false);
+  const cropBoxRef = useRef(null);
+  const cropDragRef = useRef({ active: false, startX: 0, startY: 0, origX: 0, origY: 0, pointers: new Map(), pinchDist: 0, pinchZoom: 1 });
   const [bioSaving, setBioSaving] = useState(false);
   const [bioFeedback, setBioFeedback] = useState({ type: "", text: "" });
+
+  // Non-passive wheel listener on the photo cropper so scroll-to-zoom never scrolls the page
+  useEffect(() => {
+    const el = cropBoxRef.current;
+    if (!el || !rawCropSrc) return;
+    const onCropWheel = (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      setCropZoom((z) => Number(Math.min(3.5, Math.max(1, z + delta)).toFixed(2)));
+    };
+    el.addEventListener("wheel", onCropWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onCropWheel);
+  }, [rawCropSrc]);
 
   const renderCroppedAvatarBase64 = () =>
     new Promise((resolve) => {
@@ -716,10 +735,10 @@ export default function SecretariatDashboardPage() {
                 </span>
               </div>
 
-              {/* Portrait Photo Picker + Live Reshape Studio */}
+              {/* Portrait Photo Picker + Instagram / WhatsApp Style Grid Cropper */}
               <div className="p-3.5 rounded-md border border-[#1f1f1f] bg-[#070709] space-y-3.5">
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-white/25 bg-zinc-900 shrink-0 relative flex items-center justify-center">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-white/25 bg-zinc-900 shrink-0 relative flex items-center justify-center">
                     {rawCropSrc ? (
                       <img
                         src={rawCropSrc}
@@ -745,7 +764,7 @@ export default function SecretariatDashboardPage() {
                   <div className="flex-1 min-w-[180px]">
                     <div className="text-xs font-semibold text-white">Badge Portrait Photo</div>
                     <div className="text-[11px] text-zinc-500 mt-0.5">
-                      Pick any image to zoom, move, and rotate it into a crisp circular badge portrait.
+                      Upload any photo — drag &amp; pinch/scroll inside the circular grid to frame it cleanly.
                     </div>
                     <div className="flex flex-wrap items-center gap-2 mt-2.5">
                       <label className="h-8 px-3 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors">
@@ -776,80 +795,166 @@ export default function SecretariatDashboardPage() {
                         />
                       </label>
                       {rawCropSrc && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setCropRotate((r) => (r + 90) % 360)}
-                            className="h-8 px-2.5 rounded-md border border-[#333] bg-black hover:border-white text-xs text-zinc-200 cursor-pointer"
-                          >
-                            Rotate 90°
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCropZoom(1);
-                              setCropX(0);
-                              setCropY(0);
-                              setCropRotate(0);
-                            }}
-                            className="h-8 px-2.5 rounded-md border border-[#333] bg-black hover:border-white text-xs text-zinc-400 hover:text-white cursor-pointer"
-                          >
-                            Reset
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRawCropSrc("");
+                            setCropZoom(1);
+                            setCropX(0);
+                            setCropY(0);
+                            setCropRotate(0);
+                          }}
+                          className="h-8 px-2.5 rounded-md border border-[#333] bg-black hover:border-zinc-500 text-xs text-zinc-400 hover:text-white cursor-pointer transition-colors"
+                        >
+                          Cancel
+                        </button>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* Live Zoom / Position Sliders when reshaping a photo */}
+                {/* Interactive Instagram / WhatsApp Style Square Grid Cropper */}
                 {rawCropSrc && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2.5 border-t border-[#1f1f1f]">
-                    <div>
-                      <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
-                        <span>ZOOM</span>
-                        <span>{cropZoom.toFixed(2)}x</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="1"
-                        max="3"
-                        step="0.05"
-                        value={cropZoom}
-                        onChange={(e) => setCropZoom(Number(e.target.value))}
-                        className="w-full accent-white cursor-pointer"
+                  <div className="pt-3 border-t border-[#1f1f1f] flex flex-col items-center gap-3">
+                    <div
+                      ref={cropBoxRef}
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        const st = cropDragRef.current;
+                        st.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                        if (st.pointers.size === 2) {
+                          const pts = Array.from(st.pointers.values());
+                          st.pinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+                          st.pinchZoom = cropZoom;
+                          st.active = false;
+                        } else {
+                          st.active = true;
+                          st.startX = e.clientX;
+                          st.startY = e.clientY;
+                          st.origX = cropX;
+                          st.origY = cropY;
+                        }
+                        setIsDraggingCrop(true);
+                      }}
+                      onPointerMove={(e) => {
+                        const st = cropDragRef.current;
+                        if (!st.pointers.has(e.pointerId)) return;
+                        st.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                        if (st.pointers.size === 2) {
+                          const pts = Array.from(st.pointers.values());
+                          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                          if (st.pinchDist > 0) {
+                            const nextZoom = Math.min(3.5, Math.max(1, st.pinchZoom * (dist / st.pinchDist)));
+                            setCropZoom(Number(nextZoom.toFixed(2)));
+                          }
+                          return;
+                        }
+                        if (!st.active) return;
+                        const boxSize = cropBoxRef.current?.clientWidth || 256;
+                        const dxPct = ((e.clientX - st.startX) / boxSize) * 100;
+                        const dyPct = ((e.clientY - st.startY) / boxSize) * 100;
+                        const maxShift = Math.min(85, 35 + (cropZoom - 1) * 40);
+                        setCropX(Math.round(Math.max(-maxShift, Math.min(maxShift, st.origX + dxPct))));
+                        setCropY(Math.round(Math.max(-maxShift, Math.min(maxShift, st.origY + dyPct))));
+                      }}
+                      onPointerUp={(e) => {
+                        const st = cropDragRef.current;
+                        st.pointers.delete(e.pointerId);
+                        if (st.pointers.size < 2) st.pinchDist = 0;
+                        if (st.pointers.size === 0) {
+                          st.active = false;
+                          setIsDraggingCrop(false);
+                        }
+                      }}
+                      onPointerCancel={(e) => {
+                        const st = cropDragRef.current;
+                        st.pointers.delete(e.pointerId);
+                        st.active = false;
+                        setIsDraggingCrop(false);
+                      }}
+                      className={`relative w-64 h-64 sm:w-72 sm:h-72 rounded-xl overflow-hidden bg-black border border-[#2a2a30] select-none touch-none ${
+                        isDraggingCrop ? "cursor-grabbing" : "cursor-grab"
+                      }`}
+                    >
+                      {/* Live Transformable Photo */}
+                      <img
+                        src={rawCropSrc}
+                        alt="Crop Preview"
+                        draggable={false}
+                        className="w-full h-full object-cover select-none pointer-events-none"
+                        style={{
+                          transform: `translate(${cropX}%, ${cropY}%) rotate(${cropRotate}deg) scale(${cropZoom})`,
+                          transformOrigin: "center center",
+                        }}
                       />
-                    </div>
-                    <div>
-                      <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
-                        <span>LEFT / RIGHT</span>
-                        <span>{cropX}%</span>
+
+                      {/* Circular Mask + 3x3 Rule-of-Thirds Grid (Instagram / WhatsApp Style) */}
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <div
+                          className="relative w-full h-full rounded-full overflow-hidden border-[1.5px] border-white/85"
+                          style={{ boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.68)" }}
+                        >
+                          {/* 3x3 Grid Lines */}
+                          <div
+                            className={`absolute inset-0 transition-opacity duration-150 ${
+                              isDraggingCrop ? "opacity-90" : "opacity-45"
+                            }`}
+                          >
+                            <div className="absolute top-1/3 inset-x-0 h-px bg-white/55" />
+                            <div className="absolute top-2/3 inset-x-0 h-px bg-white/55" />
+                            <div className="absolute left-1/3 inset-y-0 w-px bg-white/55" />
+                            <div className="absolute left-2/3 inset-y-0 w-px bg-white/55" />
+                          </div>
+                        </div>
                       </div>
-                      <input
-                        type="range"
-                        min="-45"
-                        max="45"
-                        step="1"
-                        value={cropX}
-                        onChange={(e) => setCropX(Number(e.target.value))}
-                        className="w-full accent-white cursor-pointer"
-                      />
                     </div>
-                    <div>
-                      <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
-                        <span>UP / DOWN</span>
-                        <span>{cropY}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="-45"
-                        max="45"
-                        step="1"
-                        value={cropY}
-                        onChange={(e) => setCropY(Number(e.target.value))}
-                        className="w-full accent-white cursor-pointer"
-                      />
+
+                    {/* Compact Icon Controls (No Slider Bars) */}
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCropZoom((z) => Number(Math.max(1, z - 0.2).toFixed(2)))}
+                        title="Zoom Out"
+                        className="h-8 w-8 rounded-md border border-[#2a2a30] bg-[#0e0e13] hover:bg-zinc-800 hover:border-zinc-500 text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+                      >
+                        <ZoomOut className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="px-2 text-[11px] font-mono text-zinc-400 min-w-[46px] text-center">
+                        {Math.round(cropZoom * 100)}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCropZoom((z) => Number(Math.min(3.5, z + 0.2).toFixed(2)))}
+                        title="Zoom In"
+                        className="h-8 w-8 rounded-md border border-[#2a2a30] bg-[#0e0e13] hover:bg-zinc-800 hover:border-zinc-500 text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="h-4 w-px bg-[#2a2a30] mx-1" />
+                      <button
+                        type="button"
+                        onClick={() => setCropRotate((r) => (r + 90) % 360)}
+                        className="h-8 px-2.5 rounded-md border border-[#2a2a30] bg-[#0e0e13] hover:bg-zinc-800 hover:border-zinc-500 text-xs text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                        Rotate
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCropZoom(1);
+                          setCropX(0);
+                          setCropY(0);
+                          setCropRotate(0);
+                        }}
+                        className="h-8 px-2.5 rounded-md border border-[#2a2a30] bg-[#0e0e13] hover:bg-zinc-800 hover:border-zinc-500 text-xs text-zinc-400 hover:text-white cursor-pointer transition-colors"
+                      >
+                        Reset
+                      </button>
                     </div>
+                    <p className="text-[11px] text-zinc-500">
+                      Drag inside the circle to reposition · Pinch or scroll to zoom
+                    </p>
                   </div>
                 )}
               </div>
