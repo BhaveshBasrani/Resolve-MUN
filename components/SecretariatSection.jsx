@@ -205,6 +205,16 @@ const BASE_MEMBERS = [
     tone: 5,
   },
   {
+    id: "usg-cc-himavarshith",
+    name: "Hima Varshith",
+    role: "USG Content Creation",
+    team: "Resolve MUN 2.0",
+    image: "/images/secretariat/himavarshith-cc.jpg",
+    bio: "Curating official conference publications, editorial releases, and media copy for Resolve MUN 2.0.",
+    tags: ["Content", "Media"],
+    tone: 1,
+  },
+  {
     id: "usg-cc-abhinaya",
     name: "Abhinaya Reddy",
     role: "USG Content Creation",
