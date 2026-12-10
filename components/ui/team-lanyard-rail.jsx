@@ -3,8 +3,8 @@
 import * as React from "react";
 
 const RATIO = 96 / 62;
-const MAX_W = 124;
-const MIN_RAIL_W = 100;
+const MAX_W = 168;
+const MIN_RAIL_W = 130;
 const EM = 11.2;
 const RAIL_PITCH_MIN = 1.16;
 const RAIL_PITCH_MAX = 1.62;
@@ -112,7 +112,7 @@ function geometry(W, items) {
   const cordRest = 12 * u;
   const clipH = 13 * u;
   const clipW = 30 * u;
-  const base = 56 * u;
+  const base = 42 * u;
   const straps = items.map((item, i) => base + Math.max(0, item.drop ?? DROPS[i % DROPS.length] ?? 0) * u);
   const reelTops = straps.map((len) => pivotY + len + crimp * 0.6);
   const clipTops = reelTops.map((top) => top + reel * 0.82 + cordRest);
@@ -562,7 +562,7 @@ export function TeamLanyardRail({
       const railW = Math.min(MAX_W, (width - 40) / (n * RAIL_PITCH_MIN + 0.4));
       const carousel = railW < MIN_RAIL_W;
       const isPhone = width > 0 && width < 640;
-      const W = Math.round((carousel ? (isPhone ? clamp(width * 0.56, 176, 214) : MAX_W) : railW) * 4) / 4;
+      const W = Math.round((carousel ? (isPhone ? clamp(width * 0.62, 196, 236) : clamp(width * 0.145, 148, MAX_W)) : railW) * 4) / 4;
       setSize((old) => (Math.abs(old.width - width) < 0.5 && old.carousel === carousel && old.W === W ? old : { width, W, carousel }));
     };
     measure(stage.clientWidth);
@@ -1207,8 +1207,7 @@ export function TeamLanyardRail({
     }
     if (cancelled || p.mode || p.index < 0) return;
     stop();
-    if ((p.kind !== "mouse" || L.size.carousel) && L.active !== p.index) setActive(p.index);
-    else pendingOpen.current = p.index;
+    pendingOpen.current = p.index;
   };
 
   const onKeyDown = (event) => {
