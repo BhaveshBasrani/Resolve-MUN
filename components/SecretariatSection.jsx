@@ -179,6 +179,17 @@ const BASE_MEMBERS = [
     tone: 3,
   },
   {
+    id: "usg-security-vignesh",
+    name: "Vignesh Goud",
+    email: "vigzxy2812@gmail.com",
+    role: "USG Security",
+    team: "Resolve MUN 2.0",
+    image: "/images/secretariat/vignesh-goud-usg-security.jpg",
+    bio: "Overseeing campus security, delegate safety protocols, and orderly movement across the venue.",
+    tags: ["Security", "Operations"],
+    tone: 4,
+  },
+  {
     id: "oc-head-anshu",
     name: "Anshu Madhav",
     email: "anshoemadhow@gmail.com",
