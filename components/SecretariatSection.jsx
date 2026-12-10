@@ -247,6 +247,17 @@ const BASE_MEMBERS = [
     tone: 4,
   },
   {
+    id: "usg-outreach-gnanachaitanya",
+    name: "Gnanachaitanya Gattupally",
+    email: "gnanachaitanyapersonal2@gmail.com",
+    role: "USG Outreach",
+    team: "Resolve MUN 2.0",
+    image: "/images/secretariat/gnanachaitanya-gattupally-usg-outreach.jpg",
+    bio: "Building institutional outreach, school connections, and delegate participation across Hyderabad.",
+    tags: ["Outreach", "Networks"],
+    tone: 5,
+  },
+  {
     id: "head-design-ronith",
     name: "Ronith Raj",
     email: "ron.888.rwb@gmail.com",
