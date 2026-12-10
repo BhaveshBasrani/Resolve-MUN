@@ -48,6 +48,16 @@ const BASE_MEMBERS = [
     tone: 3,
   },
   {
+    id: "sg-vibhav",
+    name: "Vibhav Reddy",
+    role: "Secretary General",
+    team: "Resolve MUN 2.0",
+    image: "/images/secretariat/vibhav-reddy-secretary-general.jpg",
+    bio: "Secretary General of Resolve MUN 2.0, leading the Secretariat, diplomatic standards, and conference vision.",
+    tags: ["Secretary General", "High Command"],
+    tone: 4,
+  },
+  {
     id: "dsg-chaitra",
     name: "Chaitra Tumunuri",
     email: "chaitratumunuri@gmail.com",

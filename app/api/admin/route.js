@@ -1502,8 +1502,10 @@ export async function POST(request) {
       let sentCount = 0;
       let failedCount = 0;
       const failures = [];
+      const providersUsed = new Set();
 
-      for (const r of recipients) {
+      for (let idx = 0; idx < recipients.length; idx++) {
+        const r = recipients[idx];
         const em = String(r.email || '').trim().toLowerCase();
         if (!em || !em.includes('@')) continue;
         const rName = String(r.name || em.split('@')[0]).trim();
@@ -1536,10 +1538,15 @@ export async function POST(request) {
             text: `${personalizedText}\n\n--\n${sigName}\n${sigTitle}\n${sigPhone}`,
             html: pureEmailHtml,
           });
+          if (mailRes?.provider) providersUsed.add(mailRes.provider);
           if (mailRes?.sent) sentCount++;
           else {
             failedCount++;
             failures.push(em);
+          }
+          // Stay under Resend's 2 req/sec burst limit during bulk sends
+          if (mailRes?.provider === 'resend' && idx < recipients.length - 1) {
+            await new Promise((res) => setTimeout(res, 550));
           }
         } catch (_) {
           failedCount++;
@@ -1552,6 +1559,7 @@ export async function POST(request) {
         sentCount,
         failedCount,
         failures,
+        providers: Array.from(providersUsed),
         message: `Dispatched MOU individually to ${sentCount}/${recipients.length} Secretariat member(s).`,
       });
     }
