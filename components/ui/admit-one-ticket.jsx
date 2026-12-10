@@ -1991,13 +1991,7 @@ function TicketCard({
       ...rest,
       children: [
         /* @__PURE__ */ jsx4("div", { className: "absolute inset-0", style: { background: texture.colorBack } }),
-        isMobileDevice ? /* @__PURE__ */ jsx4("div", {
-          className: "absolute inset-0 pointer-events-none",
-          style: {
-            background: `radial-gradient(circle at 65% 35%, ${texture.colorHighlight || texture.colorFront} 0%, ${texture.colorFront} 45%, ${texture.colorBack} 95%)`,
-            opacity: 0.88,
-          }
-        }) : texture.engine === "image" && sourceImage ? /* @__PURE__ */ jsx4(
+        texture.engine === "image" && sourceImage ? /* @__PURE__ */ jsx4(
           ImageDithering,
           {
             image: sourceImage,

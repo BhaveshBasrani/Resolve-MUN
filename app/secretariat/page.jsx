@@ -76,6 +76,9 @@ export default function SecretariatDashboardPage() {
     instagram: "",
   });
   const [onboardingSaving, setOnboardingSaving] = useState(false);
+  const [badgeBio, setBadgeBio] = useState("");
+  const [bioSaving, setBioSaving] = useState(false);
+  const [bioFeedback, setBioFeedback] = useState({ type: "", text: "" });
 
   const baseFee = data?.baseFee || 2500;
   const pool = data?.cashPoolPerReferral || 400;
@@ -99,6 +102,9 @@ export default function SecretariatDashboardPage() {
           upiId: json.rosterMember.upiId || prev.upiId || "",
           instagram: json.rosterMember.instagram || prev.instagram || "",
         }));
+        if (json.rosterMember.bio) {
+          setBadgeBio(json.rosterMember.bio);
+        }
       } else if (json?.memberRole) {
         setOnboardingForm((prev) => ({
           ...prev,
@@ -643,6 +649,93 @@ export default function SecretariatDashboardPage() {
                     Base ₹{baseFee.toLocaleString("en-IN")}
                   </span>
                 </div>
+              </div>
+            </section>
+
+            {/* 1B. LANYARD BADGE BACKSIDE DESCRIPTION EDITOR */}
+            <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
+                    HOMEPAGE MEET THE TEAM BADGE
+                  </span>
+                  <h2 className="m-0 text-base font-bold text-white mt-0.5">
+                    Lanyard Badge Backside Bio
+                  </h2>
+                  <p className="m-0 text-xs text-zinc-400 mt-1">
+                    Customize the short description printed on the back of your lanyard badge when delegates flip it on the homepage.
+                  </p>
+                </div>
+                <span className="text-[10px] font-mono text-zinc-500 shrink-0">
+                  {badgeBio.length}/180
+                </span>
+              </div>
+
+              <textarea
+                rows={3}
+                maxLength={180}
+                value={badgeBio}
+                onChange={(e) => setBadgeBio(e.target.value)}
+                placeholder="Write a 1–2 sentence bio about yourself, your role, or a quote for the back of your Secretariat badge..."
+                className="w-full p-3 rounded-md bg-[#070709] border border-[#262626] text-xs text-white placeholder:text-zinc-600 focus:border-white focus:outline-none resize-none"
+              />
+
+              {bioFeedback.text && (
+                <div
+                  className={`text-xs px-3 py-2 rounded-md border ${
+                    bioFeedback.type === "error"
+                      ? "border-red-500/40 bg-red-500/10 text-red-300"
+                      : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                  }`}
+                >
+                  {bioFeedback.text}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-3">
+                <a
+                  href="/#secretariat"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-zinc-400 hover:text-white underline underline-offset-2"
+                >
+                  Preview on Homepage →
+                </a>
+                <button
+                  type="button"
+                  disabled={bioSaving || !badgeBio.trim()}
+                  onClick={async () => {
+                    if (!user?.email || !badgeBio.trim()) return;
+                    setBioSaving(true);
+                    setBioFeedback({ type: "", text: "" });
+                    try {
+                      const res = await fetch("/api/referrals", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "UPDATE_SECRETARIAT_BIO",
+                          email: user.email,
+                          fullName: onboardingForm.fullName || data?.memberName || user.displayName || "",
+                          allottedRole: onboardingForm.allottedRole || data?.memberRole || "Secretariat Member",
+                          bio: badgeBio.trim(),
+                        }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok || !json.success) {
+                        setBioFeedback({ type: "error", text: json.message || "Failed to save bio." });
+                      } else {
+                        setBioFeedback({ type: "success", text: json.message });
+                      }
+                    } catch (_) {
+                      setBioFeedback({ type: "error", text: "Network error saving bio." });
+                    } finally {
+                      setBioSaving(false);
+                    }
+                  }}
+                  className="h-9 px-4 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                >
+                  {bioSaving ? "Saving..." : "Save Badge Bio"}
+                </button>
               </div>
             </section>
 

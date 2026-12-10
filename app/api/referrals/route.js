@@ -183,6 +183,50 @@ export async function GET(request) {
     const rawEmail = searchParams.get('email');
     const rawOcEmail = searchParams.get('ocEmail');
     const rawLumenEmail = searchParams.get('lumenEmail');
+    const mode = searchParams.get('mode');
+
+    // MODE 00: Public Secretariat Lanyard Backside Bios + Highest-Commission Referral Codes (?mode=secretariatBios)
+    if (mode === 'secretariatBios') {
+      let bios = [];
+      let topCodes = [];
+      if (supabase) {
+        try {
+          const { data: rows } = await supabase
+            .from('secretariat_roster')
+            .select('full_name, email, bio');
+          bios = (rows || [])
+            .filter((r) => String(r.bio || '').trim())
+            .map((r) => ({
+              fullName: String(r.full_name || '').trim(),
+              email: String(r.email || '').trim().toLowerCase(),
+              bio: String(r.bio || '').trim(),
+            }));
+        } catch (_) {}
+      }
+      try {
+        const { referralCodes: dbCodes } = await loadSiteSettingsRow();
+        const allCodes = mergeCodesWithMemory(dbCodes).filter((c) => c && c.active !== false && c.code);
+        // Group by ownerEmail / ownerName and pick the code with the highest cashCommission
+        const byOwner = new Map();
+        for (const c of allCodes) {
+          const discount = Math.max(0, Math.min(SECRETARIAT_CASH_POOL, Number(c.discountAmount ?? 0)));
+          const commission = Number(c.cashCommission ?? Math.max(0, SECRETARIAT_CASH_POOL - discount));
+          const key = String(c.ownerEmail || c.ownerName || c.code).trim().toLowerCase();
+          const prev = byOwner.get(key);
+          if (!prev || commission > prev.commission) {
+            byOwner.set(key, {
+              ownerEmail: String(c.ownerEmail || '').trim().toLowerCase(),
+              ownerName: String(c.ownerName || '').trim(),
+              code: normalizeCode(c.code),
+              commission,
+              discount,
+            });
+          }
+        }
+        topCodes = Array.from(byOwner.values());
+      } catch (_) {}
+      return NextResponse.json({ success: true, bios, topCodes }, { headers: { 'Cache-Control': 'no-store' } });
+    }
 
     // MODE 0A: Acquired Lumen MUN Delegate Lookup (?lumenEmail=...)
     if (rawLumenEmail) {
@@ -463,6 +507,7 @@ export async function GET(request) {
             grade: rRow.grade || '',
             upiId: rRow.upi_id || '',
             instagram: rRow.instagram || '',
+            bio: rRow.bio || '',
             onboarded: Boolean(rRow.onboarded),
             onboardedAt: rRow.onboarded_at || null,
           };
@@ -808,6 +853,50 @@ export async function POST(request) {
         message: isAlreadyApproved
           ? 'Secretariat profile saved! Your referral code dashboard is active.'
           : 'Secretariat profile submitted! Awaiting Admin approval to unlock your referral dashboard.',
+      });
+    }
+
+    if (action === 'UPDATE_SECRETARIAT_BIO') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const bio = String(body.bio || '').trim().slice(0, 200);
+      const fullName = String(body.fullName || '').trim();
+      if (!email || !email.includes('@')) {
+        return NextResponse.json({ success: false, message: 'Valid signed-in email is required.' }, { status: 400 });
+      }
+      if (!bio) {
+        return NextResponse.json({ success: false, message: 'Please enter a short description for the back of your badge.' }, { status: 400 });
+      }
+      if (supabase) {
+        const nowIso = new Date().toISOString();
+        const { data: ex } = await supabase
+          .from('secretariat_roster')
+          .select('id')
+          .ilike('email', email)
+          .limit(1)
+          .maybeSingle();
+        if (ex?.id) {
+          const { error: updErr } = await supabase
+            .from('secretariat_roster')
+            .update({ bio, updated_at: nowIso })
+            .eq('id', ex.id);
+          if (updErr) return NextResponse.json({ success: false, message: updErr.message }, { status: 500 });
+        } else {
+          const { error: insErr } = await supabase.from('secretariat_roster').insert([
+            {
+              email,
+              full_name: fullName || email.split('@')[0],
+              allotted_role: String(body.allottedRole || 'Secretariat Member').trim(),
+              bio,
+              updated_at: nowIso,
+            },
+          ]);
+          if (insErr) return NextResponse.json({ success: false, message: insErr.message }, { status: 500 });
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        bio,
+        message: 'Lanyard badge backside bio updated! It is now live on the homepage.',
       });
     }
 
