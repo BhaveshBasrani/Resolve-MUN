@@ -9,6 +9,7 @@ import {
   signOutUser,
   syncUserToBackend,
 } from "@/lib/firebase";
+import { uploadFileToSupabase } from "@/lib/supabase";
 import Footer from "@/components/Footer";
 import {
   Copy,
@@ -21,6 +22,7 @@ import {
   Pencil,
   LogOut,
   ShieldCheck,
+  Upload,
 } from "lucide-react";
 
 const SPLIT_PRESETS = [
@@ -77,6 +79,9 @@ export default function SecretariatDashboardPage() {
   });
   const [onboardingSaving, setOnboardingSaving] = useState(false);
   const [badgeBio, setBadgeBio] = useState("");
+  const [badgeAvatarUrl, setBadgeAvatarUrl] = useState("");
+  const [badgeAvatarBase64, setBadgeAvatarBase64] = useState("");
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [bioSaving, setBioSaving] = useState(false);
   const [bioFeedback, setBioFeedback] = useState({ type: "", text: "" });
 
@@ -104,6 +109,9 @@ export default function SecretariatDashboardPage() {
         }));
         if (json.rosterMember.bio) {
           setBadgeBio(json.rosterMember.bio);
+        }
+        if (json.rosterMember.avatarUrl) {
+          setBadgeAvatarUrl(json.rosterMember.avatarUrl);
         }
       } else if (json?.memberRole) {
         setOnboardingForm((prev) => ({
@@ -652,23 +660,78 @@ export default function SecretariatDashboardPage() {
               </div>
             </section>
 
-            {/* 1B. LANYARD BADGE BACKSIDE DESCRIPTION EDITOR */}
-            <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-3">
+            {/* 1B. LANYARD BADGE PHOTO & BACKSIDE BIO EDITOR */}
+            <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
                     HOMEPAGE MEET THE TEAM BADGE
                   </span>
                   <h2 className="m-0 text-base font-bold text-white mt-0.5">
-                    Lanyard Badge Backside Bio
+                    Lanyard Badge Photo &amp; Backside Bio
                   </h2>
                   <p className="m-0 text-xs text-zinc-400 mt-1">
-                    Customize the short description printed on the back of your lanyard badge when delegates flip it on the homepage.
+                    Update your portrait photo or the short description printed on the back of your lanyard badge on the homepage.
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-zinc-500 shrink-0">
                   {badgeBio.length}/180
                 </span>
+              </div>
+
+              {/* Portrait Photo Picker */}
+              <div className="flex items-center gap-4 p-3 rounded-md border border-[#1f1f1f] bg-[#070709]">
+                <div className="w-14 h-14 rounded-full overflow-hidden border border-[#2a2a30] bg-zinc-900 shrink-0 flex items-center justify-center">
+                  {badgeAvatarUrl || badgeAvatarBase64 ? (
+                    <img
+                      src={badgeAvatarUrl || badgeAvatarBase64}
+                      alt="Lanyard Portrait"
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <span className="text-sm font-bold text-zinc-500 uppercase">
+                      {(onboardingForm.fullName || user?.displayName || "RM").slice(0, 2)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-medium text-white">Badge Portrait Photo</div>
+                  <div className="text-[11px] text-zinc-500 mt-0.5">
+                    Square portrait works best · JPG, PNG, or WebP (max 6MB)
+                  </div>
+                </div>
+                <label className="shrink-0 h-8 px-3 rounded-md border border-[#333] bg-black hover:border-white text-xs text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{avatarUploading ? "Uploading..." : "Change Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={avatarUploading}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 6 * 1024 * 1024) {
+                        setBioFeedback({ type: "error", text: "Photo must be under 6MB." });
+                        return;
+                      }
+                      setAvatarUploading(true);
+                      setBioFeedback({ type: "", text: "" });
+                      try {
+                        const reader = new FileReader();
+                        reader.onload = () => setBadgeAvatarBase64(String(reader.result || ""));
+                        reader.readAsDataURL(file);
+                        const uploaded = await uploadFileToSupabase(file, "secretariat-avatars", "SEC_AVATAR");
+                        if (uploaded) {
+                          setBadgeAvatarUrl(uploaded);
+                        }
+                      } catch (_) {
+                      } finally {
+                        setAvatarUploading(false);
+                      }
+                    }}
+                  />
+                </label>
               </div>
 
               <textarea
@@ -703,9 +766,9 @@ export default function SecretariatDashboardPage() {
                 </a>
                 <button
                   type="button"
-                  disabled={bioSaving || !badgeBio.trim()}
+                  disabled={bioSaving || avatarUploading || (!badgeBio.trim() && !badgeAvatarUrl && !badgeAvatarBase64)}
                   onClick={async () => {
-                    if (!user?.email || !badgeBio.trim()) return;
+                    if (!user?.email) return;
                     setBioSaving(true);
                     setBioFeedback({ type: "", text: "" });
                     try {
@@ -718,23 +781,26 @@ export default function SecretariatDashboardPage() {
                           fullName: onboardingForm.fullName || data?.memberName || user.displayName || "",
                           allottedRole: onboardingForm.allottedRole || data?.memberRole || "Secretariat Member",
                           bio: badgeBio.trim(),
+                          avatarUrl: badgeAvatarUrl,
+                          avatarBase64: badgeAvatarUrl ? "" : badgeAvatarBase64,
                         }),
                       });
                       const json = await res.json();
                       if (!res.ok || !json.success) {
-                        setBioFeedback({ type: "error", text: json.message || "Failed to save bio." });
+                        setBioFeedback({ type: "error", text: json.message || "Failed to save badge updates." });
                       } else {
+                        if (json.avatarUrl) setBadgeAvatarUrl(json.avatarUrl);
                         setBioFeedback({ type: "success", text: json.message });
                       }
                     } catch (_) {
-                      setBioFeedback({ type: "error", text: "Network error saving bio." });
+                      setBioFeedback({ type: "error", text: "Network error saving badge updates." });
                     } finally {
                       setBioSaving(false);
                     }
                   }}
                   className="h-9 px-4 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
                 >
-                  {bioSaving ? "Saving..." : "Save Badge Bio"}
+                  {bioSaving ? "Saving..." : "Save Badge Photo & Bio"}
                 </button>
               </div>
             </section>

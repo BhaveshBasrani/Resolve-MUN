@@ -193,13 +193,14 @@ export async function GET(request) {
         try {
           const { data: rows } = await supabase
             .from('secretariat_roster')
-            .select('full_name, email, bio');
+            .select('full_name, email, bio, avatar_url');
           bios = (rows || [])
-            .filter((r) => String(r.bio || '').trim())
+            .filter((r) => String(r.bio || '').trim() || String(r.avatar_url || '').trim())
             .map((r) => ({
               fullName: String(r.full_name || '').trim(),
               email: String(r.email || '').trim().toLowerCase(),
               bio: String(r.bio || '').trim(),
+              avatarUrl: String(r.avatar_url || '').trim(),
             }));
         } catch (_) {}
       }
@@ -508,6 +509,7 @@ export async function GET(request) {
             upiId: rRow.upi_id || '',
             instagram: rRow.instagram || '',
             bio: rRow.bio || '',
+            avatarUrl: rRow.avatar_url || '',
             onboarded: Boolean(rRow.onboarded),
             onboardedAt: rRow.onboarded_at || null,
           };
@@ -858,26 +860,35 @@ export async function POST(request) {
 
     if (action === 'UPDATE_SECRETARIAT_BIO') {
       const email = String(body.email || '').trim().toLowerCase();
-      const bio = String(body.bio || '').trim().slice(0, 200);
+      const bio = body.bio !== undefined ? String(body.bio || '').trim().slice(0, 200) : undefined;
       const fullName = String(body.fullName || '').trim();
+      const rawAvatarUrl = String(body.avatarUrl || '').trim();
+      const avatarBase64 = String(body.avatarBase64 || '').trim();
       if (!email || !email.includes('@')) {
         return NextResponse.json({ success: false, message: 'Valid signed-in email is required.' }, { status: 400 });
       }
-      if (!bio) {
-        return NextResponse.json({ success: false, message: 'Please enter a short description for the back of your badge.' }, { status: 400 });
+      if (!bio && !rawAvatarUrl && !avatarBase64) {
+        return NextResponse.json({ success: false, message: 'Please enter a bio or upload a photo.' }, { status: 400 });
+      }
+      let finalAvatarUrl = rawAvatarUrl.startsWith('http') ? rawAvatarUrl : '';
+      if (!finalAvatarUrl && avatarBase64.startsWith('data:')) {
+        finalAvatarUrl = await uploadBase64ProofToStorage(avatarBase64, 'secretariat-avatars', email.split('@')[0] || 'SEC');
       }
       if (supabase) {
         const nowIso = new Date().toISOString();
         const { data: ex } = await supabase
           .from('secretariat_roster')
-          .select('id')
+          .select('id, bio, avatar_url')
           .ilike('email', email)
           .limit(1)
           .maybeSingle();
+        const patch = { updated_at: nowIso };
+        if (bio !== undefined && bio !== '') patch.bio = bio;
+        if (finalAvatarUrl) patch.avatar_url = finalAvatarUrl;
         if (ex?.id) {
           const { error: updErr } = await supabase
             .from('secretariat_roster')
-            .update({ bio, updated_at: nowIso })
+            .update(patch)
             .eq('id', ex.id);
           if (updErr) return NextResponse.json({ success: false, message: updErr.message }, { status: 500 });
         } else {
@@ -886,7 +897,8 @@ export async function POST(request) {
               email,
               full_name: fullName || email.split('@')[0],
               allotted_role: String(body.allottedRole || 'Secretariat Member').trim(),
-              bio,
+              bio: bio || '',
+              avatar_url: finalAvatarUrl || '',
               updated_at: nowIso,
             },
           ]);
@@ -895,8 +907,9 @@ export async function POST(request) {
       }
       return NextResponse.json({
         success: true,
-        bio,
-        message: 'Lanyard badge backside bio updated! It is now live on the homepage.',
+        bio: bio ?? '',
+        avatarUrl: finalAvatarUrl || rawAvatarUrl || '',
+        message: 'Lanyard badge updated! Your changes are now live on the homepage.',
       });
     }
 

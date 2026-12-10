@@ -266,19 +266,19 @@ const BASE_MEMBERS = [
   },
 ];
 
-function matchBioForMember(memberName, bios) {
+function matchOverrideForMember(memberName, bios) {
   if (!Array.isArray(bios) || bios.length === 0) return null;
   const target = memberName.toLowerCase().trim();
   const targetTokens = target.split(/\s+/).filter((t) => t.length >= 3);
   for (const row of bios) {
     const rName = String(row.fullName || "").toLowerCase().trim();
     const rEmail = String(row.email || "").toLowerCase().trim();
-    if (!row.bio) continue;
+    if (!row.bio && !row.avatarUrl) continue;
     if (rName && (rName === target || rName.includes(target) || target.includes(rName))) {
-      return row.bio;
+      return row;
     }
     if (targetTokens.some((tok) => rName.includes(tok) || rEmail.includes(tok))) {
-      return row.bio;
+      return row;
     }
   }
   return null;
@@ -320,14 +320,15 @@ export default function SecretariatSection() {
 
   const members = useMemo(() => {
     return BASE_MEMBERS.map((m) => {
-      const overrideBio = matchBioForMember(m.name, customBios);
+      const override = matchOverrideForMember(m.name, customBios);
       const topCode = matchReferralForMember(m.name, topCodes);
       const qrUrl = topCode
         ? `https://resolvemun.in/register/delegate?ref=${encodeURIComponent(topCode)}`
         : "https://resolvemun.in/register/delegate";
       return {
         ...m,
-        bio: overrideBio || m.bio,
+        bio: override?.bio || m.bio,
+        image: override?.avatarUrl || m.image,
         referralCode: topCode || "",
         qrUrl,
       };
