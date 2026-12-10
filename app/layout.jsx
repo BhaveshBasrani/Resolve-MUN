@@ -17,9 +17,9 @@ export const viewport = {
 
 export const metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Resolve MUN 2.0",
+  title: "Resolve MUN 2.0 | Model United Nations Hyderabad (26–27 Dec 2026)",
   description:
-    "Resolve MUN 2.0 convenes on 26, 27 December 2026 at Northfield International School, Hyderabad. 6 committees: UNCSW, UNHRC, DISEC, IP, Lok Sabha, and Marvel. Register your delegate pass today.",
+    "Resolve MUN 2.0 is Hyderabad's flagship student-led Model United Nations conference on 26–27 December 2026 at Northfield International School, Kompally. 6 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel), ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
   keywords: [
     "Best MUN in Hyderabad",
     "best mun in hyderabad",
@@ -53,9 +53,9 @@ export const metadata = {
     ],
   },
   openGraph: {
-    title: "Resolve MUN 2.0",
+    title: "Resolve MUN 2.0 | Model United Nations Hyderabad",
     description:
-      "Resolve MUN 2.0 convenes on 26, 27 December 2026 at Northfield International School, Hyderabad. 6 committees: UNCSW, UNHRC, DISEC, IP, Lok Sabha, and Marvel. Register your delegate pass today.",
+      "Hyderabad's flagship student-led MUN on 26–27 Dec 2026 at Northfield International School. 6 committees, ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
     url: siteUrl,
     siteName: "Resolve MUN 2.0",
     images: [
@@ -81,9 +81,9 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Resolve MUN 2.0",
+    title: "Resolve MUN 2.0 | Model United Nations Hyderabad",
     description:
-      "Resolve MUN 2.0 convenes on 26, 27 December 2026 at Northfield International School, Hyderabad. 6 committees: UNCSW, UNHRC, DISEC, IP, Lok Sabha, and Marvel. Register your delegate pass today.",
+      "Hyderabad's flagship student-led MUN on 26–27 Dec 2026 at Northfield International School. 6 committees, ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
     images: [`${siteUrl}/images/OG.jpg`],
   },
   alternates: {
@@ -182,12 +182,12 @@ export default function RootLayout({ children }) {
                   },
                   offers: {
                     "@type": "AggregateOffer",
-                    lowPrice: "1500",
+                    lowPrice: "499",
                     highPrice: "2500",
                     priceCurrency: "INR",
                     availability: "https://schema.org/InStock",
                     validFrom: "2026-01-01",
-                    url: `${siteUrl}/register`,
+                    url: `${siteUrl}/register/delegate`,
                   },
                 },
                 {
