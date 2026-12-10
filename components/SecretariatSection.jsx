@@ -394,7 +394,6 @@ function matchOverrideForMember(member, bios) {
   // 1. Strict exact email match for all members with known emails (zero cross-member collisions)
   if (emails.length > 0) {
     for (const row of bios) {
-      if (!row.bio && !row.avatarUrl) continue;
       const rEmail = String(row.email || "").toLowerCase().trim();
       if (rEmail && emails.includes(rEmail)) return row;
     }
@@ -403,7 +402,6 @@ function matchOverrideForMember(member, bios) {
 
   // 2. For members without an email on file yet: ONLY match unassigned emails by strict full/first name
   for (const row of bios) {
-    if (!row.bio && !row.avatarUrl) continue;
     const rEmail = String(row.email || "").toLowerCase().trim();
     if (rEmail && KNOWN_MEMBER_EMAILS.has(rEmail)) continue;
     if (isExactPersonNameMatch(member.name, row.fullName)) {
@@ -456,20 +454,58 @@ export default function SecretariatSection() {
   }, []);
 
   const members = useMemo(() => {
-    return BASE_MEMBERS.map((m) => {
+    const claimedEmails = new Set(KNOWN_MEMBER_EMAILS);
+
+    const baseMapped = BASE_MEMBERS.map((m) => {
       const override = matchOverrideForMember(m, customBios);
-      const topCode = matchReferralForMember(m, topCodes);
+      if (override?.email) claimedEmails.add(override.email.toLowerCase().trim());
+      // If a member without a hardcoded email just onboarded in secretariat_roster,
+      // auto-attach their live email so their highest-commission referral QR connects immediately.
+      const effectiveMember =
+        !m.email && override?.email ? { ...m, email: override.email } : m;
+      const topCode = matchReferralForMember(effectiveMember, topCodes);
       const qrUrl = topCode
         ? `https://resolvemun.in/register/delegate?ref=${encodeURIComponent(topCode)}`
         : "https://resolvemun.in/register/delegate";
       return {
-        ...m,
+        ...effectiveMember,
         bio: override?.bio || m.bio,
         image: override?.avatarUrl || m.image,
         referralCode: topCode || "",
         qrUrl,
       };
     });
+
+    // Automatically append any newly onboarded Secretariat member who uploaded a badge photo
+    const dynamicExtras = [];
+    for (let i = 0; i < customBios.length; i++) {
+      const row = customBios[i];
+      const em = String(row.email || "").toLowerCase().trim();
+      if (!em || claimedEmails.has(em)) continue;
+      if (!row.onboarded || !row.avatarUrl) continue;
+      claimedEmails.add(em);
+
+      const dynMember = {
+        id: `sec-auto-${em.replace(/[^a-z0-9]/g, "").slice(0, 14)}`,
+        name: row.fullName || em.split("@")[0],
+        email: em,
+        role: row.allottedRole || "Secretariat",
+        team: "Resolve MUN 2.0",
+        image: row.avatarUrl,
+        bio: row.bio || `${row.allottedRole || "Secretariat"} at Resolve MUN 2.0.`,
+        tone: ((baseMapped.length + dynamicExtras.length) % 5) + 1,
+      };
+      const topCode = matchReferralForMember(dynMember, topCodes);
+      dynamicExtras.push({
+        ...dynMember,
+        referralCode: topCode || "",
+        qrUrl: topCode
+          ? `https://resolvemun.in/register/delegate?ref=${encodeURIComponent(topCode)}`
+          : "https://resolvemun.in/register/delegate",
+      });
+    }
+
+    return [...baseMapped, ...dynamicExtras];
   }, [customBios, topCodes]);
 
   return (

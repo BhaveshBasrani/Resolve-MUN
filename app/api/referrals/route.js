@@ -193,12 +193,14 @@ export async function GET(request) {
         try {
           const { data: rows } = await supabase
             .from('secretariat_roster')
-            .select('full_name, email, bio, avatar_url');
+            .select('full_name, email, allotted_role, onboarded, bio, avatar_url');
           bios = (rows || [])
-            .filter((r) => String(r.bio || '').trim() || String(r.avatar_url || '').trim())
+            .filter((r) => String(r.email || '').trim())
             .map((r) => ({
               fullName: String(r.full_name || '').trim(),
               email: String(r.email || '').trim().toLowerCase(),
+              allottedRole: String(r.allotted_role || 'Secretariat').trim(),
+              onboarded: Boolean(r.onboarded),
               bio: String(r.bio || '').trim(),
               avatarUrl: String(r.avatar_url || '').trim(),
             }));
