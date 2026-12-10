@@ -40,6 +40,13 @@ export function App1Sidebar({ activeTab = "overview", onTabChange, counts = {}, 
       hint: "Allocations & Passes",
     },
     {
+      id: "lumen",
+      label: "Lumen Delegates",
+      icon: Users,
+      count: counts.lumen || 0,
+      hint: "Lumen Transfers & DISEC",
+    },
+    {
       id: "socials",
       label: "Socials Passes",
       icon: Ticket,

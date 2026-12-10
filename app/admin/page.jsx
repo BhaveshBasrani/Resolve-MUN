@@ -111,6 +111,7 @@ const COMMITTEES = [
   "UNCSW",
   "UNHRC",
   "DISEC",
+  "DISEC (Lumen)",
   "IP",
   "Lok Sabha",
   "Marvel",
@@ -120,10 +121,19 @@ const COMMITTEES_CONFIG = [
   { id: "UNCSW", name: "UN Commission on the Status of Women", totalSeats: 60, type: "Gender Equality & Global Rights" },
   { id: "UNHRC", name: "United Nations Human Rights Council", totalSeats: 70, type: "Human Rights & Global Law" },
   { id: "DISEC", name: "Disarmament & International Security", totalSeats: 80, type: "Security & Disarmament" },
+  { id: "DISEC (Lumen)", name: "Disarmament & International Security (Lumen)", totalSeats: 60, type: "Lumen Delegates · Admin-Only Committee" },
   { id: "IP", name: "International Press Corps", totalSeats: 30, type: "Journalism & Media Oversight" },
   { id: "Lok Sabha", name: "Lok Sabha (Indian Parliament)", totalSeats: 85, type: "National Parliamentary Crisis" },
   { id: "Marvel", name: "Marvel Crisis Committee", totalSeats: 50, type: "Continuous Crisis & Tactical Multiverse" },
 ];
+
+const isLumenDelegate = (d) =>
+  Boolean(
+    d &&
+      (String(d.regId || "").toUpperCase().startsWith("RM-LMN-") ||
+        String(d.paymentUTR || "").toUpperCase() === "LUMEN-ACQUIRED" ||
+        String(d.referral || "").toUpperCase() === "LUMEN-MUN")
+  );
 
 const parseDateMs = (val) => {
   if (!val) return 0;
@@ -1396,7 +1406,8 @@ export default function SuperAdminPage() {
   // Counts for sidebar badges
   const navCounts = useMemo(
     () => ({
-      delegates: registrations.length,
+      delegates: registrations.filter((d) => !isLumenDelegate(d)).length,
+      lumen: registrations.filter((d) => isLumenDelegate(d)).length,
       socials: socialsPasses.length,
       delegations: delegations.length,
       leads: abandonedLeads.length,
@@ -1471,10 +1482,11 @@ export default function SuperAdminPage() {
   const deferredSearchQuery = React.useDeferredValue(searchQuery);
   const deferredUserSearchQuery = React.useDeferredValue(userSearchQuery);
 
-  // Filtered & Sorted Delegates
+  // Filtered & Sorted Regular Delegates (Lumen delegates are separated into their own tab)
   const filteredDelegates = useMemo(() => {
     const q = deferredSearchQuery.toLowerCase().trim();
     const list = registrations.filter((d) => {
+      if (isLumenDelegate(d)) return false;
       const matchSearch =
         !q ||
         (d.fullName || "").toLowerCase().includes(q) ||
@@ -1487,12 +1499,8 @@ export default function SuperAdminPage() {
 
       const matchComm =
         committeeFilter === "ALL" ||
-        (d.allocatedCommittee || "").toUpperCase() === committeeFilter;
+        (d.allocatedCommittee || "").toUpperCase() === committeeFilter.toUpperCase();
 
-      const isLumenDel =
-        String(d.regId || "").toUpperCase().startsWith("RM-LMN-") ||
-        String(d.paymentUTR || "").toUpperCase() === "LUMEN-ACQUIRED" ||
-        String(d.referral || "").toUpperCase() === "LUMEN-MUN";
       const cleanRef = String(d.referral || "").trim().toUpperCase();
       const hasReferral = Boolean(cleanRef && cleanRef !== "NONE" && cleanRef !== "N/A" && cleanRef !== "LUMEN-MUN");
 
@@ -1500,12 +1508,10 @@ export default function SuperAdminPage() {
         paymentFilter === "ALL" ||
         (paymentFilter === "VERIFIED" && d.paymentStatus === "VERIFIED") ||
         (paymentFilter === "PENDING" && d.paymentStatus !== "VERIFIED") ||
-        (paymentFilter === "ORGANIC" && !isLumenDel && !hasReferral) ||
-        (paymentFilter === "RESOLVE_DIRECT" && !isLumenDel) ||
-        (paymentFilter === "REFERRED" && !isLumenDel && hasReferral) ||
-        (paymentFilter === "LUMEN" && isLumenDel) ||
+        (paymentFilter === "ORGANIC" && !hasReferral) ||
+        (paymentFilter === "RESOLVE_DIRECT") ||
+        (paymentFilter === "REFERRED" && hasReferral) ||
         (paymentFilter === "BUS" &&
-          !isLumenDel &&
           String(d.transport || "").toLowerCase().startsWith("yes"));
 
       return matchSearch && matchComm && matchPay;
@@ -2045,7 +2051,7 @@ export default function SuperAdminPage() {
                     {COMMITTEES_CONFIG.map((comm) => {
                       const maxCapacity = committeeCapacities[comm.id] ?? comm.totalSeats;
                       const occupied = registrations.filter(
-                        (d) => (d.allocatedCommittee || "").toUpperCase() === comm.id
+                        (d) => (d.allocatedCommittee || "").toUpperCase() === comm.id.toUpperCase()
                       ).length;
                       const pct = Math.min(100, Math.round((occupied / maxCapacity) * 100));
 
@@ -3024,6 +3030,319 @@ export default function SuperAdminPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* ===============================================================
+              TAB: LUMEN DELEGATES (SEPARATE POOL + ADMIN-ONLY DISEC (LUMEN))
+              =============================================================== */}
+          {activeTab === "lumen" && (() => {
+            const q = deferredSearchQuery.toLowerCase().trim();
+            const lumenList = registrations
+              .filter((d) => isLumenDelegate(d))
+              .filter((d) => {
+                const matchSearch =
+                  !q ||
+                  (d.fullName || "").toLowerCase().includes(q) ||
+                  (d.email || "").toLowerCase().includes(q) ||
+                  (d.phone || "").toLowerCase().includes(q) ||
+                  (d.regId || "").toLowerCase().includes(q) ||
+                  (d.institution || "").toLowerCase().includes(q) ||
+                  (d.allocatedCommittee || "").toLowerCase().includes(q) ||
+                  (d.allocatedCountry || "").toLowerCase().includes(q);
+                const matchComm =
+                  committeeFilter === "ALL" ||
+                  (d.allocatedCommittee || "").toUpperCase() === committeeFilter.toUpperCase();
+                return matchSearch && matchComm;
+              });
+            const allottedLumen = lumenList.filter((d) => Boolean(d.allocatedCommittee)).length;
+            const disecLumenCount = lumenList.filter(
+              (d) => (d.allocatedCommittee || "").toUpperCase() === "DISEC (LUMEN)"
+            ).length;
+            const lumenPortalLink =
+              typeof window !== "undefined" ? `${window.location.origin}/lumen` : "https://resolvemun.in/lumen";
+
+            return (
+              <Card>
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base font-semibold">
+                      Lumen Delegates ({lumenList.length})
+                    </CardTitle>
+                    <CardDescription className="text-xs text-zinc-400 mt-0.5">
+                      {allottedLumen} allotted · {disecLumenCount} in DISEC (Lumen) · Admin-only committee allocation, dossier &amp; pass controls
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copyToClipboardSafe(lumenPortalLink, "Lumen Portal Link")}
+                      className="h-8 px-3 text-xs border-[#262626] bg-black text-zinc-300 hover:text-white cursor-pointer"
+                    >
+                      Copy /lumen Link
+                    </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() =>
+                        exportToCSV(
+                          lumenList.map((d) => ({
+                            RegID: d.regId,
+                            Name: d.fullName,
+                            Email: d.email,
+                            Phone: d.phone,
+                            School: d.institution,
+                            Grade: d.grade,
+                            DOB: d.dob,
+                            ParentName: d.emergencyName || "",
+                            ParentPhone: d.emergencyPhone || "",
+                            Pref1: `${d.pref1_committee || ""} ${d.pref1_country || ""}`.trim(),
+                            Pref2: `${d.pref2_committee || ""} ${d.pref2_country || ""}`.trim(),
+                            Pref3: `${d.pref3_committee || ""} ${d.pref3_country || ""}`.trim(),
+                            AllocatedCommittee: d.allocatedCommittee || "",
+                            AllocatedPortfolio: d.allocatedCountry || "",
+                            PaymentStatus: d.paymentStatus,
+                          })),
+                          "Resolve_MUN_Lumen_Delegates"
+                        )
+                      }
+                      className="h-8 px-3 text-xs bg-white text-black hover:bg-zinc-200 font-semibold cursor-pointer"
+                    >
+                      Export CSV
+                    </Button>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  {/* Search & Committee Filter Bar */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[220px]">
+                      <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search Lumen delegate by name, email, ID, school, portfolio..."
+                        className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#262626] bg-black text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/40"
+                      />
+                    </div>
+                    <select
+                      value={committeeFilter}
+                      onChange={(e) => setCommitteeFilter(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-[#262626] bg-black text-xs text-zinc-200 font-mono focus:outline-none"
+                    >
+                      <option value="ALL">All Committees</option>
+                      <option value="DISEC (Lumen)">DISEC (Lumen)</option>
+                      {COMMITTEES.filter((c) => c !== "DISEC (Lumen)").map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Lumen Delegates Table (Identical Allocation & Action Flow) */}
+                  <div className="rounded-lg border border-[#1a1a1a] bg-[#050505] overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[#181818] text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                            <th className="px-3 py-3">ID / Date</th>
+                            <th className="px-3 py-3">Delegate &amp; School</th>
+                            <th className="px-3 py-3">Preferences (1 · 2 · 3)</th>
+                            <th className="px-3 py-3">Contact &amp; Parent</th>
+                            <th className="px-3 py-3">Allocation</th>
+                            <th className="px-3 py-3">Pass Status</th>
+                            <th className="px-3 py-3 text-right sticky right-0 z-10 bg-[#050505] border-l border-[#141414]">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#141414] font-sans">
+                          {lumenList.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="py-10 text-center text-zinc-500 text-xs">
+                                No Lumen delegates found.
+                              </td>
+                            </tr>
+                          ) : (
+                            lumenList.map((d) => (
+                              <tr
+                                key={d.regId}
+                                onClick={() => setViewingDossier(d)}
+                                className="admin-fast-row hover:bg-white/[0.025] transition-colors cursor-pointer group"
+                              >
+                                <td className="px-3 py-3.5 whitespace-nowrap align-top">
+                                  <span className="font-mono text-xs font-semibold text-white block">{d.regId}</span>
+                                  <span className="text-[10px] text-zinc-500 font-mono block mt-0.5">{formatDisplayDate(d.timestamp)}</span>
+                                  <span className="text-[10px] font-mono text-sky-400 block mt-0.5">Lumen Transfer</span>
+                                </td>
+                                <td className="px-3 py-3.5 align-top">
+                                  <span className="font-semibold text-white group-hover:underline block">{d.fullName}</span>
+                                  <span className="text-[11px] text-zinc-400 block truncate max-w-[190px] mt-0.5">
+                                    {d.institution || "Independent"} · Grade {d.grade || "—"}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-zinc-500 block mt-0.5">
+                                    DOB: {d.dob || "—"} · No Bus (Lumen)
+                                  </span>
+                                </td>
+                                <td className="px-3 py-3.5 align-top">
+                                  <div className="space-y-0.5 text-[11px] font-mono leading-snug">
+                                    {[1, 2, 3].map((n) => {
+                                      const cm = d[`pref${n}_committee`];
+                                      const ct = d[`pref${n}_country`];
+                                      if (!cm) return null;
+                                      return (
+                                        <div key={n} className="truncate max-w-[180px] text-zinc-300" title={`Choice ${n}: ${cm}${ct ? " — " + ct : ""}`}>
+                                          <span className="text-zinc-600">{n}.</span>{" "}
+                                          <span className="text-zinc-100 font-medium">{cm}</span>
+                                          {ct ? <span className="text-zinc-500"> · {ct}</span> : ""}
+                                        </div>
+                                      );
+                                    })}
+                                    {!d.pref1_committee && !d.pref2_committee && !d.pref3_committee && (
+                                      <span className="text-zinc-600">—</span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
+                                  <span className="text-zinc-200 block font-mono text-[11px] truncate max-w-[165px]" title={d.email}>{d.email}</span>
+                                  <a
+                                    href={`https://wa.me/91${String(d.phone || "").replace(/[^0-9]/g, "")}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-zinc-400 hover:text-white transition-colors text-[11px] font-mono block mt-0.5"
+                                  >
+                                    +91 {d.phone || "—"}
+                                  </a>
+                                  {(d.emergencyName || d.emergencyPhone) && (
+                                    <span className="text-[10px] font-mono text-zinc-500 block mt-0.5 truncate max-w-[165px]">
+                                      Parent: {d.emergencyName || "—"}{d.emergencyPhone ? ` · ${d.emergencyPhone}` : ""}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-3 py-3.5 align-top" onClick={(e) => e.stopPropagation()}>
+                                  {d.allocatedCommittee ? (
+                                    <div>
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-mono text-xs font-bold text-white">{d.allocatedCommittee}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleClearAllocation(d.regId || d.id, d.fullName || d.name, d.email)}
+                                          title="Clear Allocation"
+                                          className="text-zinc-600 hover:text-red-400 p-0.5 rounded cursor-pointer transition-colors"
+                                        >
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                      </div>
+                                      <span className="block text-[11px] text-zinc-400 truncate max-w-[160px] mt-0.5">
+                                        {d.allocatedCountry || "General Delegate"}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAllottingDelegate(d);
+                                        setAllotForm({
+                                          committee: "DISEC (Lumen)",
+                                          country: (d.pref1_country || "").split("/")[0]?.trim() || "",
+                                          sendEmail: false,
+                                        });
+                                      }}
+                                      className="text-[11px] font-mono text-sky-400 hover:text-white underline decoration-sky-700 underline-offset-2 cursor-pointer"
+                                    >
+                                      + Assign (DISEC Lumen)
+                                    </button>
+                                  )}
+                                </td>
+                                <td className="px-3 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
+                                  <span className="font-mono text-xs font-semibold text-white block">Lumen Pass</span>
+                                  <div className="flex items-center gap-2 mt-1 text-[11px] font-mono">
+                                    {d.paymentStatus === "VERIFIED" ? (
+                                      <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                        Verified
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1.5 text-amber-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                                        Pending
+                                      </span>
+                                    )}
+                                    {d.paymentScreenshotURL && (
+                                      <button
+                                        onClick={() => openScreenshotLightbox(d.paymentScreenshotURL, d)}
+                                        className="text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
+                                      >
+                                        Proof
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3.5 text-right whitespace-nowrap align-top sticky right-0 z-10 bg-[#050505] group-hover:bg-[#0c0c0c] border-l border-[#141414]" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center justify-end gap-1">
+                                    {d.paymentStatus !== "VERIFIED" && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleVerifyPayment(d.regId, d.email, "VERIFIED")}
+                                        className="h-7 px-2 text-[10px] font-mono text-white border-[#262626] hover:bg-white hover:text-black cursor-pointer mr-1"
+                                      >
+                                        Verify
+                                      </Button>
+                                    )}
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => setViewingDossier(d)}
+                                      className="h-7 w-7 text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                                      title="Open Delegate Drawer"
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => setEditingDelegate(d)}
+                                      className="h-7 w-7 text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                                      title="Edit Delegate"
+                                    >
+                                      <Edit3 className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => {
+                                        setAllottingDelegate(d);
+                                        setAllotForm({
+                                          committee: d.allocatedCommittee || "DISEC (Lumen)",
+                                          country: d.allocatedCountry || (d.pref1_country || "").split("/")[0]?.trim() || "",
+                                          sendEmail: false,
+                                        });
+                                      }}
+                                      className="h-7 w-7 text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                                      title="Allot Committee & Portfolio"
+                                    >
+                                      <Layers className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => handleDeleteDelegate(d.regId, d.fullName, d.email)}
+                                      className="h-7 w-7 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                                      title="Delete Delegate"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
 
           {/* ===============================================================
               TAB: SOCIALS NIGHT PASSES (₹499 & GROUP 30+ TRANSPORT)
@@ -5383,7 +5702,7 @@ export default function SuperAdminPage() {
                     {COMMITTEES_CONFIG.map((comm) => {
                       const maxCapacity = committeeCapacities[comm.id] ?? comm.totalSeats;
                       const occupied = registrations.filter(
-                        (d) => (d.allocatedCommittee || "").toUpperCase() === comm.id
+                        (d) => (d.allocatedCommittee || "").toUpperCase() === comm.id.toUpperCase()
                       ).length;
                       const percent = Math.min(100, Math.round((occupied / maxCapacity) * 100));
                       const docs = committeeDocuments[comm.id] || [];
