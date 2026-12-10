@@ -93,7 +93,7 @@ export default function LumenDelegatesPortalPage() {
     if (!email) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/referrals/?lumenEmail=${encodeURIComponent(email)}`);
+      const res = await fetch(`/api/referrals/?lumenEmail=${encodeURIComponent(email)}`, { cache: "no-store" });
       const json = await res.json();
       if (json?.found && json.lumenDelegate) {
         const d = json.lumenDelegate;

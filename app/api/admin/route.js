@@ -1300,19 +1300,23 @@ export async function POST(request) {
         } catch (_) {}
       }
       if (supabase) {
-        const { error: insErr } = await supabase.from('delegations').insert([{
-          delegation_id: delId,
-          inst_name: instName,
-          adviser_name: adviserName,
-          adviser_email: adviserEmail,
-          adviser_phone: adviserPhone,
-          size,
-          total_amount: String(body.totalAmount || `Custom Quote (${size} Delegates)`),
+        const { error: insErr } = await supabase.from('delegation_applications').insert([{
+          institution_name: instName,
+          advisor_name: adviserName,
+          advisor_email: adviserEmail,
+          advisor_phone: adviserPhone,
+          delegate_count: size,
+          delegates_data: {
+            delegationId: delId,
+            totalAmount: String(body.totalAmount || `Custom Quote (${size} Delegates)`),
+            referralCode: String(body.referral || '').trim().toUpperCase(),
+            delegates: Array.isArray(body.delegates) ? body.delegates : [],
+          },
           payment_utr: String(body.utr || body.txnID || 'QUOTE-REQUESTED').trim(),
           payment_screenshot_url: proofUrl,
           payment_status: 'PENDING_VERIFICATION',
           status: 'Pending',
-          referral_code: String(body.referral || '').trim().toUpperCase(),
+          updated_at: new Date().toISOString(),
         }]);
         if (insErr) {
           return NextResponse.json({ status: 'error', message: `Failed to save delegation: ${insErr.message}` }, { status: 500 });

@@ -151,7 +151,7 @@ export default function SecretariatDashboardPage() {
     if (!email) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/referrals/?email=${encodeURIComponent(email)}`);
+      const res = await fetch(`/api/referrals/?email=${encodeURIComponent(email)}`, { cache: "no-store" });
       const json = await res.json();
       setData(json);
       if (json?.rosterMember) {
