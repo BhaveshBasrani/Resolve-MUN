@@ -4157,6 +4157,7 @@ export default function SuperAdminPage() {
                           <option value="Chief Advisor" />
                           <option value="USG Policy" />
                           <option value="USG Partnerships and Strategy" />
+                          <option value="USG Security" />
                           <option value="Chief Of Operations" />
                           <option value="USG Logistics" />
                           <option value="USG Design" />

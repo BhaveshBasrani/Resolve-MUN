@@ -1846,13 +1846,14 @@ export const homeHtml = `
           <label for="secPosition">Which position are you applying for? <span style="color:#f87171;">*</span></label>
           <select id="secPosition" name="position" required data-required="true" style="font-size: 0.88rem; padding: 11px 14px;">
             <option value="" disabled selected>Choose a position...</option>
-            <option value="Secretary-General">Secretary-General</option>
+            <option value="Secretary General">Secretary General</option>
             <option value="Deputy Secretary-General">Deputy Secretary-General</option>
             <option value="Director-General">Director-General</option>
             <option value="USG Delegate Affairs (with experience)">USG Delegate Affairs (with experience)</option>
             <option value="USG Logistics/Operations">USG Logistics/Operations</option>
             <option value="USG Marketing & Outreach (with experience)">USG Marketing &amp; Outreach (with experience)</option>
-            <option value="USG Sponsorships/Partnerships">USG Sponsorships/Partnerships</option>
+            <option value="USG Partnerships and Strategy">USG Partnerships and Strategy</option>
+            <option value="USG Security">USG Security</option>
             <option value="USG Design & Media (with experience)">USG Design &amp; Media (with experience)</option>
             <option value="USG IT/Technical">USG IT/Technical</option>
             <option value="USG Hospitality">USG Hospitality</option>

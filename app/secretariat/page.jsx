@@ -47,6 +47,7 @@ const SECRETARIAT_ROLES = [
   "Chief Advisor",
   "USG Policy",
   "USG Partnerships and Strategy",
+  "USG Security",
   "Chief Of Operations",
   "USG Logistics",
   "USG Design",
