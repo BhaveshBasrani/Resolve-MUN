@@ -895,7 +895,7 @@
   }
 
   function openSocialsRegistration() {
-    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+    if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
       if (typeof window.selectPathway === 'function') window.selectPathway('socials');
       return;
     }
@@ -916,7 +916,7 @@
   }
 
   function openSecRegistration() {
-    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+    if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
       if (typeof window.selectPathway === 'function') window.selectPathway('secretariat');
       return;
     }
@@ -936,7 +936,7 @@
   }
 
   function openDelRegistration() {
-    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+    if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
       if (typeof window.selectPathway === 'function') window.selectPathway('delegation');
       return;
     }
@@ -1221,7 +1221,7 @@
   }
 
   function openRegistration() {
-    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+    if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
       if (typeof window.selectPathway === 'function') window.selectPathway('delegate');
       return;
     }
@@ -2193,7 +2193,7 @@
   document.addEventListener('DOMContentLoaded', restoreOcFormData);
 
   function openOcRegistration() {
-    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+    if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
       if (typeof window.selectPathway === 'function') window.selectPathway('oc');
       return;
     }
@@ -2772,7 +2772,7 @@
   document.addEventListener('DOMContentLoaded', restoreEbFormData);
 
   function openEbRegistration() {
-    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+    if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
       if (typeof window.selectPathway === 'function') window.selectPathway('eb');
       return;
     }
@@ -3028,6 +3028,8 @@
           institution: document.getElementById('socialsInst') ? document.getElementById('socialsInst').value : '',
           grade: document.getElementById('socialsGrade') ? document.getElementById('socialsGrade').value : '',
           dob: document.getElementById('socialsDob') ? document.getElementById('socialsDob').value : '',
+          emergency_name: document.getElementById('socialsParentName') ? document.getElementById('socialsParentName').value.trim() : '',
+          emergency_phone: document.getElementById('socialsParentPhone') ? document.getElementById('socialsParentPhone').value.trim() : '',
           transport: document.getElementById('socialsGroupTransport') ? document.getElementById('socialsGroupTransport').value : 'Individual (Self Commute)',
           referral: document.getElementById('socialsReferral') ? document.getElementById('socialsReferral').value : '',
           transaction_id: document.getElementById('socialsTxnID') ? document.getElementById('socialsTxnID').value : '',

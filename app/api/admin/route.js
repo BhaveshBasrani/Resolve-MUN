@@ -1432,6 +1432,8 @@ export async function POST(request) {
           institute: String(body.institution || 'Individual').trim(),
           grade: String(body.grade || '').trim(),
           dob: String(body.dob || '').trim(),
+          emergency_name: String(body.emergency_name || body.parentName || '').trim(),
+          emergency_phone: String(body.emergency_phone || body.parentPhone || '').trim(),
           transport: String(body.transport || 'Individual (Self Commute)').trim(),
           registration_fee: Number(body.amount || 499),
           payment_utr: String(body.transaction_id || body.payment_utr || 'PENDING').trim(),

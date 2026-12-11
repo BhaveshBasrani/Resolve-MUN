@@ -609,6 +609,8 @@ export default function SuperAdminPage() {
                 institution: s.institution || s.school || "Individual",
                 grade: s.grade || "",
                 dob: s.dob || "",
+                emergencyName: s.emergencyName || s.emergency_name || "",
+                emergencyPhone: String(s.emergencyPhone || s.emergency_phone || ""),
                 transport: s.transport || "Individual (Self Commute)",
                 referral: String(s.referral || s.referralCode || "").trim().toUpperCase(),
                 registrationFee: Number(s.registrationFee ?? s.registration_fee ?? 499),
@@ -2489,9 +2491,14 @@ export default function SuperAdminPage() {
                                 >
                                   +91 {d.phone || "—"}
                                 </a>
-                                {(d.emergencyName || d.emergencyPhone) && (
+                                {(d.emergencyName || d.emergencyPhone) ? (
                                   <span className="text-[10px] font-mono text-zinc-500 block mt-0.5 truncate max-w-[190px]" title={`Parent: ${d.emergencyName || "—"} (${d.emergencyPhone || "—"})`}>
                                     Parent: {d.emergencyName || "—"}{d.emergencyPhone ? ` · ${d.emergencyPhone}` : ""}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/35 text-[10px] font-mono text-red-400">
+                                    <AlertCircle className="h-3 w-3 shrink-0" />
+                                    Missing Parent Info
                                   </span>
                                 )}
                               </td>
@@ -3215,9 +3222,14 @@ export default function SuperAdminPage() {
                                   >
                                     +91 {d.phone || "—"}
                                   </a>
-                                  {(d.emergencyName || d.emergencyPhone) && (
+                                  {(d.emergencyName || d.emergencyPhone) ? (
                                     <span className="text-[10px] font-mono text-zinc-500 block mt-0.5 truncate max-w-[165px]">
                                       Parent: {d.emergencyName || "—"}{d.emergencyPhone ? ` · ${d.emergencyPhone}` : ""}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/35 text-[10px] font-mono text-red-400">
+                                      <AlertCircle className="h-3 w-3 shrink-0" />
+                                      Missing Parent Info
                                     </span>
                                   )}
                                 </td>
@@ -3389,6 +3401,8 @@ export default function SuperAdminPage() {
                             School: s.institution,
                             Grade: s.grade,
                             DOB: s.dob,
+                            ParentName: s.emergencyName || "",
+                            ParentPhone: s.emergencyPhone || "",
                             Transport: s.transport,
                             Fee: s.registrationFee || 499,
                             Referral: s.referral || "",
@@ -3406,6 +3420,18 @@ export default function SuperAdminPage() {
                   </div>
                 </div>
 
+                {socialsPasses.some((s) => !s.emergencyName && !s.emergencyPhone) && (
+                  <div className="px-4 py-3 rounded-lg border border-red-500/35 bg-red-500/10 text-xs text-red-300 flex items-center gap-2.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                    <span>
+                      <strong>
+                        {socialsPasses.filter((s) => !s.emergencyName && !s.emergencyPhone).length}
+                      </strong>{" "}
+                      Socials Pass attendee(s) have not submitted Parent / Guardian details yet. Click any row to open the full view panel.
+                    </span>
+                  </div>
+                )}
+
                 <div className="rounded-xl border border-[#1c1c20] bg-[#050507] overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
@@ -3413,7 +3439,7 @@ export default function SuperAdminPage() {
                         <tr className="border-b border-[#18181c] text-[10px] font-mono uppercase tracking-wider text-zinc-500">
                           <th className="py-3 px-4">Pass ID / Date</th>
                           <th className="py-3 px-4">Attendee &amp; School</th>
-                          <th className="py-3 px-4">Contact</th>
+                          <th className="py-3 px-4">Contact &amp; Parent</th>
                           <th className="py-3 px-4">Transport / Group</th>
                           <th className="py-3 px-4">Payment &amp; Proof</th>
                           <th className="py-3 px-4 text-right">Actions</th>
@@ -3429,8 +3455,13 @@ export default function SuperAdminPage() {
                         ) : (
                           socialsPasses.map((s) => {
                             const isGroup30 = String(s.transport || "").toLowerCase().includes("30+") || String(s.transport || "").toLowerCase().includes("group");
+                            const missingParent = !s.emergencyName && !s.emergencyPhone;
                             return (
-                              <tr key={s.regId} className="hover:bg-white/[0.02] transition-colors">
+                              <tr
+                                key={s.regId}
+                                onClick={() => setViewingDossier({ ...s, allocatedCommittee: "Socials Night Pass", allocatedCountry: s.transport || "Self Commute" })}
+                                className="hover:bg-white/[0.03] transition-colors cursor-pointer"
+                              >
                                 <td className="py-3.5 px-4 whitespace-nowrap align-top">
                                   <div className="font-mono font-semibold text-white">{s.regId}</div>
                                   <div className="text-[10px] font-mono text-zinc-500 mt-0.5">{formatDisplayDate(s.timestamp)}</div>
@@ -3442,7 +3473,7 @@ export default function SuperAdminPage() {
                                   </div>
                                   {s.dob && <div className="text-[10px] font-mono text-zinc-500 mt-0.5">DOB: {s.dob}</div>}
                                 </td>
-                                <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                                <td className="py-3.5 px-4 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
                                   <div className="font-mono text-[11px] text-zinc-200">{s.email}</div>
                                   <a
                                     href={`https://wa.me/91${String(s.phone || "").replace(/[^0-9]/g, "")}`}
@@ -3452,6 +3483,16 @@ export default function SuperAdminPage() {
                                   >
                                     +91 {s.phone || "—"}
                                   </a>
+                                  {missingParent ? (
+                                    <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/35 text-[10px] font-mono text-red-400">
+                                      <AlertCircle className="h-3 w-3 shrink-0" />
+                                      Missing Parent Info
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-mono text-zinc-400 block mt-0.5">
+                                      Parent: {s.emergencyName || "—"}{s.emergencyPhone ? ` · ${s.emergencyPhone}` : ""}
+                                    </span>
+                                  )}
                                 </td>
                                 <td className="py-3.5 px-4 align-top">
                                   {isGroup30 ? (
@@ -3462,7 +3503,7 @@ export default function SuperAdminPage() {
                                     <span className="text-[11px] font-mono text-zinc-400">{s.transport || "Self Commute"}</span>
                                   )}
                                 </td>
-                                <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                                <td className="py-3.5 px-4 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
                                   <div className="flex items-center gap-1.5">
                                     <span className="font-mono font-semibold text-white">₹{Number(s.registrationFee || 499).toLocaleString("en-IN")}</span>
                                     {s.referral && <span className="font-mono text-[10px] text-emerald-400">· {s.referral}</span>}
@@ -3491,8 +3532,17 @@ export default function SuperAdminPage() {
                                     )}
                                   </div>
                                 </td>
-                                <td className="py-3.5 px-4 text-right whitespace-nowrap align-top">
+                                <td className="py-3.5 px-4 text-right whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
                                   <div className="flex items-center justify-end gap-1.5">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => setViewingDossier({ ...s, allocatedCommittee: "Socials Night Pass", allocatedCountry: s.transport || "Self Commute" })}
+                                      className="h-7 w-7 text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                                      title="Open Full View Panel"
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                    </Button>
                                     {s.paymentStatus !== "VERIFIED" && (
                                       <Button
                                         variant="outline"

@@ -2286,6 +2286,17 @@ export const homeHtml = `
 
         <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div>
+            <label for="socialsParentName">Parent / Guardian Name <span style="color:#f87171;">*</span></label>
+            <input type="text" id="socialsParentName" placeholder="Full Name" required data-required="true" autocomplete="off">
+          </div>
+          <div>
+            <label for="socialsParentPhone">Parent / Guardian Phone <span style="color:#f87171;">*</span></label>
+            <input type="tel" id="socialsParentPhone" placeholder="10-digit mobile" required data-required="true" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+          <div>
             <label for="socialsGroupTransport">Group of 30+ Transport?</label>
             <select id="socialsGroupTransport">
               <option value="Individual (Self Commute)" selected>Individual (Self Commute)</option>

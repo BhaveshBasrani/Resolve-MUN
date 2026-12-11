@@ -755,6 +755,9 @@ export default function Home() {
     const providers = (u.providerData || []).map((p) => p?.providerId);
     return providers.includes("google.com") || providers.includes("password");
   };
+  if (typeof window !== "undefined") {
+    window.__resolveIsAuthenticated = isVerifiedEmailOrGoogleUser;
+  }
 
   const handleOpenSelection = (e) => {
     if (e && e.preventDefault) e.preventDefault();
@@ -1459,15 +1462,29 @@ export default function Home() {
           const inst = document.getElementById("socialsInst")?.value?.trim();
           const grade = document.getElementById("socialsGrade")?.value;
           const dob = document.getElementById("socialsDob")?.value;
-          if (!name || !phone || !email || !inst || !grade || !dob) {
+          const parentName = document.getElementById("socialsParentName")?.value?.trim();
+          const parentPhone = document.getElementById("socialsParentPhone")?.value?.trim();
+          if (!name || !phone || !email || !inst || !grade || !dob || !parentName || !parentPhone) {
             if (window.showCustomAlert) {
-              window.showCustomAlert("Please complete all required fields including Date of Birth.", "warning");
+              window.showCustomAlert("Please complete all required fields including Date of Birth and Parent / Guardian details.", "warning");
             }
             return;
           }
           if (!checkIndianPhoneValid(phone)) {
             if (window.showCustomAlert) {
               window.showCustomAlert("Please enter a valid 10-digit Indian mobile number.", "warning");
+            }
+            return;
+          }
+          if (!checkIndianPhoneValid(parentPhone)) {
+            if (window.showCustomAlert) {
+              window.showCustomAlert("Please enter a valid 10-digit Parent / Guardian phone number.", "warning");
+            }
+            return;
+          }
+          if (phone.replace(/[^0-9]/g, "").slice(-10) === parentPhone.replace(/[^0-9]/g, "").slice(-10)) {
+            if (window.showCustomAlert) {
+              window.showCustomAlert("Parent / Guardian phone number must be different from your own mobile number.", "warning");
             }
             return;
           }
