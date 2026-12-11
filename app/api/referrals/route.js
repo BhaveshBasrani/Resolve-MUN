@@ -185,6 +185,134 @@ export async function GET(request) {
     const rawLumenEmail = searchParams.get('lumenEmail');
     const mode = searchParams.get('mode');
 
+    // MODE 00B: Public Live Secretariat & OC Referral Leaderboard (?mode=leaderboard)
+    if (mode === 'leaderboard') {
+      try {
+        const [{ referralCodes: dbCodes }, delegates, rosterRes, ocRes] = await Promise.all([
+          loadSiteSettingsRow(),
+          fetchAllDelegates(),
+          supabase
+            ? supabase.from('secretariat_roster').select('full_name, email, allotted_role, avatar_url')
+            : Promise.resolve({ data: [] }),
+          supabase
+            ? supabase.from('oc_applications').select('full_name, email, allocated_department, department1')
+            : Promise.resolve({ data: [] }),
+        ]);
+
+        const rosterByEmail = new Map();
+        for (const r of rosterRes?.data || []) {
+          const em = String(r.email || '').trim().toLowerCase();
+          if (em) rosterByEmail.set(em, r);
+        }
+        const ocByEmail = new Map();
+        for (const o of ocRes?.data || []) {
+          const em = String(o.email || '').trim().toLowerCase();
+          if (em) ocByEmail.set(em, o);
+        }
+
+        const allCodes = mergeCodesWithMemory(dbCodes).filter((c) => c && c.active !== false && c.code);
+        const byOwner = new Map();
+
+        for (const c of allCodes) {
+          const codeUp = normalizeCode(c.code);
+          if (!codeUp) continue;
+          const ownerEmail = String(c.ownerEmail || '').trim().toLowerCase();
+          const ownerName = String(c.ownerName || c.ambassador || c.label || codeUp)
+            .replace(/\s*\((Secretariat|OC)\)\s*/gi, '')
+            .trim();
+          const ownerKey = ownerEmail || ownerName.toLowerCase();
+          const discount = Math.max(0, Math.min(SECRETARIAT_CASH_POOL, Number(c.discountAmount ?? 0)));
+          const commission = Number(c.cashCommission ?? Math.max(0, SECRETARIAT_CASH_POOL - discount));
+
+          const rosterMatch = ownerEmail ? rosterByEmail.get(ownerEmail) : null;
+          const ocMatch = ownerEmail ? ocByEmail.get(ownerEmail) : null;
+          const isOc =
+            !rosterMatch &&
+            (Boolean(ocMatch) || String(c.label || '').toLowerCase().includes('(oc)'));
+
+          if (!byOwner.has(ownerKey)) {
+            byOwner.set(ownerKey, {
+              id: ownerKey.replace(/[^a-z0-9]/g, '').slice(0, 16) || codeUp,
+              name: rosterMatch?.full_name || ocMatch?.full_name || ownerName || codeUp,
+              role: rosterMatch?.allotted_role || ocMatch?.allocated_department || ocMatch?.department1 || (isOc ? 'Organizing Committee' : 'Secretariat'),
+              teamType: isOc ? 'OC' : 'Secretariat',
+              avatarUrl: String(rosterMatch?.avatar_url || '').trim(),
+              codes: [],
+              topCode: codeUp,
+              topCommission: commission,
+              verifiedCount: 0,
+              pendingCount: 0,
+              totalCount: 0,
+              cashEarned: 0,
+              pendingCash: 0,
+              _ownerEmail: ownerEmail,
+            });
+          }
+
+          const entry = byOwner.get(ownerKey);
+          if (!entry.codes.includes(codeUp)) entry.codes.push(codeUp);
+          if (commission > entry.topCommission) {
+            entry.topCommission = commission;
+            entry.topCode = codeUp;
+          }
+
+          for (const d of delegates) {
+            if (d.referralCode !== codeUp) continue;
+            // Skip self-referrals and free Lumen transfers
+            if (ownerEmail && d.email === ownerEmail) continue;
+            if (String(d.id || '').toUpperCase().startsWith('RM-LMN-')) continue;
+            entry.totalCount += 1;
+            if (isRowVerified(d)) {
+              entry.verifiedCount += 1;
+              entry.cashEarned += commission;
+            } else if (!String(d.paymentStatus || '').includes('FAIL') && !String(d.paymentStatus || '').includes('REJECT')) {
+              entry.pendingCount += 1;
+              entry.pendingCash += commission;
+            }
+          }
+        }
+
+        const standings = Array.from(byOwner.values())
+          .sort(
+            (a, b) =>
+              b.verifiedCount - a.verifiedCount ||
+              b.totalCount - a.totalCount ||
+              b.cashEarned - a.cashEarned ||
+              a.name.localeCompare(b.name)
+          )
+          .map(({ _ownerEmail, topCommission, ...pub }, idx) => ({
+            rank: idx + 1,
+            ...pub,
+          }));
+
+        const summary = standings.reduce(
+          (acc, s) => {
+            acc.totalReferred += s.totalCount;
+            acc.totalVerified += s.verifiedCount;
+            acc.totalCashEarned += s.cashEarned;
+            if (s.totalCount > 0) acc.activeBringers += 1;
+            return acc;
+          },
+          { totalReferred: 0, totalVerified: 0, totalCashEarned: 0, activeBringers: 0 }
+        );
+
+        return NextResponse.json(
+          {
+            success: true,
+            standings,
+            summary,
+            updatedAt: new Date().toISOString(),
+          },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
+      } catch (err) {
+        return NextResponse.json(
+          { success: false, message: err.message || 'Failed to load leaderboard.' },
+          { status: 500 }
+        );
+      }
+    }
+
     // MODE 00: Public Secretariat Lanyard Backside Bios + Highest-Commission Referral Codes (?mode=secretariatBios)
     if (mode === 'secretariatBios') {
       let bios = [];
