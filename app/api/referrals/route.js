@@ -190,7 +190,7 @@ export async function GET(request) {
       try {
         const [{ referralCodes: dbCodes }, delegates, rosterRes, ocRes] = await Promise.all([
           loadSiteSettingsRow(),
-          fetchAllDelegates(),
+          fetchAllDelegateRows(),
           supabase
             ? supabase.from('secretariat_roster').select('full_name, email, allotted_role, avatar_url')
             : Promise.resolve({ data: [] }),

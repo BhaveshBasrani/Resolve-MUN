@@ -90,7 +90,7 @@ export default function LeaderboardPage() {
   const loadLeaderboard = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/referrals?mode=leaderboard", { cache: "no-store" });
+      const res = await fetch("/api/referrals/?mode=leaderboard", { cache: "no-store" });
       const json = await res.json();
       if (json?.success) {
         setStandings(Array.isArray(json.standings) ? json.standings : []);
