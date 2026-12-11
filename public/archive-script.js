@@ -895,6 +895,10 @@
   }
 
   function openSocialsRegistration() {
+    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+      if (typeof window.selectPathway === 'function') window.selectPathway('socials');
+      return;
+    }
     if (typeof restoreSocialsFormData === 'function') restoreSocialsFormData();
     const socialsModal = document.getElementById('socialsModal');
     if (socialsModal) {
@@ -912,6 +916,10 @@
   }
 
   function openSecRegistration() {
+    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+      if (typeof window.selectPathway === 'function') window.selectPathway('secretariat');
+      return;
+    }
     const secModal = document.getElementById('secModal');
     if (secModal) {
       secModal.classList.add('active');
@@ -928,6 +936,10 @@
   }
 
   function openDelRegistration() {
+    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+      if (typeof window.selectPathway === 'function') window.selectPathway('delegation');
+      return;
+    }
     restoreDelFormData();
     /*
     if (typeof window.isLive !== 'undefined' && !window.isLive) {
@@ -1559,9 +1571,6 @@
       }
       submitRes = apiJson;
 
-      // Non-blocking legacy Google Sheet mirror
-      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
-
       if (typeof window !== 'undefined') {
         localStorage.setItem('resolve_user_registered', 'true');
         localStorage.setItem('resolve_user_email', emailVal);
@@ -2073,7 +2082,6 @@
       if (!apiRes.ok || apiJson.status === 'error') {
         throw new Error(apiJson.message || 'Failed to save delegation application. Please try again.');
       }
-      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
       if (typeof window !== 'undefined') {
         localStorage.setItem('resolve_user_registered', 'true');
         localStorage.setItem('resolve_user_email', data.adviserEmail);
@@ -2185,6 +2193,10 @@
   document.addEventListener('DOMContentLoaded', restoreOcFormData);
 
   function openOcRegistration() {
+    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+      if (typeof window.selectPathway === 'function') window.selectPathway('oc');
+      return;
+    }
     restoreOcFormData();
     const ocModal = document.getElementById('ocModal');
     if (ocModal) {
@@ -2374,9 +2386,6 @@
       if (!apiRes.ok || apiJson.status === "error") {
         throw new Error(apiJson.message || "Failed to save OC application. Please try again.");
       }
-
-      // Non-blocking mirror to legacy Google Sheet if configured
-      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
 
       showCustomAlert('Application submitted successfully! We will review your application soon.', 'success', 6000);
       ocRegForm.reset();
@@ -2763,6 +2772,10 @@
   document.addEventListener('DOMContentLoaded', restoreEbFormData);
 
   function openEbRegistration() {
+    if (typeof window.__resolveIsAuthenticated === 'function' && !window.__resolveIsAuthenticated()) {
+      if (typeof window.selectPathway === 'function') window.selectPathway('eb');
+      return;
+    }
     restoreEbFormData();
     if (ebModal) {
       ebModal.classList.add('active');
@@ -2863,7 +2876,6 @@
       if (!apiRes.ok || apiJson.status === 'error') {
         throw new Error(apiJson.message || 'Failed to save Executive Board application. Please try again.');
       }
-      submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
       const ebTicketId = apiJson.appId || `RM-EB-${Math.floor(1000 + Math.random() * 9000)}`;
       clearEbFormData();
       ebRegForm.reset();
@@ -3033,7 +3045,6 @@
         if (!apiRes.ok || apiJson.status === 'error') {
           throw new Error(apiJson.message || 'Failed to save Socials Pass registration. Please try again.');
         }
-        submitToGoogleSheetWithRetry(data, { retries: 1, timeoutMs: 20000 }).catch(() => {});
 
         const socialsTicketId = apiJson.regId || `RM-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
         clearSocialsFormData();
