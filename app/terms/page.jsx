@@ -279,7 +279,7 @@ function TermsContent() {
               className="h-8 px-3 rounded-md border border-[#222226] bg-[#0a0a0c] text-xs text-zinc-300 hover:text-white hover:border-zinc-600 hidden sm:flex items-center gap-1.5 transition"
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Brochure</span>
+              <span>Handbook</span>
             </Link>
           </div>
         </div>

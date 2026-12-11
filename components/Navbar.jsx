@@ -218,11 +218,11 @@ export function Navbar() {
     if (id === "brochure") {
       if (typeof window !== "undefined") {
         if (window.showCustomAlert) {
-          window.showCustomAlert("Delegate Brochure releasing soon!", "info");
+          window.showCustomAlert("Delegate Handbook releasing soon!", "info");
         } else if (window.showAlert) {
-          window.showAlert("Delegate Brochure releasing soon!", "info");
+          window.showAlert("Delegate Handbook releasing soon!", "info");
         } else {
-          alert("Delegate Brochure releasing soon!");
+          alert("Delegate Handbook releasing soon!");
         }
       }
       return;
@@ -236,7 +236,7 @@ export function Navbar() {
     { id: "committees", label: "Committees", icon: NavCommitteesIcon },
     { id: "venue", label: "Venue", icon: NavVenueIcon },
     { id: "delegate-pass", label: "Passes", icon: NavTicketPassIcon },
-    { id: "brochure", label: "Brochure", icon: NavBrochureIcon, disabled: false },
+    { id: "brochure", label: "Handbook", icon: NavBrochureIcon, disabled: false },
   ];
 
   // Brand Logo Notch Slot (Vivid UN Colors)

@@ -366,7 +366,7 @@ export default function Footer() {
     {
       title: "Resources",
       links: [
-        { label: "Delegate Brochure (PDF)", href: "/brochure" },
+        { label: "Delegate Handbook (PDF)", href: "/brochure" },
         { label: "Delegation Policy & ₹15k CP", href: "/delegation" },
         { label: "Allocation Transfer Form", href: "/transfer" },
         { label: "Liability Waiver", href: "/liability" },

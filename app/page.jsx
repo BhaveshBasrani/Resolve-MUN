@@ -3092,13 +3092,13 @@ export default function Home() {
             <ChromeButton
               onClick={() => {
                 if (typeof window !== "undefined") {
-                  if (window.showCustomAlert) window.showCustomAlert("Delegate Brochure releasing soon!", "info");
-                  else if (window.showAlert) window.showAlert("Delegate Brochure releasing soon!", "info");
-                  else alert("Delegate Brochure releasing soon!");
+                  if (window.showCustomAlert) window.showCustomAlert("Delegate Handbook releasing soon!", "info");
+                  else if (window.showAlert) window.showAlert("Delegate Handbook releasing soon!", "info");
+                  else alert("Delegate Handbook releasing soon!");
                 }
               }}
             >
-              DELEGATE BROCHURE
+              HANDBOOK
             </ChromeButton>
           </div>
         </div>
