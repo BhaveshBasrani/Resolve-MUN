@@ -39,6 +39,7 @@ import {
   Send,
   AlertCircle,
   Copy,
+  Award,
   ChevronDown,
   ChevronUp,
   ArrowUpDown,
@@ -211,6 +212,8 @@ export default function SuperAdminPage() {
   const [userSearchQuery, setUserSearchQuery] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState("ALL");
   const [committeeFilter, setCommitteeFilter] = useState("ALL");
+  const [prefCommitteeFilter, setPrefCommitteeFilter] = useState("ALL");
+  const [prefRankFilter, setPrefRankFilter] = useState("ANY");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [delegateSortBy, setDelegateSortBy] = useState("DATE_DESC");
   const [leadFilter, setLeadFilter] = useState("ALL");
@@ -1427,69 +1430,214 @@ export default function SuperAdminPage() {
     [registrations, socialsPasses, delegations, abandonedLeads, ocApplications, secApplications, ebApplications, transferRequests, secretariatRoster, siteUsers]
   );
 
-  // Dynamic Chart Data based on live registrations
+  // Real Daily Registration & Verification Intake Chart (grouped by actual submission dates)
   const dynamicChartData = useMemo(() => {
-    if (!registrations.length) {
-      return [
-        { week: "W1", opened: 0, completed: 0 },
-        { week: "W2", opened: 0, completed: 0 },
-        { week: "W3", opened: 0, completed: 0 },
-        { week: "W4", opened: 0, completed: 0 },
-      ];
+    const allEntries = [...registrations, ...socialsPasses];
+    if (!allEntries.length) {
+      return [{ week: "Today", opened: 0, completed: 0 }];
     }
-    const weeks = ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"];
-    const total = registrations.length;
-    const verified = registrations.filter((r) => r.paymentStatus === "VERIFIED").length;
-    return weeks.map((w, i) => {
-      const factor = (i + 1) / weeks.length;
-      return {
-        week: w,
-        opened: Math.round(total * factor),
-        completed: Math.round(verified * factor),
-      };
+    const dayMap = new Map();
+    allEntries.forEach((r) => {
+      const ms = parseDateMs(r.timestamp);
+      const dt = ms ? new Date(ms) : new Date();
+      const isoDay = dt.toISOString().slice(0, 10);
+      if (!dayMap.has(isoDay)) {
+        dayMap.set(isoDay, { isoDay, total: 0, verified: 0 });
+      }
+      const bucket = dayMap.get(isoDay);
+      bucket.total += 1;
+      if (r.paymentStatus === "VERIFIED") bucket.verified += 1;
     });
+    const sortedDays = Array.from(dayMap.values()).sort((a, b) => a.isoDay.localeCompare(b.isoDay));
+    let cumTotal = 0;
+    let cumVerified = 0;
+    const series = sortedDays.map((d) => {
+      cumTotal += d.total;
+      cumVerified += d.verified;
+      const label = new Date(`${d.isoDay}T00:00:00Z`).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      });
+      return { week: label, opened: cumTotal, completed: cumVerified };
+    });
+    return series.slice(-14);
+  }, [registrations, socialsPasses]);
+
+  // Overview Command Metrics (100% Real Live Financials, Headcount, Demand & Transport)
+  const overviewMetrics = useMemo(() => {
+    const resolveDels = registrations.filter((d) => !isLumenDelegate(d));
+    const lumenDels = registrations.filter((d) => isLumenDelegate(d));
+    const baseFee = Number(siteSettings.delegateFee || 2500);
+
+    let verifiedRevenue = 0;
+    let pendingRevenue = 0;
+    resolveDels.forEach((d) => {
+      const fee = Number(d.registrationFee || baseFee);
+      if (d.paymentStatus === "VERIFIED") verifiedRevenue += fee;
+      else pendingRevenue += fee;
+    });
+    socialsPasses.forEach((s) => {
+      const fee = Number(s.registrationFee || 499);
+      if (s.paymentStatus === "VERIFIED") verifiedRevenue += fee;
+      else pendingRevenue += fee;
+    });
+    ocApplications.forEach((o) => {
+      const tierStr = String(o.feeTier || o.paymentTier || "").toLowerCase();
+      if (tierStr.includes("later") || tierStr.includes("exempt") || String(o.paymentUTR || "").toUpperCase().includes("LATER")) return;
+      const fee = Number(o.feeAmount || (tierStr.includes("1,500") || tierStr.includes("1500") ? 1500 : tierStr.includes("1,000") || tierStr.includes("1000") ? 1000 : tierStr.includes("750") ? 750 : 0));
+      if (fee > 0) {
+        if (o.status === "Approved" || o.status === "Accepted") verifiedRevenue += fee;
+        else pendingRevenue += fee;
+      }
+    });
+
+    const delBusCount = resolveDels.filter((d) => String(d.transport || "").toLowerCase().startsWith("yes")).length;
+    const ocBusCount = ocApplications.filter((o) => String(o.transportNeeded || o.transport || "").toLowerCase().startsWith("yes")).length;
+    const socialsGroup30 = socialsPasses.filter((s) => {
+      const t = String(s.transport || "").toLowerCase();
+      return t.includes("30+") || t.includes("group");
+    }).length;
+
+    const pendingDelPayments = resolveDels.filter((d) => d.paymentStatus !== "VERIFIED").length;
+    const pendingSocialsPayments = socialsPasses.filter((s) => s.paymentStatus !== "VERIFIED").length;
+    const unallocatedResolve = resolveDels.filter((d) => !d.allocatedCommittee).length;
+    const unallocatedLumen = lumenDels.filter((d) => !d.allocatedCommittee).length;
+    const missingParentDels = resolveDels.filter((d) => !d.emergencyName && !d.emergencyPhone).length;
+    const missingParentSocials = socialsPasses.filter((s) => !s.emergencyName && !s.emergencyPhone).length;
+    const pendingOcs = ocApplications.filter((o) => o.status !== "Approved" && o.status !== "Accepted").length;
+    const pendingTransfers = transferRequests.filter((t) => t.status === "Pending Approval").length;
+
+    // Top Referral Bringers (Secretariat & OC)
+    const officialCodes = Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : [];
+    const ownerStats = new Map();
+    officialCodes.forEach((c) => {
+      if (!c?.code || c.active === false) return;
+      const codeUp = String(c.code).trim().toUpperCase();
+      const ownerKey = String(c.ownerEmail || c.ownerName || c.ambassador || codeUp).toLowerCase();
+      const ownerLabel = c.ownerName || c.ambassador || c.label || codeUp;
+      const disc = Number(c.discountAmount || 0);
+      const comm = Math.max(0, 400 - disc);
+      const matched = resolveDels.filter((r) => String(r.referral || "").trim().toUpperCase() === codeUp);
+      const verified = matched.filter((r) => r.paymentStatus === "VERIFIED").length;
+      if (matched.length === 0) return;
+      const prev = ownerStats.get(ownerKey) || { name: ownerLabel, codes: [], total: 0, verified: 0, payout: 0 };
+      prev.codes.push(codeUp);
+      prev.total += matched.length;
+      prev.verified += verified;
+      prev.payout += verified * comm;
+      ownerStats.set(ownerKey, prev);
+    });
+    const topReferrers = Array.from(ownerStats.values())
+      .sort((a, b) => b.verified - a.verified || b.total - a.total)
+      .slice(0, 5);
+
+    return {
+      resolveDelsCount: resolveDels.length,
+      lumenDelsCount: lumenDels.length,
+      verifiedRevenue,
+      pendingRevenue,
+      delBusCount,
+      ocBusCount,
+      socialsGroup30,
+      pendingDelPayments,
+      pendingSocialsPayments,
+      unallocatedResolve,
+      unallocatedLumen,
+      missingParentDels,
+      missingParentSocials,
+      pendingOcs,
+      pendingTransfers,
+      topReferrers,
+    };
+  }, [registrations, socialsPasses, ocApplications, transferRequests, siteSettings]);
+
+  // Live Committee Preference Popularity Stats (Resolve Delegates)
+  const committeePreferenceStats = useMemo(() => {
+    const normalizeComm = (raw) => {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      const up = s.toUpperCase();
+      if (up.includes("LOK SABHA")) return "Lok Sabha";
+      if (up.includes("MARVEL")) return "Marvel";
+      if (up.includes("UNCSW")) return "UNCSW";
+      if (up.includes("UNHRC")) return "UNHRC";
+      if (up.includes("DISEC")) return "DISEC";
+      if (up === "IP" || up.includes("INTERNATIONAL PRESS")) return "IP";
+      return s;
+    };
+
+    const map = new Map();
+    const baseComms = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel"];
+    baseComms.forEach((c) => map.set(c, { committee: c, pref1: 0, pref2: 0, pref3: 0, total: 0 }));
+
+    registrations.forEach((d) => {
+      if (isLumenDelegate(d)) return;
+      const p1 = normalizeComm(d.pref1_committee);
+      const p2 = normalizeComm(d.pref2_committee);
+      const p3 = normalizeComm(d.pref3_committee);
+      const seen = new Set();
+      [
+        [p1, "pref1"],
+        [p2, "pref2"],
+        [p3, "pref3"],
+      ].forEach(([name, field]) => {
+        if (!name) return;
+        if (!map.has(name)) {
+          map.set(name, { committee: name, pref1: 0, pref2: 0, pref3: 0, total: 0 });
+        }
+        const entry = map.get(name);
+        entry[field] += 1;
+        if (!seen.has(name)) {
+          entry.total += 1;
+          seen.add(name);
+        }
+      });
+    });
+
+    return Array.from(map.values()).sort(
+      (a, b) => b.pref1 - a.pref1 || b.total - a.total || a.committee.localeCompare(b.committee)
+    );
   }, [registrations]);
 
-  // Overview Stats (100% Real Live Metrics)
+  // Overview Stats (4 High-Signal Command KPIs)
   const liveStats = useMemo(() => {
-    const totalCount = registrations.length;
-    const verifiedCount = registrations.filter((r) => r.paymentStatus === "VERIFIED").length;
-    const pendingCount = registrations.filter((r) => r.paymentStatus !== "VERIFIED").length;
-    const rate = totalCount ? Math.round((verifiedCount / totalCount) * 100) : 0;
-
+    const topComm = committeePreferenceStats[0];
     return [
       {
-        label: "Total Registrations",
-        value: String(totalCount),
-        hint: `${pendingCount} awaiting approval`,
-        icon: FileText,
-      },
-      {
-        label: "Verified Delegates",
-        value: String(verifiedCount),
-        hint: "Paid & QR Pass Issued",
-        icon: ClipboardList,
-      },
-      {
-        label: "School Contingents",
-        value: String(delegations.length),
-        hint: "Institutional Roster",
-        icon: Building2,
-      },
-      {
-        label: "Settlement Rate",
-        value: `${rate}%`,
-        hint: `${verifiedCount} of ${totalCount} confirmed`,
+        label: "Verified Revenue",
+        value: `₹${overviewMetrics.verifiedRevenue.toLocaleString("en-IN")}`,
+        hint: overviewMetrics.pendingRevenue > 0
+          ? `₹${overviewMetrics.pendingRevenue.toLocaleString("en-IN")} pending verification`
+          : "All paid passes settled",
         icon: BarChart3,
       },
+      {
+        label: "Total Attendees",
+        value: String(registrations.length + socialsPasses.length + ocApplications.length),
+        hint: `${overviewMetrics.resolveDelsCount} Resolve · ${overviewMetrics.lumenDelsCount} Lumen · ${socialsPasses.length} Socials · ${ocApplications.length} OC`,
+        icon: Users,
+      },
+      {
+        label: "Most Popular Committee",
+        value: topComm?.committee || "—",
+        hint: topComm ? `${topComm.pref1} first choices · ${topComm.total} total prefs` : "No preferences yet",
+        icon: Award,
+      },
+      {
+        label: "Bus Transport Needed",
+        value: String(overviewMetrics.delBusCount + overviewMetrics.ocBusCount),
+        hint: `${overviewMetrics.delBusCount} delegates · ${overviewMetrics.ocBusCount} OCs${overviewMetrics.socialsGroup30 ? ` · ${overviewMetrics.socialsGroup30} socials grp` : ""}`,
+        icon: ClipboardList,
+      },
     ];
-  }, [registrations, delegations]);
+  }, [overviewMetrics, committeePreferenceStats, registrations.length, socialsPasses.length, ocApplications.length]);
 
   // Deferred search queries for zero-lag 120fps typing
   const deferredSearchQuery = React.useDeferredValue(searchQuery);
   const deferredUserSearchQuery = React.useDeferredValue(userSearchQuery);
 
   // Filtered & Sorted Regular Delegates (Lumen delegates are separated into their own tab)
+
   const filteredDelegates = useMemo(() => {
     const q = deferredSearchQuery.toLowerCase().trim();
     const list = registrations.filter((d) => {
@@ -1508,6 +1656,17 @@ export default function SuperAdminPage() {
         committeeFilter === "ALL" ||
         (d.allocatedCommittee || "").toUpperCase() === committeeFilter.toUpperCase();
 
+      const prefTarget = prefCommitteeFilter.toUpperCase();
+      const p1 = String(d.pref1_committee || "").trim().toUpperCase();
+      const p2 = String(d.pref2_committee || "").trim().toUpperCase();
+      const p3 = String(d.pref3_committee || "").trim().toUpperCase();
+      const matchPref =
+        prefCommitteeFilter === "ALL" ||
+        (prefRankFilter === "1" && p1 === prefTarget) ||
+        (prefRankFilter === "2" && p2 === prefTarget) ||
+        (prefRankFilter === "3" && p3 === prefTarget) ||
+        (prefRankFilter === "ANY" && (p1 === prefTarget || p2 === prefTarget || p3 === prefTarget));
+
       const cleanRef = String(d.referral || "").trim().toUpperCase();
       const hasReferral = Boolean(cleanRef && cleanRef !== "NONE" && cleanRef !== "N/A" && cleanRef !== "LUMEN-MUN");
 
@@ -1521,7 +1680,7 @@ export default function SuperAdminPage() {
         (paymentFilter === "BUS" &&
           String(d.transport || "").toLowerCase().startsWith("yes"));
 
-      return matchSearch && matchComm && matchPay;
+      return matchSearch && matchComm && matchPref && matchPay;
     });
 
     return list.sort((a, b) => {
@@ -1569,7 +1728,7 @@ export default function SuperAdminPage() {
           return 0;
       }
     });
-  }, [registrations, deferredSearchQuery, committeeFilter, paymentFilter, delegateSortBy]);
+  }, [registrations, deferredSearchQuery, committeeFilter, prefCommitteeFilter, prefRankFilter, paymentFilter, delegateSortBy]);
 
   // =========================================================================
   // LOGIN / LOCKED STATE
@@ -1901,16 +2060,99 @@ export default function SuperAdminPage() {
                 ))}
               </div>
 
-              {/* Interactive Throughput Chart */}
+              {/* Action Needed Queue — One-Click Jump to Real Tasks */}
+              {(() => {
+                const tasks = [
+                  overviewMetrics.pendingDelPayments > 0 && {
+                    label: `${overviewMetrics.pendingDelPayments} Pending Delegate Payment(s)`,
+                    tone: "amber",
+                    onClick: () => {
+                      setPaymentFilter("PENDING");
+                      setActiveTab("delegates");
+                    },
+                  },
+                  overviewMetrics.pendingSocialsPayments > 0 && {
+                    label: `${overviewMetrics.pendingSocialsPayments} Pending Socials Pass(es)`,
+                    tone: "amber",
+                    onClick: () => setActiveTab("socials"),
+                  },
+                  overviewMetrics.unallocatedResolve > 0 && {
+                    label: `${overviewMetrics.unallocatedResolve} Unallocated Resolve Delegate(s)`,
+                    tone: "zinc",
+                    onClick: () => {
+                      setDelegateSortBy("STATUS_UNALLOTTED");
+                      setActiveTab("delegates");
+                    },
+                  },
+                  overviewMetrics.unallocatedLumen > 0 && {
+                    label: `${overviewMetrics.unallocatedLumen} Unallocated Lumen Delegate(s)`,
+                    tone: "zinc",
+                    onClick: () => setActiveTab("lumen"),
+                  },
+                  overviewMetrics.missingParentDels > 0 && {
+                    label: `${overviewMetrics.missingParentDels} Delegate(s) Missing Parent Info`,
+                    tone: "red",
+                    onClick: () => setActiveTab("delegates"),
+                  },
+                  overviewMetrics.missingParentSocials > 0 && {
+                    label: `${overviewMetrics.missingParentSocials} Socials Pass(es) Missing Parent Info`,
+                    tone: "red",
+                    onClick: () => setActiveTab("socials"),
+                  },
+                  overviewMetrics.pendingOcs > 0 && {
+                    label: `${overviewMetrics.pendingOcs} Pending OC Approval(s)`,
+                    tone: "amber",
+                    onClick: () => setActiveTab("oc"),
+                  },
+                  overviewMetrics.pendingTransfers > 0 && {
+                    label: `${overviewMetrics.pendingTransfers} Pending Pass Transfer(s)`,
+                    tone: "amber",
+                    onClick: () => setActiveTab("transfers"),
+                  },
+                ].filter(Boolean);
+
+                if (tasks.length === 0) return null;
+                return (
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-sm font-semibold">Action Needed ({tasks.length})</CardTitle>
+                      <CardDescription className="text-xs text-zinc-400">
+                        Click any item to jump straight to the queue
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-wrap gap-2">
+                      {tasks.map((t) => (
+                        <button
+                          key={t.label}
+                          type="button"
+                          onClick={t.onClick}
+                          className={`px-3 py-1.5 rounded-md border text-xs font-mono inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            t.tone === "red"
+                              ? "border-red-500/35 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                              : t.tone === "amber"
+                              ? "border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                              : "border-white/15 bg-zinc-900 text-zinc-200 hover:border-white/40 hover:text-white"
+                          }`}
+                        >
+                          <span>{t.label}</span>
+                          <ChevronRight className="h-3 w-3 opacity-70" />
+                        </button>
+                      ))}
+                    </CardContent>
+                  </Card>
+                );
+              })()}
+
+              {/* Real Daily Cumulative Intake Chart */}
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <div>
                       <CardTitle className="text-base font-semibold">
-                        Registration & Verification Throughput
+                        Daily Registration &amp; Verification Growth
                       </CardTitle>
                       <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                        Weekly intake progression against confirmed credentials
+                        Actual cumulative registrations vs verified passes by date (last 14 active days)
                       </CardDescription>
                     </div>
                     <Button
@@ -1967,120 +2209,153 @@ export default function SuperAdminPage() {
                 </CardContent>
               </Card>
 
-              {/* Conversion Funnel & Committee Capacity Matrix (100% Real Live State) */}
+              {/* Committee Popularity & Top Referral Leaders (100% Real Live State) */}
               <div className="grid gap-6 lg:grid-cols-2">
-                {/* 1. Delegate Intake & Settlement Funnel */}
+                {/* 1. Committee Demand Ranking (Click to Filter Delegates) */}
                 <Card>
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle className="text-sm font-semibold">
-                          Intake & Conversion Funnel
+                          Committee Popularity &amp; 1st-Choice Demand
                         </CardTitle>
                         <CardDescription className="text-xs text-zinc-400">
-                          Live candidate journey from initial form keystroke to venue check-in
-                        </CardDescription>
-                      </div>
-                      <Badge variant="outline" className="text-[10px] font-mono border-white/15">
-                        Live Telemetry
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {[
-                      {
-                        stage: "1. Website Form Drafts Started",
-                        count: abandonedLeads.length + registrations.length,
-                        pct: 100,
-                        desc: "Candidates actively entering data into registration modals",
-                        color: "bg-zinc-700",
-                      },
-                      {
-                        stage: "2. Completed Registrations Submitted",
-                        count: registrations.length,
-                        pct: (abandonedLeads.length + registrations.length) ? Math.round((registrations.length / (abandonedLeads.length + registrations.length)) * 100) : 0,
-                        desc: "Full applications received in database",
-                        color: "bg-zinc-500",
-                      },
-                      {
-                        stage: "3. Payments Verified & Credentials Issued",
-                        count: registrations.filter((r) => r.paymentStatus === "VERIFIED").length,
-                        pct: registrations.length ? Math.round((registrations.filter((r) => r.paymentStatus === "VERIFIED").length / registrations.length) * 100) : 0,
-                        desc: "Payment UTR verified, scannable QR ticket live",
-                        color: "bg-emerald-500",
-                      },
-                      {
-                        stage: "4. Gatekeeper Venue Check-Ins",
-                        count: registrations.filter((r) => r.checkInDay1 === "Present" || r.checkInDay2 === "Present" || r.checkInDay3 === "Present").length,
-                        pct: registrations.length ? Math.round((registrations.filter((r) => r.checkInDay1 === "Present" || r.checkInDay2 === "Present" || r.checkInDay3 === "Present").length / registrations.length) * 100) : 0,
-                        desc: `Scanned at ${siteSettings.venueShort || "TBA"} registration desk`,
-                        color: "bg-cyan-500",
-                      },
-                    ].map((step, idx) => (
-                      <div key={idx} className="space-y-1.5 p-2.5 rounded-lg border border-white/5 bg-zinc-900/30">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-white">{step.stage}</span>
-                          <span className="font-mono font-bold text-zinc-300">
-                            {step.count} ({step.pct}%)
-                          </span>
-                        </div>
-                        <Progress value={step.pct} className="h-1.5" />
-                        <p className="text-[10px] text-zinc-500 font-sans">{step.desc}</p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-
-                {/* 2. Official 6 Committees Seat Roster */}
-                <Card>
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <CardTitle className="text-sm font-semibold">
-                          Committee Seat Matrix (6 Official Committees)
-                        </CardTitle>
-                        <CardDescription className="text-xs text-zinc-400">
-                          Real-time seat occupancy and capacity thresholds
+                          Ranked by delegate 1st-choice preferences — click any committee to inspect
                         </CardDescription>
                       </div>
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setActiveTab("allocations")}
+                        onClick={() => setActiveTab("delegates")}
                         className="h-7 text-[11px] gap-1 border-white/15 cursor-pointer"
                       >
-                        <span>Manage Caps</span>
+                        <span>Filter</span>
+                        <ChevronRight className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-2.5">
+                    {committeePreferenceStats.map((st, idx) => {
+                      const maxP1 = Math.max(1, committeePreferenceStats[0]?.pref1 || 1);
+                      const pct = Math.round((st.pref1 / maxP1) * 100);
+                      const allotted = registrations.filter(
+                        (d) => !isLumenDelegate(d) && (d.allocatedCommittee || "").toUpperCase() === st.committee.toUpperCase()
+                      ).length;
+                      return (
+                        <button
+                          key={st.committee}
+                          type="button"
+                          onClick={() => {
+                            setPrefCommitteeFilter(st.committee);
+                            setPrefRankFilter("1");
+                            setActiveTab("delegates");
+                          }}
+                          className="w-full text-left p-2.5 rounded-lg border border-white/5 bg-zinc-900/30 hover:border-white/25 transition-colors space-y-1.5 cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-2">
+                              <span className={`font-mono text-[10px] ${idx === 0 && st.pref1 > 0 ? "text-emerald-400 font-bold" : "text-zinc-500"}`}>
+                                #{idx + 1}
+                              </span>
+                              <span className="font-semibold text-white">{st.committee}</span>
+                            </div>
+                            <span className="font-mono text-[11px] text-zinc-300">
+                              <strong className="text-white">{st.pref1}</strong> 1st · {st.total} any · {allotted} allotted
+                            </span>
+                          </div>
+                          <Progress value={pct} className="h-1.5" />
+                        </button>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+
+                {/* 2. Top Referral Leaderboard + Seat Matrix */}
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="text-sm font-semibold">
+                          Top Referral Bringers &amp; Seat Fill
+                        </CardTitle>
+                        <CardDescription className="text-xs text-zinc-400">
+                          Secretariat &amp; OC referral leaders by verified delegates
+                        </CardDescription>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActiveTab("referrals")}
+                        className="h-7 text-[11px] gap-1 border-white/15 cursor-pointer"
+                      >
+                        <span>All Payouts</span>
                         <ChevronRight className="h-3 w-3" />
                       </Button>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    {COMMITTEES_CONFIG.map((comm) => {
-                      const maxCapacity = committeeCapacities[comm.id] ?? comm.totalSeats;
-                      const occupied = registrations.filter(
-                        (d) => (d.allocatedCommittee || "").toUpperCase() === comm.id.toUpperCase()
-                      ).length;
-                      const pct = Math.min(100, Math.round((occupied / maxCapacity) * 100));
-
-                      return (
-                        <div key={comm.id} className="p-2.5 rounded-lg border border-white/5 bg-zinc-900/30 space-y-1.5">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <Badge variant="outline" className="text-[10px] font-mono border-white/20 text-white font-bold">
-                                {comm.id}
-                              </Badge>
-                              <span className="text-xs text-zinc-200 font-medium truncate max-w-[180px]">
-                                {comm.name}
-                              </span>
+                    {overviewMetrics.topReferrers.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-zinc-500">
+                        No Secretariat or OC referrals recorded yet.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-white/5 border border-white/10 rounded-lg overflow-hidden">
+                        {overviewMetrics.topReferrers.map((ref, idx) => (
+                          <div key={ref.name + idx} className="flex items-center justify-between px-3 py-2.5 bg-zinc-950/60 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-semibold text-white truncate">
+                                #{idx + 1} {ref.name}
+                              </div>
+                              <div className="text-[10px] font-mono text-zinc-500 truncate">
+                                {ref.codes.join(", ")}
+                              </div>
                             </div>
-                            <span className="text-[11px] font-mono text-zinc-400">
-                              {occupied} / {maxCapacity} ({pct}%)
-                            </span>
+                            <div className="text-right font-mono shrink-0 ml-3">
+                              <div className="text-white font-semibold">
+                                {ref.verified}/{ref.total} verified
+                              </div>
+                              <div className="text-[10px] text-emerald-400">
+                                ₹{ref.payout.toLocaleString("en-IN")} payout
+                              </div>
+                            </div>
                           </div>
-                          <Progress value={pct} className="h-1.5" />
-                        </div>
-                      );
-                    })}
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Compact Seat Fill Summary */}
+                    <div className="pt-2 border-t border-white/10 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                          Committee Seat Occupancy
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("allocations")}
+                          className="text-[11px] font-mono text-zinc-400 hover:text-white underline cursor-pointer"
+                        >
+                          Manage Caps
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {COMMITTEES_CONFIG.map((comm) => {
+                          const maxCapacity = committeeCapacities[comm.id] ?? comm.totalSeats;
+                          const occupied = registrations.filter(
+                            (d) => (d.allocatedCommittee || "").toUpperCase() === comm.id.toUpperCase()
+                          ).length;
+                          const pct = Math.min(100, Math.round((occupied / maxCapacity) * 100));
+                          return (
+                            <div key={comm.id} className="p-2 rounded border border-white/5 bg-zinc-900/30">
+                              <div className="flex items-center justify-between text-[10px] font-mono">
+                                <span className="text-white font-semibold truncate">{comm.id}</span>
+                                <span className="text-zinc-400">{occupied}/{maxCapacity}</span>
+                              </div>
+                              <Progress value={pct} className="h-1 mt-1.5" />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
 
@@ -2135,12 +2410,12 @@ export default function SuperAdminPage() {
                           whatsappText: `Register as an official Delegate for Resolve MUN 2.0 (26, 27 December 2026 at Northfield International School) here: https://resolvemun.in/register/delegate`,
                         },
                         {
-                          title: "School Delegation (15+)",
-                          badge: "Min 15 · Quote",
-                          path: "/register/delegation",
+                          title: "School Delegation (8+)",
+                          badge: "Min 8 · ₹15k CP",
+                          path: "/delegation",
                           badgeColor: "bg-zinc-900 text-zinc-300 border-[#262626]",
-                          desc: "Institutional delegation roster (Min 15 delegates, custom Secretariat quote)",
-                          whatsappText: "Register your school / institutional contingent (15+ delegates) and request a custom price quote from the Resolve MUN 2.0 Secretariat here: https://resolvemun.in/register/delegation",
+                          desc: "Delegation rules, ₹15,000 Best Delegation CP criteria & roster sheet deadline",
+                          whatsappText: "Resolve MUN 2.0 Delegation Info (Min 8 delegates · ₹15,000 Best Delegation Cash Prize): https://resolvemun.in/delegation",
                         },
                         {
                           title: "Gate & Bus QR Scanner",
@@ -2253,8 +2528,72 @@ export default function SuperAdminPage() {
                   </div>
                 </div>
 
+                {/* Committee Preference Popularity Ranking (Click to Filter) */}
+                {committeePreferenceStats.length > 0 && (
+                  <div className="pt-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-mono uppercase tracking-wider text-zinc-500">
+                        Committee Demand · Most Popular:{" "}
+                        <strong className="text-white">
+                          {committeePreferenceStats[0]?.committee}
+                        </strong>{" "}
+                        ({committeePreferenceStats[0]?.pref1 || 0} first choices · {committeePreferenceStats[0]?.total || 0} total)
+                      </span>
+                      {prefCommitteeFilter !== "ALL" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPrefCommitteeFilter("ALL");
+                            setPrefRankFilter("ANY");
+                          }}
+                          className="text-[11px] font-mono text-zinc-400 hover:text-white underline cursor-pointer"
+                        >
+                          Clear preference filter
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                      {committeePreferenceStats.slice(0, 6).map((stat, idx) => {
+                        const isSelected = prefCommitteeFilter.toUpperCase() === stat.committee.toUpperCase();
+                        return (
+                          <button
+                            key={stat.committee}
+                            type="button"
+                            onClick={() => {
+                              if (isSelected) {
+                                setPrefCommitteeFilter("ALL");
+                                setPrefRankFilter("ANY");
+                              } else {
+                                setPrefCommitteeFilter(stat.committee);
+                              }
+                            }}
+                            className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                              isSelected
+                                ? "border-white bg-white/10"
+                                : idx === 0 && stat.pref1 > 0
+                                ? "border-emerald-500/35 bg-emerald-500/[0.06] hover:border-emerald-400/60"
+                                : "border-[#1f1f24] bg-[#08080a] hover:border-zinc-600"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-semibold text-white truncate">{stat.committee}</span>
+                              <span className={`text-[10px] font-mono ${idx === 0 && stat.pref1 > 0 ? "text-emerald-400 font-bold" : "text-zinc-500"}`}>
+                                #{idx + 1}
+                              </span>
+                            </div>
+                            <div className="mt-1 flex items-baseline gap-1.5 font-mono">
+                              <span className="text-sm font-bold text-white">{stat.pref1}</span>
+                              <span className="text-[10px] text-zinc-400">1st · {stat.total} any</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Filter & Sort Controls */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-3">
                   <div className="relative">
                     <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
                     <input
@@ -2271,11 +2610,39 @@ export default function SuperAdminPage() {
                     onChange={(e) => setCommitteeFilter(e.target.value)}
                     className="h-8 px-2.5 rounded-lg border border-white/10 bg-zinc-900/60 text-xs text-white focus:outline-none"
                   >
-                    <option value="ALL">All Committees</option>
+                    <option value="ALL">Allotted: All</option>
                     {COMMITTEES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
+                      <option key={c} value={c}>Allotted: {c}</option>
                     ))}
                   </select>
+
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={prefCommitteeFilter}
+                      onChange={(e) => setPrefCommitteeFilter(e.target.value)}
+                      className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-white/10 bg-zinc-900/60 text-xs text-white focus:outline-none"
+                    >
+                      <option value="ALL">Preference: All</option>
+                      {committeePreferenceStats.map((st) => (
+                        <option key={st.committee} value={st.committee}>
+                          Pref: {st.committee} ({st.pref1} 1st / {st.total})
+                        </option>
+                      ))}
+                    </select>
+                    {prefCommitteeFilter !== "ALL" && (
+                      <select
+                        value={prefRankFilter}
+                        onChange={(e) => setPrefRankFilter(e.target.value)}
+                        className="h-8 px-2 rounded-lg border border-white/20 bg-black text-[11px] font-mono text-white focus:outline-none shrink-0"
+                        title="Preference rank"
+                      >
+                        <option value="ANY">1–3</option>
+                        <option value="1">1st</option>
+                        <option value="2">2nd</option>
+                        <option value="3">3rd</option>
+                      </select>
+                    )}
+                  </div>
 
                   <select
                     value={paymentFilter}
@@ -6597,6 +6964,126 @@ export default function SuperAdminPage() {
               </div>
 
               {/* Integrated Inline Committee & Portfolio Allocation Bar */}
+              {(() => {
+                const isSocialsDossier =
+                  String(viewingDossier.regId || "").toUpperCase().startsWith("RM-SOC-") ||
+                  String(viewingDossier.regId || "").toUpperCase().startsWith("RM26-SOC-") ||
+                  String(viewingDossier.pref1_committee || "").toUpperCase() === "SOCIALS PASS";
+                const missingParent = !viewingDossier.emergencyName && !viewingDossier.emergencyPhone;
+                const isGroup30 =
+                  String(viewingDossier.transport || "").toLowerCase().includes("30+") ||
+                  String(viewingDossier.transport || "").toLowerCase().includes("group");
+
+                if (isSocialsDossier) {
+                  return (
+                    <>
+                      {/* Socials Pass Status & Event Card */}
+                      <div className="p-3.5 rounded-md border border-[#1f1f1f] bg-[#090909] flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 font-semibold block">
+                            Socials Night Pass · ₹{Number(viewingDossier.registrationFee || 499).toLocaleString("en-IN")}
+                          </span>
+                          <span className="text-xs text-zinc-300 block mt-0.5">
+                            Northfield International School · Live Band, Stalls &amp; Networking
+                          </span>
+                        </div>
+                        {viewingDossier.paymentStatus !== "VERIFIED" ? (
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              await handleVerifyPayment(viewingDossier.regId, viewingDossier.email, "VERIFIED");
+                              setSocialsPasses((prev) =>
+                                prev.map((x) => (x.regId === viewingDossier.regId ? { ...x, paymentStatus: "VERIFIED" } : x))
+                              );
+                              setViewingDossier((prev) => (prev ? { ...prev, paymentStatus: "VERIFIED" } : null));
+                            }}
+                            className="h-8 px-3 bg-white text-black hover:bg-zinc-200 text-xs font-semibold cursor-pointer"
+                          >
+                            Verify Pass
+                          </Button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-400">
+                            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                            Pass Verified
+                          </span>
+                        )}
+                      </div>
+
+                      {missingParent && (
+                        <div className="px-3.5 py-2.5 rounded-md border border-red-500/35 bg-red-500/10 text-xs text-red-300 flex items-center gap-2">
+                          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                          <span>Parent / Guardian details were not submitted for this attendee.</span>
+                        </div>
+                      )}
+
+                      {/* Attendee & Parent Contact Grid */}
+                      <div className="grid grid-cols-2 gap-px bg-[#1a1a1a] border border-[#1a1a1a] rounded-md overflow-hidden text-xs">
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Attendee Email</span>
+                          <span className="font-mono text-zinc-200 block truncate mt-0.5">{viewingDossier.email || "—"}</span>
+                        </div>
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Attendee WhatsApp</span>
+                          <a
+                            href={`https://wa.me/91${String(viewingDossier.phone || "").replace(/[^0-9]/g, "")}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-white hover:underline block mt-0.5"
+                          >
+                            +91 {viewingDossier.phone || "—"}
+                          </a>
+                        </div>
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Parent / Guardian Name</span>
+                          <span className={`font-medium block mt-0.5 ${viewingDossier.emergencyName ? "text-zinc-200" : "text-red-400 font-mono"}`}>
+                            {viewingDossier.emergencyName || "Missing"}
+                          </span>
+                        </div>
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Parent / Emergency Phone</span>
+                          {viewingDossier.emergencyPhone ? (
+                            <a
+                              href={`https://wa.me/91${String(viewingDossier.emergencyPhone || "").replace(/[^0-9]/g, "")}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-mono text-white hover:underline block mt-0.5"
+                            >
+                              +91 {viewingDossier.emergencyPhone}
+                            </a>
+                          ) : (
+                            <span className="font-mono text-red-400 block mt-0.5">Missing</span>
+                          )}
+                        </div>
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Date of Birth</span>
+                          <span className="font-mono text-zinc-200 block mt-0.5">{viewingDossier.dob || "Not specified"}</span>
+                        </div>
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Transport / Group</span>
+                          <span className={`font-medium block mt-0.5 ${isGroup30 ? "text-emerald-400" : "text-zinc-200"}`}>
+                            {isGroup30 ? "30+ Group Transport Requested" : "Individual (Self Commute)"}
+                          </span>
+                        </div>
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Pass Fee to Verify</span>
+                          <span className="font-mono text-white font-bold block mt-0.5">
+                            ₹{Number(viewingDossier.registrationFee || 499).toLocaleString("en-IN")} (Socials Pass)
+                          </span>
+                        </div>
+                        <div className="bg-[#050505] p-3">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">Referral Code Used</span>
+                          <span className="font-mono text-emerald-400 font-semibold block mt-0.5">
+                            {viewingDossier.referral && viewingDossier.referral !== "NONE" ? viewingDossier.referral : "None (Direct Organic)"}
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  );
+                }
+
+                return (
+                  <>
+              {/* Quick Inline Allotment Bar */}
               <div className="p-3.5 rounded-md border border-[#1f1f1f] bg-[#090909] space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 font-semibold">
@@ -6649,6 +7136,13 @@ export default function SuperAdminPage() {
                 </div>
               </div>
 
+              {missingParent && (
+                <div className="px-3.5 py-2.5 rounded-md border border-red-500/35 bg-red-500/10 text-xs text-red-300 flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                  <span>Parent / Guardian details are missing for this delegate.</span>
+                </div>
+              )}
+
               {/* Delegate & Parent Emergency Contact Grid */}
               <div className="grid grid-cols-2 gap-px bg-[#1a1a1a] border border-[#1a1a1a] rounded-md overflow-hidden text-xs">
                 <div className="bg-[#050505] p-3">
@@ -6668,7 +7162,9 @@ export default function SuperAdminPage() {
                 </div>
                 <div className="bg-[#050505] p-3">
                   <span className="text-[10px] font-mono text-zinc-500 uppercase block">Parent / Guardian Name</span>
-                  <span className="text-zinc-200 font-medium block mt-0.5">{viewingDossier.emergencyName || "Not provided"}</span>
+                  <span className={`font-medium block mt-0.5 ${viewingDossier.emergencyName ? "text-zinc-200" : "text-red-400 font-mono"}`}>
+                    {viewingDossier.emergencyName || "Missing"}
+                  </span>
                 </div>
                 <div className="bg-[#050505] p-3">
                   <span className="text-[10px] font-mono text-zinc-500 uppercase block">Parent / Emergency Phone</span>
@@ -6682,7 +7178,7 @@ export default function SuperAdminPage() {
                       +91 {viewingDossier.emergencyPhone}
                     </a>
                   ) : (
-                    <span className="font-mono text-zinc-500 block mt-0.5">Not provided</span>
+                    <span className="font-mono text-red-400 block mt-0.5">Missing</span>
                   )}
                 </div>
                 <div className="bg-[#050505] p-3">
@@ -6780,6 +7276,9 @@ export default function SuperAdminPage() {
                   </p>
                 </div>
               </div>
+                  </>
+                );
+              })()}
 
               {/* Payment Reference */}
               <div className="p-3 rounded-md border border-[#1a1a1a] bg-[#070707] flex items-center justify-between text-xs">
