@@ -418,6 +418,12 @@ export default function DelegateDashboard() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [editSaving, setEditSaving] = useState(false);
+
+  // Reallocation Request Modal State
+  const [reallocModalOpen, setReallocModalOpen] = useState(false);
+  const [reallocForm, setReallocForm] = useState({ committee: "Lok Sabha", portfolio: "", reason: "" });
+  const [reallocSaving, setReallocSaving] = useState(false);
+  const [reallocFeedback, setReallocFeedback] = useState({ type: "", text: "" });
   const [editSuccessMsg, setEditSuccessMsg] = useState("");
 
   const openEditProfileModal = () => {
@@ -1299,17 +1305,36 @@ export default function DelegateDashboard() {
             {/* CRM OVERVIEW QUICK KPI GRID & JUMP CARDS */}
             {activeTab === "overview" && isReg && (
               <section className="rounded-md border border-[#262626] bg-black p-4 sm:p-5 space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[10px] uppercase tracking-widest text-zinc-500 font-medium">
                     Workspace Summary
                   </span>
-                  <button
-                    type="button"
-                    onClick={openEditProfileModal}
-                    className="h-8 px-3 rounded-md border border-[#262626] bg-black text-xs font-medium text-white hover:bg-white/5 cursor-pointer"
-                  >
-                    Edit Details
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {isAllotted && delegateRecord.roleType === "DELEGATE" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReallocFeedback({ type: "", text: "" });
+                          setReallocForm({
+                            committee: delegateRecord.pref1_committee || "Lok Sabha",
+                            portfolio: "",
+                            reason: "",
+                          });
+                          setReallocModalOpen(true);
+                        }}
+                        className="h-8 px-3 rounded-md border border-amber-500/35 bg-amber-500/10 text-xs font-medium text-amber-200 hover:bg-amber-500/20 cursor-pointer transition-colors"
+                      >
+                        Request Reallocation
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={openEditProfileModal}
+                      className="h-8 px-3 rounded-md border border-[#262626] bg-black text-xs font-medium text-white hover:bg-white/5 cursor-pointer"
+                    >
+                      Edit Details
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#1f1f1f] border border-[#1f1f1f] rounded-md overflow-hidden">
@@ -2373,6 +2398,158 @@ export default function DelegateDashboard() {
               </div>
             </div>
           )}
+          {/* =========================================================================
+            MODAL: REQUEST REALLOCATION (WITH CANCELLATION DISCLAIMER)
+            ========================================================================= */}
+          {reallocModalOpen && delegateRecord && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md overflow-y-auto"
+              onClick={() => !reallocSaving && setReallocModalOpen(false)}
+            >
+              <div
+                className="relative w-full max-w-lg bg-[#0c0c0f] border border-white/15 rounded-xl p-5 sm:p-6 shadow-2xl space-y-4 my-8"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-white">Request Committee Reallocation</h3>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      Current Allotment:{" "}
+                      <strong className="text-white">
+                        {delegateRecord.allocatedCommittee}
+                        {delegateRecord.allocatedCountry ? ` · ${delegateRecord.allocatedCountry}` : ""}
+                      </strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => !reallocSaving && setReallocModalOpen(false)}
+                    className="h-7 w-7 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="p-3 rounded-lg border border-amber-500/35 bg-amber-500/[0.08] text-[11px] text-amber-200 leading-relaxed">
+                  <strong className="text-amber-300 block mb-0.5">Disclaimer:</strong>
+                  Submitting a reallocation request does <strong>not</strong> guarantee a change. Reallocation depends strictly on seat availability and Secretariat discretion — your reallocation request may be <strong>declined or cancelled</strong> at any time without notice, and your current allotment remains binding until officially updated.
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!reallocForm.committee || !reallocForm.reason.trim()) {
+                      setReallocFeedback({ type: "error", text: "Please select a committee and enter a reason." });
+                      return;
+                    }
+                    setReallocSaving(true);
+                    setReallocFeedback({ type: "", text: "" });
+                    try {
+                      const res = await fetch("/api/delegate/", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "REQUEST_REALLOCATION",
+                          email: delegateRecord.email || user?.email,
+                          regId: delegateRecord.delegateId || delegateRecord.regId,
+                          fullName: delegateRecord.fullName || user?.displayName,
+                          currentCommittee: delegateRecord.allocatedCommittee || "",
+                          currentPortfolio: delegateRecord.allocatedCountry || "",
+                          requestedCommittee: reallocForm.committee,
+                          requestedPortfolio: reallocForm.portfolio.trim(),
+                          reason: reallocForm.reason.trim(),
+                        }),
+                      });
+                      const json = await res.json().catch(() => ({}));
+                      if (!res.ok || !json.success) {
+                        setReallocFeedback({ type: "error", text: json.message || "Failed to submit request." });
+                      } else {
+                        setReallocFeedback({ type: "success", text: json.message });
+                        setReallocForm((p) => ({ ...p, portfolio: "", reason: "" }));
+                      }
+                    } catch (_) {
+                      setReallocFeedback({ type: "error", text: "Network error. Please try again." });
+                    } finally {
+                      setReallocSaving(false);
+                    }
+                  }}
+                  className="space-y-3"
+                >
+                  <div>
+                    <label className="text-[11px] font-mono text-zinc-400 block mb-1">Requested Committee *</label>
+                    <select
+                      value={reallocForm.committee}
+                      onChange={(e) => setReallocForm((p) => ({ ...p, committee: e.target.value }))}
+                      className="w-full h-9 px-3 rounded-md bg-black border border-white/15 text-xs text-white focus:border-white focus:outline-none"
+                    >
+                      <option value="UNCSW">UNCSW</option>
+                      <option value="UNHRC">UNHRC</option>
+                      <option value="DISEC">DISEC</option>
+                      <option value="IP">International Press (IP)</option>
+                      <option value="Lok Sabha">Lok Sabha</option>
+                      <option value="Marvel">Marvel Crisis Committee</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-mono text-zinc-400 block mb-1">
+                      Preferred Country / Portfolio (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={reallocForm.portfolio}
+                      onChange={(e) => setReallocForm((p) => ({ ...p, portfolio: e.target.value }))}
+                      placeholder="e.g. Narendra Modi / France / Any available"
+                      className="w-full h-9 px-3 rounded-md bg-black border border-white/15 text-xs text-white placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-mono text-zinc-400 block mb-1">Reason for Reallocation *</label>
+                    <textarea
+                      rows={3}
+                      required
+                      value={reallocForm.reason}
+                      onChange={(e) => setReallocForm((p) => ({ ...p, reason: e.target.value }))}
+                      placeholder="Briefly explain why you are requesting a reallocation..."
+                      className="w-full p-2.5 rounded-md bg-black border border-white/15 text-xs text-white placeholder:text-zinc-600 focus:border-white focus:outline-none resize-none"
+                    />
+                  </div>
+
+                  {reallocFeedback.text && (
+                    <div
+                      className={`px-3 py-2 rounded-md border text-xs ${
+                        reallocFeedback.type === "error"
+                          ? "border-red-500/35 bg-red-500/10 text-red-300"
+                          : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                      }`}
+                    >
+                      {reallocFeedback.text}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      disabled={reallocSaving}
+                      onClick={() => setReallocModalOpen(false)}
+                      className="h-9 px-3.5 rounded-md border border-white/15 bg-black text-xs text-zinc-300 hover:text-white cursor-pointer"
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={reallocSaving}
+                      className="h-9 px-4 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {reallocSaving ? "Submitting..." : "Submit Reallocation Request"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
           {/* =========================================================================
             MODAL: DELEGATE SELF-EDIT DETAILS (ALL FIELDS MUTABLE)
             ========================================================================= */}

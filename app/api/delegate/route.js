@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getDelegateReferralCode, getStallCouponCode, calculateResStats, isReferralVerified } from '@/lib/referrals';
 import { enforceRateLimit } from '@/lib/rateLimit';
+import { sendTransactionalEmail, RESOLVE_CC_EMAIL } from '@/lib/mailer';
 
 const APPS_SCRIPT_URL =
   process.env.NEXT_PUBLIC_GOOGLE_APP_SCRIPT_URL ||
@@ -372,6 +373,83 @@ export async function POST(request) {
     const body = await request.json();
     const email = (body.email || '').trim().toLowerCase();
     const regId = (body.regId || body.delegateId || body.id || '').trim();
+
+    // DELEGATE REALLOCATION REQUEST (Subject to Secretariat discretion — may be declined or cancelled)
+    if (body.action === 'REQUEST_REALLOCATION') {
+      const requestedCommittee = String(body.requestedCommittee || '').trim();
+      const requestedPortfolio = String(body.requestedPortfolio || '').trim();
+      const reason = String(body.reason || '').trim();
+      const currentCommittee = String(body.currentCommittee || '').trim();
+      const currentPortfolio = String(body.currentPortfolio || '').trim();
+      const fullName = String(body.fullName || 'Delegate').trim();
+
+      if (!email || !requestedCommittee || !reason) {
+        return NextResponse.json(
+          { success: false, message: 'Requested committee and reason are required.' },
+          { status: 400 }
+        );
+      }
+
+      const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      const noteLine = `[REALLOCATION REQUEST ${stamp} UTC] Requested: ${requestedCommittee}${requestedPortfolio ? ` (${requestedPortfolio})` : ''} | Current: ${currentCommittee || 'Unassigned'}${currentPortfolio ? ` (${currentPortfolio})` : ''} | Reason: ${reason}`;
+
+      if (supabase) {
+        try {
+          const { data: existing } = await supabase
+            .from('delegate_applications')
+            .select('id, additional_info')
+            .ilike('email', email)
+            .limit(1)
+            .maybeSingle();
+
+          if (existing?.id) {
+            const combinedInfo = existing.additional_info
+              ? `${existing.additional_info}\n${noteLine}`
+              : noteLine;
+            await supabase
+              .from('delegate_applications')
+              .update({ additional_info: combinedInfo, updated_at: new Date().toISOString() })
+              .eq('id', existing.id);
+          }
+        } catch (dbErr) {
+          console.warn('[delegate] reallocation DB update notice:', dbErr?.message);
+        }
+      }
+
+      await Promise.allSettled([
+        sendTransactionalEmail({
+          to: RESOLVE_CC_EMAIL,
+          name: 'Resolve MUN Secretariat',
+          subject: `Reallocation Request [${regId || email}] — ${fullName} → ${requestedCommittee}`,
+          eyebrow: 'Delegate Reallocation Request',
+          title: `${fullName} Requested Reallocation`,
+          text:
+            `Delegate: ${fullName} (${regId || 'N/A'})\nEmail: ${email}\nCurrent Allotment: ${currentCommittee || 'Unassigned'} (${currentPortfolio || '—'})\nRequested Committee: ${requestedCommittee}\nRequested Portfolio: ${requestedPortfolio || 'Any available'}\nReason: ${reason}\n\nReview and update in the Admin Panel if approved.`,
+          ctaLabel: 'Open Admin Console',
+          ctaUrl: 'https://resolvemun.in/admin',
+          highlightBox: {
+            label: `${regId || email}`,
+            value: `${currentCommittee || 'Unassigned'} → ${requestedCommittee}${requestedPortfolio ? ` (${requestedPortfolio})` : ''}`,
+          },
+        }),
+        sendTransactionalEmail({
+          to: email,
+          name: fullName,
+          subject: `Reallocation Request Logged [${regId || 'Resolve MUN 2.0'}]`,
+          eyebrow: 'Reallocation Request · Under Review',
+          title: 'Your Reallocation Request Has Been Logged',
+          text:
+            `We have logged your reallocation request for Resolve MUN 2.0.\n\nCurrent Allotment: ${currentCommittee || 'Pending'} (${currentPortfolio || '—'})\nRequested Committee: ${requestedCommittee}${requestedPortfolio ? ` (${requestedPortfolio})` : ''}\n\nIMPORTANT DISCLAIMER: Submitting a reallocation request does not guarantee approval. Reallocation depends strictly on seat availability and Secretariat discretion — your request may be declined or cancelled without notice, and your current allotment remains valid until officially changed.\n\nResolve MUN 2.0 Secretariat`,
+          ctaLabel: 'Open Delegate Dashboard',
+          ctaUrl: 'https://resolvemun.in/dashboard',
+        }),
+      ]);
+
+      return NextResponse.json({
+        success: true,
+        message: 'Reallocation request submitted. Note: approval is subject to seat availability and may be cancelled at Secretariat discretion.',
+      });
+    }
 
     // SELF-SERVE ACCOUNT & DATA DELETION (Requires explicit confirmation phrase)
     if (body.action === 'DELETE_MY_ACCOUNT') {

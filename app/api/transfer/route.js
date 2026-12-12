@@ -231,6 +231,76 @@ export async function PATCH(request) {
       else uq = uq.eq('request_id', requestId);
       const { error: updErr } = await uq;
       if (updErr) return NextResponse.json({ success: false, message: updErr.message }, { status: 500 });
+
+      // When Approved: immediately remove seller from delegate_applications and replace with incoming buyer
+      if (row && newStatus === 'Approved') {
+        try {
+          const sellerRegId = String(row.seller_reg_id || '').trim();
+          const sellerEmail = String(row.seller_email || '').trim().toLowerCase();
+          const buyerEmail = String(row.buyer_email || '').trim().toLowerCase();
+
+          let sellerDelRow = null;
+          if (sellerRegId) {
+            const { data } = await supabase
+              .from('delegate_applications')
+              .select('*')
+              .eq('reg_id', sellerRegId)
+              .limit(1)
+              .maybeSingle();
+            sellerDelRow = data;
+          }
+          if (!sellerDelRow && sellerEmail) {
+            const { data } = await supabase
+              .from('delegate_applications')
+              .select('*')
+              .ilike('email', sellerEmail)
+              .limit(1)
+              .maybeSingle();
+            sellerDelRow = data;
+          }
+
+          const transferNote = `Transferred from ${row.seller_name || sellerEmail} (${sellerEmail}) via ${row.request_id}`;
+          const buyerPatch = {
+            name: String(row.buyer_name || '').trim() || 'Transferred Delegate',
+            email: buyerEmail,
+            phone: String(row.buyer_phone || '').trim(),
+            institute: String(row.buyer_school || '').trim() || 'Individual',
+            grade: String(row.buyer_grade || '').trim(),
+            dob: String(row.buyer_dob || '').trim(),
+            address: String(row.buyer_address || '').trim(),
+            transport: String(row.buyer_transport || sellerDelRow?.transport || 'No').trim(),
+            emergency_name: String(row.buyer_emergency_name || '').trim(),
+            emergency_phone: String(row.buyer_emergency_phone || '').trim(),
+            pref1_committee: String(row.buyer_pref1 || '').trim(),
+            pref1_country: '',
+            pref2_committee: String(row.buyer_pref2 || '').trim(),
+            pref2_country: '',
+            pref3_committee: String(row.buyer_pref3 || '').trim(),
+            pref3_country: '',
+            additional_info: transferNote,
+            updated_at: new Date().toISOString(),
+          };
+
+          if (sellerDelRow?.id) {
+            await supabase
+              .from('delegate_applications')
+              .update(buyerPatch)
+              .eq('id', sellerDelRow.id);
+          } else if (buyerEmail) {
+            const isLumenTransfer = String(row.registration_mode || '').toLowerCase().includes('lumen') || sellerRegId.toUpperCase().startsWith('RM-LMN-');
+            await supabase.from('delegate_applications').insert([{
+              reg_id: sellerRegId || (isLumenTransfer ? `RM-LMN-${Math.floor(1000 + Math.random() * 9000)}` : `RM-${Math.floor(1000 + Math.random() * 9000)}`),
+              ...buyerPatch,
+              registration_fee: isLumenTransfer ? 0 : 2500,
+              payment_utr: isLumenTransfer ? 'LUMEN-ACQUIRED' : `TRANSFER-${row.request_id}`,
+              payment_status: 'VERIFIED',
+              status: 'VERIFIED',
+            }]);
+          }
+        } catch (swapErr) {
+          console.error('[transfer] delegate_applications swap error:', swapErr?.message);
+        }
+      }
     }
 
     if (row && (newStatus === 'Approved' || newStatus === 'Rejected')) {
