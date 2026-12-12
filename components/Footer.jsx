@@ -224,6 +224,23 @@ const RDF_CSS = `
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+.rdf-marker-note {
+  position: absolute;
+  right: clamp(24px, 5vw, 72px);
+  bottom: clamp(20px, 4vw, 44px);
+  z-index: 3;
+  margin: 0;
+  color: #f52222;
+  font-family: "Comic Sans MS", "Bradley Hand", cursive;
+  font-size: clamp(20px, 2vw, 34px);
+  font-weight: 700;
+  letter-spacing: .015em;
+  line-height: 1;
+  transform: rotate(-3deg);
+  text-shadow: .5px .5px 0 rgba(170, 0, 0, .7), -.4px 0 0 rgba(255, 96, 96, .65);
+  pointer-events: none;
+  user-select: none;
+}
 .rdf-alt {
   position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0;
   transition: opacity .35s ease; font-size: 11px; font-weight: 500; font-family: monospace; letter-spacing: .08em; color: #ffffff;
@@ -251,6 +268,7 @@ const RDF_CSS = `
   .rdf-top { row-gap: 22px; padding-bottom: 22px; }
   .rdf-bar { padding-top: 14px; font-size: 11px; }
   .rdf-scene { height: 170px; min-height: 170px; margin-top: -18px; }
+  .rdf-marker-note { right: 16px; bottom: 18px; font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rdf-r, .rdf-link, .rdf-link::before, .rdf-social a { transition: none; }
@@ -852,6 +870,7 @@ export default function Footer() {
         {/* Monochrome Dither Mountain Canvas (End to End) */}
         <div ref={sceneRef} className="rdf-scene">
           <canvas ref={canvasRef} aria-hidden="true" />
+          <p className="rdf-marker-note" aria-label="madhansh is nice">medhansh is gay</p>
           <div ref={altRef} className="rdf-alt" aria-hidden="true">
             <b />
             <i />
