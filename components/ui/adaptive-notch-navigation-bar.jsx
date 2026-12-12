@@ -4,14 +4,25 @@ import React, {
   forwardRef,
   useCallback,
   useEffect,
-  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { LayoutGroup, motion, AnimatePresence } from "framer-motion";
-import { Check, ChevronDown, ChevronUp, Menu, X } from "lucide-react";
+import { Check, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const PILL_X_K = 360;
+const PILL_X_ZETA = 0.78;
+const PILL_W_K = 380;
+const PILL_W_ZETA = 0.82;
+
+function stepSpring(x, v, target, k, zeta, dt) {
+  const accel = -k * (x - target) - 2 * zeta * Math.sqrt(k) * v;
+  const nv = v + accel * dt;
+  const nx = x + nv * dt;
+  return [nx, nv];
+}
 
 export function NotchLeftWing({ position = "top", className }) {
   const isBottom = position === "bottom";
@@ -135,6 +146,7 @@ export const NotchItem = forwardRef(
       id,
       label,
       isActive,
+      useSharedPill = false,
       icon: Icon,
       badge,
       disabled,
@@ -175,7 +187,7 @@ export const NotchItem = forwardRef(
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         className={cn(
-          "relative flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] px-3.5 text-xs font-bold tracking-wider uppercase transition-all duration-150 outline-none select-none",
+          "relative flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[8px] px-3.5 text-xs font-bold tracking-wider uppercase transition-colors duration-150 outline-none select-none",
           "focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-1 focus-visible:ring-offset-black",
           isActive
             ? "text-black"
@@ -185,16 +197,8 @@ export const NotchItem = forwardRef(
         )}
         {...props}
       >
-        {isActive && (
-          <motion.span
-            layoutId="notch-active-pill"
-            className="absolute inset-0 rounded-[8px] bg-white shadow-sm"
-            transition={{
-              type: "spring",
-              stiffness: 450,
-              damping: 32,
-            }}
-          />
+        {isActive && !useSharedPill && (
+          <span className="pointer-events-none absolute inset-0 rounded-[8px] bg-white shadow-sm" />
         )}
 
         <span className="relative z-10 flex items-center gap-1.5">
@@ -284,7 +288,21 @@ export function NotchNav({
   ...props
 }) {
   const containerRef = useRef(null);
-  const layoutGroupId = useId();
+  const tabListRef = useRef(null);
+  const pillRef = useRef(null);
+  const itemRefs = useRef(Object.create(null));
+  const reducedMotionRef = useRef(false);
+  const simRef = useRef({
+    x: 0,
+    vx: 0,
+    tx: 0,
+    w: 0,
+    vw: 0,
+    tw: 0,
+    initialized: false,
+    raf: 0,
+    last: 0,
+  });
 
   const [internalActiveId, setInternalActiveId] = useState(
     defaultActiveId || items[0]?.id || ""
@@ -302,6 +320,139 @@ export function NotchNav({
   }, [items, activeId]);
 
   const activeItem = items[activeIndex] || items[0];
+
+  const paintPill = useCallback((x, w, vx) => {
+    const el = pillRef.current;
+    if (!el) return;
+    const speed = Math.abs(vx);
+    // Subtle liquid stretch during high-velocity glides; exact 1:1 scale at rest
+    const scaleY = speed > 12 ? 1 - Math.min(0.055, speed * 0.00004) : 1;
+    el.style.width = `${w.toFixed(2)}px`;
+    el.style.transform =
+      scaleY !== 1
+        ? `translate3d(${x.toFixed(2)}px, 0, 0) scaleY(${scaleY.toFixed(4)})`
+        : `translate3d(${x.toFixed(2)}px, 0, 0)`;
+    el.style.opacity = "1";
+  }, []);
+
+  const tickPill = useCallback(
+    (now) => {
+      const s = simRef.current;
+      const dt = s.last ? Math.min(0.05, (now - s.last) / 1000) : 1 / 60;
+      s.last = now;
+
+      // Sub-stepped integration (<= 4ms) for silky 60/120/144Hz parity
+      const sub = Math.max(3, Math.ceil(dt / 0.004));
+      const h = dt / sub;
+
+      for (let i = 0; i < sub; i++) {
+        [s.x, s.vx] = stepSpring(s.x, s.vx, s.tx, PILL_X_K, PILL_X_ZETA, h);
+        [s.w, s.vw] = stepSpring(s.w, s.vw, s.tw, PILL_W_K, PILL_W_ZETA, h);
+      }
+
+      const settled =
+        Math.abs(s.x - s.tx) < 0.08 &&
+        Math.abs(s.vx) < 0.35 &&
+        Math.abs(s.w - s.tw) < 0.08 &&
+        Math.abs(s.vw) < 0.35;
+
+      if (settled) {
+        s.x = s.tx;
+        s.vx = 0;
+        s.w = s.tw;
+        s.vw = 0;
+        s.raf = 0;
+        s.last = 0;
+        paintPill(s.x, s.w, 0);
+        return;
+      }
+
+      paintPill(s.x, s.w, s.vx);
+      s.raf = requestAnimationFrame(tickPill);
+    },
+    [paintPill]
+  );
+
+  const syncPillTarget = useCallback(
+    (snap = false) => {
+      const btn = itemRefs.current[activeId];
+      if (!btn || btn.offsetWidth === 0) return;
+
+      const tx = btn.offsetLeft;
+      const tw = btn.offsetWidth;
+      const s = simRef.current;
+      s.tx = tx;
+      s.tw = tw;
+
+      if (snap || !s.initialized || reducedMotionRef.current) {
+        if (s.raf) {
+          cancelAnimationFrame(s.raf);
+          s.raf = 0;
+          s.last = 0;
+        }
+        s.x = tx;
+        s.vx = 0;
+        s.w = tw;
+        s.vw = 0;
+        s.initialized = true;
+        paintPill(tx, tw, 0);
+        return;
+      }
+
+      if (!s.raf) {
+        s.last = 0;
+        s.raf = requestAnimationFrame(tickPill);
+      }
+    },
+    [activeId, paintPill, tickPill]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      reducedMotionRef.current = mq.matches;
+    };
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useLayoutEffect(() => {
+    syncPillTarget(false);
+  }, [syncPillTarget, items]);
+
+  useEffect(() => {
+    const listEl = tabListRef.current;
+    if (!listEl || typeof ResizeObserver === "undefined") return;
+
+    const ro = new ResizeObserver(() => {
+      syncPillTarget(true);
+    });
+    ro.observe(listEl);
+
+    let cancelled = false;
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) syncPillTarget(true);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  }, [syncPillTarget]);
+
+  useEffect(() => {
+    const s = simRef.current;
+    return () => {
+      if (s.raf) {
+        cancelAnimationFrame(s.raf);
+        s.raf = 0;
+      }
+    };
+  }, []);
 
   const handleSelect = useCallback(
     (id, event) => {
@@ -354,7 +505,7 @@ export function NotchNav({
         <aside
           aria-label="Brand logo notch"
           className={cn(
-            "hidden xl:flex absolute left-0 z-50 h-10 px-5 select-none transition-colors duration-200 bg-[#050608]/95 backdrop-blur-xl text-white pointer-events-auto border-b border-r border-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
+            "hidden xl:flex absolute left-0 z-50 h-10 px-5 select-none transform-gpu will-change-transform transition-colors duration-200 bg-[#050608]/95 backdrop-blur-xl text-white pointer-events-auto border-b border-r border-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
             isBottom
               ? "bottom-0 rounded-tr-[20px] items-end pb-1"
               : "top-0 rounded-br-[20px] items-center"
@@ -371,7 +522,7 @@ export function NotchNav({
         role="tablist"
         aria-orientation="horizontal"
         className={cn(
-          "hidden xl:flex absolute left-1/2 -translate-x-1/2 z-50 h-11 px-3.5 bg-[#050608]/95 backdrop-blur-xl text-white select-none transition-colors duration-200 pointer-events-auto border-b border-x border-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
+          "hidden xl:flex absolute left-1/2 -translate-x-1/2 z-50 h-11 px-3.5 transform-gpu will-change-transform bg-[#050608]/95 backdrop-blur-xl text-white select-none transition-colors duration-200 pointer-events-auto border-b border-x border-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
           isBottom
             ? "bottom-0 rounded-t-[20px] items-end pb-1"
             : "top-0 rounded-b-[20px] items-center"
@@ -380,22 +531,34 @@ export function NotchNav({
         <NotchLeftWing position={position} />
         <NotchRightWing position={position} />
 
-        <LayoutGroup id={layoutGroupId}>
-          <div className="flex items-center gap-1">
-            {items.map((item) => (
-              <NotchItem
-                key={item.id}
-                id={item.id}
-                label={item.label}
-                icon={item.icon}
-                badge={item.badge}
-                disabled={item.disabled}
-                isActive={item.id === activeId}
-                onSelect={(id) => handleSelect(id)}
-              />
-            ))}
-          </div>
-        </LayoutGroup>
+        <div ref={tabListRef} className="relative flex items-center gap-1">
+          <span
+            ref={pillRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 h-8 rounded-[8px] bg-white shadow-sm will-change-transform"
+            style={{ opacity: 0, backfaceVisibility: "hidden" }}
+          />
+          {items.map((item) => (
+            <NotchItem
+              key={item.id}
+              ref={(node) => {
+                if (node) {
+                  itemRefs.current[item.id] = node;
+                } else {
+                  delete itemRefs.current[item.id];
+                }
+              }}
+              id={item.id}
+              label={item.label}
+              icon={item.icon}
+              badge={item.badge}
+              disabled={item.disabled}
+              isActive={item.id === activeId}
+              useSharedPill={true}
+              onSelect={handleSelect}
+            />
+          ))}
+        </div>
       </header>
 
       {/* 3. Desktop Right Action Notch */}
@@ -403,7 +566,7 @@ export function NotchNav({
         <aside
           aria-label="User actions notch"
           className={cn(
-            "hidden xl:flex absolute right-0 z-50 h-11 px-5 select-none transition-colors duration-200 bg-[#050608]/95 backdrop-blur-xl text-white pointer-events-auto border-b border-l border-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
+            "hidden xl:flex absolute right-0 z-50 h-11 px-5 select-none transform-gpu will-change-transform transition-colors duration-200 bg-[#050608]/95 backdrop-blur-xl text-white pointer-events-auto border-b border-l border-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
             isBottom
               ? "bottom-0 rounded-tl-[20px] items-end pb-1"
               : "top-0 rounded-bl-[20px] items-center"
@@ -423,7 +586,7 @@ export function NotchNav({
         ref={containerRef}
         data-mobile-nav-bar="true"
         className={cn(
-          "xl:hidden absolute z-50 flex flex-col bg-[#050608]/95 backdrop-blur-xl text-white select-none pointer-events-auto border-b border-x border-white/[0.14] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
+          "xl:hidden absolute z-50 flex flex-col transform-gpu will-change-transform bg-[#050608]/95 backdrop-blur-xl text-white select-none pointer-events-auto border-b border-x border-white/[0.14] shadow-[0_12px_40px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
           "w-[calc(100%-20px)] sm:w-[calc(100%-28px)] max-w-lg left-1/2 -translate-x-1/2 px-2.5 sm:px-3 py-1",
           isBottom ? "bottom-0 rounded-t-[20px]" : "top-0 rounded-b-[20px]"
         )}
@@ -454,7 +617,7 @@ export function NotchNav({
               aria-haspopup="listbox"
               aria-label="Toggle navigation menu"
               onClick={handleToggleDropdown}
-              className="flex h-7 px-2 sm:px-2.5 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-lg border border-white/20 bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-mono font-semibold uppercase tracking-wider text-white outline-none transition-all"
+              className="flex h-7 px-2 sm:px-2.5 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-lg border border-white/20 bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-mono font-semibold uppercase tracking-wider text-white outline-none transition-colors duration-150"
             >
               {isDropdownOpen ? (
                 <X className="size-3.5 text-white/90" />
@@ -479,7 +642,7 @@ export function NotchNav({
           data-open={isDropdownOpen ? "true" : "false"}
           aria-hidden={!isDropdownOpen}
           className={cn(
-            "grid w-full transition-[grid-template-rows,opacity] duration-200 ease-out",
+            "grid w-full will-change-[grid-template-rows,opacity] transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
             isDropdownOpen
               ? "grid-rows-[1fr] opacity-100"
               : "grid-rows-[0fr] opacity-0 pointer-events-none"

@@ -117,6 +117,7 @@ const COMMITTEES = [
   "IP",
   "Lok Sabha",
   "Marvel",
+  "IFI",
 ];
 
 const COMMITTEES_CONFIG = [
@@ -127,6 +128,7 @@ const COMMITTEES_CONFIG = [
   { id: "IP", name: "International Press Corps", totalSeats: 30, type: "Journalism & Media Oversight" },
   { id: "Lok Sabha", name: "Lok Sabha (Indian Parliament)", totalSeats: 85, type: "National Parliamentary Crisis" },
   { id: "Marvel", name: "Marvel Crisis Committee", totalSeats: 50, type: "Continuous Crisis & Tactical Multiverse" },
+  { id: "IFI", name: "Indian Film Industry (IFI)", totalSeats: 50, type: "Indian Cinema & Media Crisis" },
 ];
 
 const isLumenDelegate = (d) =>
@@ -253,6 +255,7 @@ export default function SuperAdminPage() {
     "Lok Sabha": 85,
     "LOK SABHA": 85,
     "Marvel": 50,
+    "IFI": 50,
   });
   const [committeeDocuments, setCommitteeDocuments] = useState({});
   const [capacitiesSaving, setCapacitiesSaving] = useState(false);
@@ -1563,11 +1566,12 @@ export default function SuperAdminPage() {
       if (up.includes("UNHRC")) return "UNHRC";
       if (up.includes("DISEC")) return "DISEC";
       if (up === "IP" || up.includes("INTERNATIONAL PRESS")) return "IP";
+      if (up === "IFI" || up.includes("INDIAN FILM")) return "IFI";
       return s;
     };
 
     const map = new Map();
-    const baseComms = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel"];
+    const baseComms = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel", "IFI"];
     baseComms.forEach((c) => map.set(c, { committee: c, pref1: 0, pref2: 0, pref3: 0, total: 0 }));
 
     registrations.forEach((d) => {
@@ -2552,8 +2556,8 @@ export default function SuperAdminPage() {
                         </button>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                      {committeePreferenceStats.slice(0, 6).map((stat, idx) => {
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                      {committeePreferenceStats.slice(0, 7).map((stat, idx) => {
                         const isSelected = prefCommitteeFilter.toUpperCase() === stat.committee.toUpperCase();
                         return (
                           <button
@@ -3378,7 +3382,7 @@ export default function SuperAdminPage() {
                                     onClick={() => {
                                       setCrmEmailTo(l.email);
                                       setCrmSubject("Complete Your Resolve MUN 2.0 Registration");
-                                      setCrmMessageBody(`Dear ${l.fullName || l.name || "Delegate"},\n\nWe noticed you began your delegate registration for Resolve MUN 2.0 but didn't finish submitting your committee preferences.\n\nSlots across UNCSW, UNHRC, DISEC, IP, Lok Sabha, and Marvel are moving quickly. You can resume your application directly at https://resolvemun.in/?open=delegate\n\nWarm regards,\nSecretariat, Resolve MUN 2.0`);
+                                      setCrmMessageBody(`Dear ${l.fullName || l.name || "Delegate"},\n\nWe noticed you began your delegate registration for Resolve MUN 2.0 but didn't finish submitting your committee preferences.\n\nSlots across UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel, and IFI are moving quickly. You can resume your application directly at https://resolvemun.in/?open=delegate\n\nWarm regards,\nSecretariat, Resolve MUN 2.0`);
                                       setCrmRecipientMode("SINGLE");
                                       setActiveTab("crm");
                                     }}

@@ -1229,7 +1229,7 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
               Reconcile.
             </h2>
             <p className="mt-3 max-w-[270px] text-xs text-white/70 leading-relaxed font-sans">
-              Hyderabad&apos;s premier conference. Multilateral debate, crisis diplomacy, and strategic consensus across 6 dynamic committees.
+              Hyderabad&apos;s premier conference. Multilateral debate, crisis diplomacy, and strategic consensus across 7 dynamic committees.
             </p>
           </div>
 

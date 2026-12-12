@@ -13,7 +13,7 @@ export const metadata = {
   },
 };
 
-const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel"];
+const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel", "IFI"];
 
 export default function DelegationGuidePage() {
   return (
@@ -102,7 +102,7 @@ export default function DelegationGuidePage() {
               <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">Rule 03 · Committee Spread</div>
               <div className="text-base font-semibold text-white">At Least 1 Delegate in Every Committee</div>
               <p className="m-0 text-xs text-zinc-400 leading-relaxed">
-                To qualify for Best Delegation, your delegation must have <strong className="text-white">at least 1 delegate allotted in each of the 6 committees</strong>:
+                To qualify for Best Delegation, your delegation must have <strong className="text-white">at least 1 delegate allotted in each of the 7 committees</strong>:
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {COMMITTEES.map((c) => (
@@ -194,7 +194,7 @@ export default function DelegationGuidePage() {
             03 · Submit Delegation Sheet &amp; Contact
           </div>
           <p className="m-0 text-xs sm:text-sm text-zinc-300 leading-relaxed">
-            Once all delegates (minimum 8, covering all 6 committees) have registered individually, the Delegation Head
+            Once all delegates (minimum 8, covering all 7 committees) have registered individually, the Delegation Head
             should email or WhatsApp the final delegation sheet (Excel / Google Sheet / PDF) to{" "}
             <strong className="text-white">Delegate Affairs</strong> on or before{" "}
             <strong className="text-white">23 December 2026</strong>. Calling hours:{" "}

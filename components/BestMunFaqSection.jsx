@@ -17,7 +17,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Which committees are available at Resolve MUN 2.0?",
-    a: "Resolve MUN 2.0 features 6 exciting committees: UNCSW (Women's Rights), UNHRC (Human Rights), DISEC (Security & Disarmament), International Press (Journalism & Photography), Lok Sabha (Indian Politics), and the Marvel Crisis Committee (Continuous Crisis).",
+    a: "Resolve MUN 2.0 features 7 exciting committees: UNCSW (Women's Rights), UNHRC (Human Rights), DISEC (Security & Disarmament), International Press (Journalism & Photography), Lok Sabha (Indian Politics), Marvel Crisis Committee (Continuous Crisis), and IFI (Indian Film Industry).",
   },
   {
     q: "What are the cash prizes and delegate awards?",

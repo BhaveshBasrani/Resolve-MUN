@@ -19,7 +19,7 @@ export const metadata = {
   metadataBase: new URL(siteUrl),
   title: "Resolve MUN 2.0 | Model United Nations Hyderabad (26–27 Dec 2026)",
   description:
-    "Resolve MUN 2.0 is Hyderabad's flagship student-led Model United Nations conference on 26–27 December 2026 at Northfield International School, Kompally. 6 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel), ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
+    "Resolve MUN 2.0 is Hyderabad's flagship student-led Model United Nations conference on 26–27 December 2026 at Northfield International School, Kompally. 7 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel, IFI), ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
   keywords: [
     "Best MUN in Hyderabad",
     "best mun in hyderabad",
@@ -33,7 +33,7 @@ export const metadata = {
     "best mun for beginners hyderabad",
     "best school mun in hyderabad",
     "best college mun hyderabad",
-    "UNCSW UNHRC DISEC IP Lok Sabha Marvel",
+    "UNCSW UNHRC DISEC IP Lok Sabha Marvel IFI",
     "Resolve MUN dates",
     "Resolve MUN venue",
     "student diplomacy Hyderabad",
@@ -55,7 +55,7 @@ export const metadata = {
   openGraph: {
     title: "Resolve MUN 2.0 | Model United Nations Hyderabad",
     description:
-      "Hyderabad's flagship student-led MUN on 26–27 Dec 2026 at Northfield International School. 6 committees, ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
+      "Hyderabad's flagship student-led MUN on 26–27 Dec 2026 at Northfield International School. 7 committees, ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
     url: siteUrl,
     siteName: "Resolve MUN 2.0",
     images: [
@@ -83,7 +83,7 @@ export const metadata = {
     card: "summary_large_image",
     title: "Resolve MUN 2.0 | Model United Nations Hyderabad",
     description:
-      "Hyderabad's flagship student-led MUN on 26–27 Dec 2026 at Northfield International School. 6 committees, ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
+      "Hyderabad's flagship student-led MUN on 26–27 Dec 2026 at Northfield International School. 7 committees, ₹15,000 Best Delegation cash prize, live band socials & instant QR passes.",
     images: [`${siteUrl}/images/OG.jpg`],
   },
   alternates: {
@@ -146,7 +146,7 @@ export default function RootLayout({ children }) {
                   "@id": `${siteUrl}/#event`,
                   name: "Resolve MUN 2.0",
                     description:
-                      "Resolve MUN 2.0 convenes on 26, 27 December 2026 at Northfield International School, Hyderabad. 6 elite committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel), cash prizes (Total CP: TBA, Delegation CP: ₹15,000), and premier diplomatic simulations.",
+                      "Resolve MUN 2.0 convenes on 26, 27 December 2026 at Northfield International School, Hyderabad. 7 elite committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel, IFI), cash prizes (Total CP: TBA, Delegation CP: ₹15,000), and premier diplomatic simulations.",
                     startDate: "2026-12-26T08:30:00+05:30",
                     endDate: "2026-12-27T18:30:00+05:30",
                     eventStatus: "https://schema.org/EventScheduled",
@@ -227,7 +227,7 @@ export default function RootLayout({ children }) {
                       name: "What is the best MUN in Hyderabad?",
                       acceptedAnswer: {
                         "@type": "Answer",
-                        text: "Resolve MUN 2.0 is rated among the best MUNs in Hyderabad. It brings together over 500 delegates across 6 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, and Marvel) on 26 and 27 December 2026 at Northfield International School, Kompally, Hyderabad.",
+                        text: "Resolve MUN 2.0 is rated among the best MUNs in Hyderabad. It brings together over 500 delegates across 7 committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel, and IFI) on 26 and 27 December 2026 at Northfield International School, Kompally, Hyderabad.",
                       },
                     },
                     {
@@ -251,7 +251,7 @@ export default function RootLayout({ children }) {
                       name: "What committees are available at Resolve MUN 2.0?",
                       acceptedAnswer: {
                         "@type": "Answer",
-                        text: "The 6 committees are UNCSW (Women's Rights), UNHRC (Human Rights), DISEC (Disarmament & Security), International Press (IP), Lok Sabha (Indian Parliament), and Marvel Crisis Committee.",
+                        text: "The 7 committees are UNCSW (Women's Rights), UNHRC (Human Rights), DISEC (Disarmament & Security), International Press (IP), Lok Sabha (Indian Parliament), Marvel Crisis Committee, and IFI (Indian Film Industry).",
                       },
                     },
                     {

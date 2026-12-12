@@ -89,10 +89,24 @@ function NavBrochureIcon({ className, ...props }) {
   );
 }
 
+const SCROLL_SECTION_IDS = ["about", "letter", "committees", "venue", "delegate-pass"];
+
+const NAV_ITEMS = [
+  { id: "about", label: "About", icon: NavAboutIcon },
+  { id: "letter", label: "Letter", icon: NavLetterIcon },
+  { id: "committees", label: "Committees", icon: NavCommitteesIcon },
+  { id: "venue", label: "Venue", icon: NavVenueIcon },
+  { id: "delegate-pass", label: "Passes", icon: NavTicketPassIcon },
+  { id: "brochure", label: "Brochure", icon: NavBrochureIcon, disabled: false },
+  { id: "handbook", label: "Handbook", icon: NavBrochureIcon, disabled: false },
+];
+
 export function Navbar() {
   const [user, setUser] = useState(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("about");
+  const activeTabRef = useRef("about");
+  const clickLockUntilRef = useRef(0);
   const userMenuRef = useRef(null);
 
   // Auth observer
@@ -116,35 +130,59 @@ export function Navbar() {
     return () => unsubscribe();
   }, []);
 
-  // Scrollspy to automatically synchronize active notch tab
+  // Scrollspy (rAF-throttled + ref-guarded to prevent layout thrashing & redundant re-renders)
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const sectionIds = ["about", "letter", "committees", "venue", "delegate-pass"];
-    const handleScrollSpy = () => {
+    let rafId = 0;
+    const sectionEls = new Map();
+
+    const getSectionEl = (id) => {
+      const cached = sectionEls.get(id);
+      if (cached && cached.isConnected) return cached;
+      const el = document.getElementById(id);
+      if (el) sectionEls.set(id, el);
+      return el;
+    };
+
+    const runScrollSpy = () => {
+      rafId = 0;
+      if (performance.now() < clickLockUntilRef.current) return;
+
       const scrollY = window.scrollY;
-      const windowHeight = window.innerHeight;
-      const offsetThreshold = windowHeight * 0.35;
+      const offsetThreshold = window.innerHeight * 0.35;
+      let nextTab = activeTabRef.current;
 
       if (scrollY < 200) {
-        setActiveTab("about");
-        return;
-      }
-
-      for (let i = sectionIds.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sectionIds[i]);
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          if (rect.top <= offsetThreshold) {
-            setActiveTab(sectionIds[i]);
-            return;
+        nextTab = "about";
+      } else {
+        for (let i = SCROLL_SECTION_IDS.length - 1; i >= 0; i--) {
+          const id = SCROLL_SECTION_IDS[i];
+          const el = getSectionEl(id);
+          if (el && el.getBoundingClientRect().top <= offsetThreshold) {
+            nextTab = id;
+            break;
           }
         }
       }
+
+      if (nextTab !== activeTabRef.current) {
+        activeTabRef.current = nextTab;
+        setActiveTab(nextTab);
+      }
     };
 
-    window.addEventListener("scroll", handleScrollSpy, { passive: true });
-    return () => window.removeEventListener("scroll", handleScrollSpy);
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(runScrollSpy);
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Close user menu on outside click
@@ -213,9 +251,14 @@ export function Navbar() {
     }
   }, []);
 
-  const handleNavSelect = (id) => {
-    setActiveTab(id);
+  const handleNavSelect = useCallback((id) => {
     if (id === "brochure") {
+      if (typeof window !== "undefined") {
+        window.open("/brochure", "_blank", "noopener,noreferrer");
+      }
+      return;
+    }
+    if (id === "handbook") {
       if (typeof window !== "undefined") {
         if (window.showCustomAlert) {
           window.showCustomAlert("Delegate Handbook releasing soon!", "info");
@@ -227,17 +270,13 @@ export function Navbar() {
       }
       return;
     }
+    clickLockUntilRef.current = performance.now() + 750;
+    if (activeTabRef.current !== id) {
+      activeTabRef.current = id;
+      setActiveTab(id);
+    }
     scrollToAnchor(id);
-  };
-
-  const navItems = [
-    { id: "about", label: "About", icon: NavAboutIcon },
-    { id: "letter", label: "Letter", icon: NavLetterIcon },
-    { id: "committees", label: "Committees", icon: NavCommitteesIcon },
-    { id: "venue", label: "Venue", icon: NavVenueIcon },
-    { id: "delegate-pass", label: "Passes", icon: NavTicketPassIcon },
-    { id: "brochure", label: "Handbook", icon: NavBrochureIcon, disabled: false },
-  ];
+  }, [scrollToAnchor]);
 
   // Brand Logo Notch Slot (Vivid UN Colors)
   const logoSlot = (
@@ -414,7 +453,7 @@ export function Navbar() {
 
   return (
     <NotchNav
-      items={navItems}
+      items={NAV_ITEMS}
       activeId={activeTab}
       position="top"
       logo={logoSlot}

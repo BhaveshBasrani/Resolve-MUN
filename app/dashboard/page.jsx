@@ -462,6 +462,15 @@ export default function DelegateDashboard() {
       alert("Parent / Emergency Phone cannot be the same as your own phone number.");
       return;
     }
+    const chosenComms = [
+      String(editForm.pref1_committee || "").trim().toUpperCase(),
+      String(editForm.pref2_committee || "").trim().toUpperCase(),
+      String(editForm.pref3_committee || "").trim().toUpperCase(),
+    ].filter(Boolean);
+    if (chosenComms.length >= 2 && new Set(chosenComms).size < chosenComms.length) {
+      alert("Please select 3 distinct committees — duplicate committee preferences are not allowed.");
+      return;
+    }
     setEditSaving(true);
     setEditSuccessMsg("");
 
@@ -1297,6 +1306,42 @@ export default function DelegateDashboard() {
                       className="h-9 px-4 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 shrink-0 cursor-pointer"
                     >
                       Complete Profile →
+                    </button>
+                  </section>
+                );
+              })()}
+
+            {/* REDUNDANT / DUPLICATE COMMITTEE PREFERENCES ALERT */}
+            {isReg &&
+              delegateRecord.roleType === "DELEGATE" &&
+              (() => {
+                const prefs = [
+                  String(delegateRecord.pref1_committee || "").trim(),
+                  String(delegateRecord.pref2_committee || "").trim(),
+                  String(delegateRecord.pref3_committee || "").trim(),
+                ].filter(Boolean);
+                const hasRedundant =
+                  prefs.length >= 2 && new Set(prefs.map((p) => p.toUpperCase())).size < prefs.length;
+                if (!hasRedundant) return null;
+                return (
+                  <section className="rounded-md border border-red-500/40 bg-red-500/[0.08] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-red-400" />
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-red-300 font-semibold">
+                          Action Required · Redundant Committee Preferences Detected
+                        </span>
+                      </div>
+                      <p className="m-0 text-xs text-zinc-300 leading-relaxed">
+                        Your current choices (<strong className="text-white">{prefs.join(" · ")}</strong>) repeat the same committee. Please update your preferences to <strong className="text-white">3 distinct committees</strong> so we can allocate you accurately.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openEditProfileModal}
+                      className="h-9 px-4 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 shrink-0 cursor-pointer"
+                    >
+                      Update Preferences
                     </button>
                   </section>
                 );
@@ -2488,6 +2533,7 @@ export default function DelegateDashboard() {
                       <option value="IP">International Press (IP)</option>
                       <option value="Lok Sabha">Lok Sabha</option>
                       <option value="Marvel">Marvel Crisis Committee</option>
+                      <option value="IFI">IFI (Indian Film Industry)</option>
                     </select>
                   </div>
 
@@ -2728,10 +2774,24 @@ export default function DelegateDashboard() {
 
                   {/* 4. Committee & Portfolio Preferences */}
                   {(() => {
-                    const isPrefsLocked = Boolean(
-                      delegateRecord?.preferencesLocked ||
-                      Number(delegateRecord?.preferencesUpdatedCount ?? delegateRecord?.preferences_updated_count ?? 0) >= 1
-                    );
+                    const existingPrefsList = [
+                      String(delegateRecord?.pref1_committee || "").trim().toUpperCase(),
+                      String(delegateRecord?.pref2_committee || "").trim().toUpperCase(),
+                      String(delegateRecord?.pref3_committee || "").trim().toUpperCase(),
+                    ].filter(Boolean);
+                    const hasRedundantExisting =
+                      existingPrefsList.length >= 2 &&
+                      new Set(existingPrefsList).size < existingPrefsList.length;
+                    const isPrefsLocked =
+                      !hasRedundantExisting &&
+                      Boolean(
+                        delegateRecord?.preferencesLocked ||
+                          Number(
+                            delegateRecord?.preferencesUpdatedCount ??
+                              delegateRecord?.preferences_updated_count ??
+                              0
+                          ) >= 1
+                      );
                     return (
                   <div className="pt-2 border-t border-white/10">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -2782,6 +2842,7 @@ export default function DelegateDashboard() {
                             <option value="IP">IP (International Press)</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
+                            <option value="IFI">IFI (Indian Film Industry)</option>
                           </select>
                         </div>
                         <div>
@@ -2818,6 +2879,7 @@ export default function DelegateDashboard() {
                             <option value="IP">IP (International Press)</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
+                            <option value="IFI">IFI (Indian Film Industry)</option>
                           </select>
                         </div>
                         <div>
@@ -2854,6 +2916,7 @@ export default function DelegateDashboard() {
                             <option value="IP">IP (International Press)</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
+                            <option value="IFI">IFI (Indian Film Industry)</option>
                           </select>
                         </div>
                         <div>

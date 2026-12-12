@@ -556,6 +556,13 @@ export async function POST(request) {
     }
 
     const currentPrefCount = Number(currentRow?.preferences_updated_count || 0);
+    const curPrefs = [
+      String(currentRow?.pref1_committee || '').trim().toUpperCase(),
+      String(currentRow?.pref2_committee || '').trim().toUpperCase(),
+      String(currentRow?.pref3_committee || '').trim().toUpperCase(),
+    ].filter(Boolean);
+    const hasDuplicateExistingPrefs = curPrefs.length >= 2 && new Set(curPrefs).size < curPrefs.length;
+
     const isChangingPrefs =
       currentRow &&
       ((body.pref1_committee !== undefined && String(body.pref1_committee || '') !== String(currentRow.pref1_committee || '')) ||
@@ -565,7 +572,7 @@ export async function POST(request) {
         (body.pref3_committee !== undefined && String(body.pref3_committee || '') !== String(currentRow.pref3_committee || '')) ||
         (body.pref3_country !== undefined && String(body.pref3_country || '').trim() !== String(currentRow.pref3_country || '').trim()));
 
-    if (isChangingPrefs && currentPrefCount >= 1) {
+    if (isChangingPrefs && currentPrefCount >= 1 && !hasDuplicateExistingPrefs) {
       return NextResponse.json(
         {
           success: false,
@@ -576,7 +583,24 @@ export async function POST(request) {
       );
     }
 
-    if (currentPrefCount < 1) {
+    if (isChangingPrefs) {
+      const nextPrefs = [
+        String(body.pref1_committee ?? currentRow?.pref1_committee ?? '').trim().toUpperCase(),
+        String(body.pref2_committee ?? currentRow?.pref2_committee ?? '').trim().toUpperCase(),
+        String(body.pref3_committee ?? currentRow?.pref3_committee ?? '').trim().toUpperCase(),
+      ].filter(Boolean);
+      if (nextPrefs.length >= 2 && new Set(nextPrefs).size < nextPrefs.length) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Please select 3 distinct committees — duplicate committee preferences are not allowed.',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (currentPrefCount < 1 || hasDuplicateExistingPrefs) {
       if (body.pref1_committee !== undefined) updatePayload.pref1_committee = body.pref1_committee;
       if (body.pref1_country !== undefined) updatePayload.pref1_country = String(body.pref1_country || '').trim();
       if (body.pref2_committee !== undefined) updatePayload.pref2_committee = body.pref2_committee;

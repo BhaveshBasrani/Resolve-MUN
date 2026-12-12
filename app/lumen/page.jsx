@@ -33,6 +33,7 @@ const COMMITTEES = [
   "IP",
   "Lok Sabha",
   "Marvel",
+  "IFI",
 ];
 
 const GRADES = [

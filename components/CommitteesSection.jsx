@@ -100,6 +100,21 @@ const COMMITTEES = [
       { name: "Background Guide", meta: "PDF · Coming Soon" },
     ],
   },
+  {
+    id: "ifi",
+    label: "IFI",
+    fullName: "Indian Film Industry",
+    meta: "Indian Film Industry",
+    tone: "dark",
+    art: "verdant",
+    seed: 707,
+    files: [
+      { name: "IFI Rules of Procedure", meta: "Industry Council & Crisis Protocol" },
+      { name: "Cinema & Media Dossier", meta: "Box Office, Policy & Culture", art: "verdant" },
+      { name: "Allocation Matrix", meta: "Actors, Directors & Producers" },
+      { name: "Background Guide", meta: "PDF · Coming Soon" },
+    ],
+  },
 ];
 
 export default function CommitteesSection() {
@@ -229,7 +244,7 @@ export default function CommitteesSection() {
             Where the Debate Happens
           </h2>
           <p className="font-['Oswald'] text-[11px] sm:text-sm font-normal text-zinc-400 max-w-2xl mx-auto tracking-wide uppercase leading-relaxed text-center">
-            Six elite simulations. Tap any folder to open the dossier and inspect committee files.
+            Seven elite simulations. Tap any folder to open the dossier and inspect committee files.
           </p>
       </div>
 

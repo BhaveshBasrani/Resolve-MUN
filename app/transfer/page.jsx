@@ -45,7 +45,7 @@ const REGISTRATION_MODES = [
   },
 ];
 
-const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel"];
+const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel", "IFI"];
 
 export default function AllocationTransferPage() {
   const [user, setUser] = useState(null);

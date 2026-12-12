@@ -3123,7 +3123,7 @@ export default function Home() {
             <span className="ticker-sep">/</span>
             <span className="ticker-item ticker-highlight">YOU BETTER PULL UP</span>
             <span className="ticker-sep">✦</span>
-            <span className="ticker-item">6 DYNAMIC COMMITTEES</span>
+            <span className="ticker-item">7 DYNAMIC COMMITTEES</span>
             <span className="ticker-sep">/</span>
             <span className="ticker-item">EXECUTIVE BOARD OF DISTINCTION</span>
             <span className="ticker-sep">✦</span>
@@ -3148,7 +3148,7 @@ export default function Home() {
             <span className="ticker-sep">/</span>
             <span className="ticker-item ticker-highlight">YOU BETTER PULL UP</span>
             <span className="ticker-sep">✦</span>
-            <span className="ticker-item">6 DYNAMIC COMMITTEES</span>
+            <span className="ticker-item">7 DYNAMIC COMMITTEES</span>
             <span className="ticker-sep">/</span>
             <span className="ticker-item">EXECUTIVE BOARD OF DISTINCTION</span>
             <span className="ticker-sep">✦</span>
