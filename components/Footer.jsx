@@ -870,7 +870,7 @@ export default function Footer() {
         {/* Monochrome Dither Mountain Canvas (End to End) */}
         <div ref={sceneRef} className="rdf-scene">
           <canvas ref={canvasRef} aria-hidden="true" />
-          <p className="rdf-marker-note" aria-label="medhansh is single btw so pu">medhansh is single btw so pu</p>
+          <p className="rdf-marker-note" aria-label="medhansh is single btw so pu"> </p>
           <div ref={altRef} className="rdf-alt" aria-hidden="true">
             <b />
             <i />
