@@ -822,15 +822,16 @@
   const wEmailEl = document.getElementById('waitlistEmail');
   if (wEmailEl) wEmailEl.addEventListener('input', saveWaitlistData);
 
-  if (waitlistForm) {
-    waitlistForm.addEventListener('submit', async function (e) {
+  document.addEventListener('submit', async function (e) {
+      if (!e.target || e.target.id !== 'waitlistForm') return;
       e.preventDefault();
+      const formEl = e.target;
       const btn = document.getElementById('waitlistSubmitBtn');
       const success = document.getElementById('waitlistSuccess');
       const emailInput = document.getElementById('waitlistEmail');
       const email = emailInput.value;
 
-      if (!validateForm(e.target)) return;
+      if (!validateForm(formEl)) return;
       btn.innerText = "Adding...";
       btn.disabled = true;
       showSpinner();
@@ -849,8 +850,8 @@
           await submitToGoogleSheetWithRetry(data, { retries: 2, timeoutMs: 45000 });
         }
         // Hide form and show success message smoothly
-        waitlistForm.style.display = 'none';
-        success.style.display = 'block';
+        formEl.style.display = 'none';
+        if (success) success.style.display = 'block';
         localStorage.removeItem(WAITLIST_STORAGE_KEY);
       } catch (err) {
         showCustomAlert("Submission Error: " + (err && err.message ? err.message : String(err)), 'error', 7000);
@@ -860,7 +861,6 @@
         hideSpinner();
       }
     });
-  }
 
   function closeCommModal() {
     document.getElementById('commModal').classList.remove('active');
@@ -894,9 +894,21 @@
     }
   }
 
+  function requireAuthGate(pathway) {
+    window.pendingPathway = pathway || 'delegate';
+    if (typeof window.showCustomAlert === 'function') {
+      window.showCustomAlert('Please sign in with Google or Email to open registration forms.', 'info');
+    }
+    if (typeof window.openAuthModal === 'function') {
+      window.openAuthModal('signup');
+    } else if (typeof window.selectPathway === 'function' && window.selectPathway !== selectPathway) {
+      window.selectPathway(pathway || 'delegate');
+    }
+  }
+
   function openSocialsRegistration() {
     if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
-      if (typeof window.selectPathway === 'function') window.selectPathway('socials');
+      requireAuthGate('socials');
       return;
     }
     if (typeof restoreSocialsFormData === 'function') restoreSocialsFormData();
@@ -917,7 +929,7 @@
 
   function openSecRegistration() {
     if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
-      if (typeof window.selectPathway === 'function') window.selectPathway('secretariat');
+      requireAuthGate('secretariat');
       return;
     }
     const secModal = document.getElementById('secModal');
@@ -937,7 +949,7 @@
 
   function openDelRegistration() {
     if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
-      if (typeof window.selectPathway === 'function') window.selectPathway('delegation');
+      requireAuthGate('delegation');
       return;
     }
     restoreDelFormData();
@@ -1222,7 +1234,7 @@
 
   function openRegistration() {
     if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
-      if (typeof window.selectPathway === 'function') window.selectPathway('delegate');
+      requireAuthGate('delegate');
       return;
     }
     restoreFormData();
@@ -1470,13 +1482,15 @@
     });
   });
 
-  // Handle form submission
-  if (regForm) regForm.addEventListener('submit', async function (e) {
+  // Handle form submission (document-level delegation so client-side navigation never loses the listener)
+  document.addEventListener('submit', async function (e) {
+    if (!e.target || e.target.id !== 'regForm') return;
     e.preventDefault();
-    if (!validateForm(e.target)) return;
-    const btn = e.target.querySelector('button[type="submit"]');
+    const formEl = e.target;
+    if (!validateForm(formEl)) return;
+    const btn = formEl.querySelector('button[type="submit"]');
     const closeBtn = document.getElementById('closeModal');
-    const backBtns = e.target.querySelectorAll('.btn-back');
+    const backBtns = formEl.querySelectorAll('.btn-back');
 
     // Submission Hardening
     btn.disabled = true;
@@ -1582,7 +1596,7 @@
 
       const ticketId = (submitRes && (submitRes.regId || submitRes.delegateId)) || `RM26-DEL-${Math.floor(1000 + Math.random() * 9000)}`;
       clearFormData();
-      regForm.reset();
+      formEl.reset();
       nextStep(1);
       closeRegistration();
       if (typeof window.showPaymentReceiptModal === 'function') {
@@ -2014,13 +2028,15 @@
     } catch(e) {}
   }
 
-  if (delRegForm) delRegForm.addEventListener('submit', async function (e) {
+  document.addEventListener('submit', async function (e) {
+    if (!e.target || e.target.id !== 'delRegForm') return;
     e.preventDefault();
-    const btn = e.target.querySelector('button[type="submit"]');
+    const formEl = e.target;
+    const btn = formEl.querySelector('button[type="submit"]');
     const closeBtn = document.getElementById('closeDelModal');
-    const backBtns = e.target.querySelectorAll('.btn-back');
+    const backBtns = formEl.querySelectorAll('.btn-back');
 
-    if (!validateForm(e.target)) return;
+    if (!validateForm(formEl)) return;
     // Submission Hardening
     btn.disabled = true;
     btn.innerHTML = 'Submitting...';
@@ -2048,7 +2064,7 @@
       const fileInput = document.getElementById("delDriveLink");
       let fileBase64 = "";
       let fileName = "";
-      if (fileInput.files.length > 0) {
+      if (fileInput && fileInput.files && fileInput.files.length > 0) {
         const file = fileInput.files[0];
         fileBase64 = await fileToBase64(file);
         fileName = file.name;
@@ -2089,7 +2105,7 @@
       }
       const delTicketId = apiJson.delegationId || apiJson.id || `RM-INST-${Math.floor(1000 + Math.random() * 9000)}`;
       clearDelFormData();
-      delRegForm.reset();
+      formEl.reset();
       nextDelStep(1);
       updateDelPrice();
       updateDelegateFields();
@@ -2194,7 +2210,7 @@
 
   function openOcRegistration() {
     if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
-      if (typeof window.selectPathway === 'function') window.selectPathway('oc');
+      requireAuthGate('oc');
       return;
     }
     restoreOcFormData();
@@ -2319,13 +2335,16 @@
     });
   }
 
-  if (ocRegForm) ocRegForm.addEventListener('submit', async function (e) {
+  document.addEventListener('submit', async function (e) {
+    if (!e.target || e.target.id !== 'ocRegForm') return;
     e.preventDefault();
-    const btn = e.target.querySelector('button[type="submit"]');
+    if (typeof window.handleOcSubmit === 'function') return;
+    const formEl = e.target;
+    const btn = formEl.querySelector('button[type="submit"]');
     const closeBtn = document.getElementById('closeOcModal');
-    const backBtns = e.target.querySelectorAll('.btn-back');
+    const backBtns = formEl.querySelectorAll('.btn-back');
 
-    if (!validateForm(e.target)) return;
+    if (!validateForm(formEl)) return;
     // Submission Hardening
     btn.disabled = true;
     btn.innerHTML = 'Submitting...';
@@ -2773,7 +2792,7 @@
 
   function openEbRegistration() {
     if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
-      if (typeof window.selectPathway === 'function') window.selectPathway('eb');
+      requireAuthGate('eb');
       return;
     }
     restoreEbFormData();
@@ -2819,13 +2838,16 @@
     if (targetStep) targetStep.classList.add('active');
   }
 
-  if (ebRegForm) ebRegForm.addEventListener('submit', async function (e) {
+  document.addEventListener('submit', async function (e) {
+    if (!e.target || e.target.id !== 'ebRegForm') return;
     e.preventDefault();
-    const btn = e.target.querySelector('button[type="submit"]');
+    if (typeof window.handleEbSubmit === 'function') return;
+    const formEl = e.target;
+    const btn = formEl.querySelector('button[type="submit"]');
     const closeBtn = document.getElementById('closeEbModal');
-    const backBtns = e.target.querySelectorAll('.btn-back');
+    const backBtns = formEl.querySelectorAll('.btn-back');
 
-    if (!validateForm(e.target)) return;
+    if (!validateForm(formEl)) return;
     // Submission Hardening
     btn.disabled = true;
     btn.innerHTML = 'Submitting Application...';
@@ -3380,44 +3402,49 @@
     ], { duration: 5000 });
   }
 
-  // Global exports for inline HTML onclick handlers
+  // Global exports for inline HTML onclick handlers (NEVER clobber React page.jsx handlers)
   if (typeof window !== 'undefined') {
-    window.openSelectionModal = typeof openSelectionModal !== 'undefined' ? openSelectionModal : () => { };
-    window.closeSelectionModal = typeof closeSelectionModal !== 'undefined' ? closeSelectionModal : () => { };
-    window.openRegistration = typeof openRegistration !== 'undefined' ? openRegistration : () => { };
-    window.closeRegistration = typeof closeRegistration !== 'undefined' ? closeRegistration : () => { };
-    window.openDelRegistration = typeof openDelRegistration !== 'undefined' ? openDelRegistration : () => { };
-    window.closeDelRegistration = typeof closeDelRegistration !== 'undefined' ? closeDelRegistration : () => { };
-    window.openOcRegistration = typeof openOcRegistration !== 'undefined' ? openOcRegistration : () => { };
-    window.closeOcRegistration = typeof closeOcRegistration !== 'undefined' ? closeOcRegistration : () => { };
-    window.openEbRegistration = typeof openEbRegistration !== 'undefined' ? openEbRegistration : () => { };
-    window.closeEbRegistration = typeof closeEbRegistration !== 'undefined' ? closeEbRegistration : () => { };
-    window.openEbModal = typeof openEbRegistration !== 'undefined' ? openEbRegistration : () => { };
-    window.closeEbModal = typeof closeEbRegistration !== 'undefined' ? closeEbRegistration : () => { };
-    window.openOcModal = typeof openOcRegistration !== 'undefined' ? openOcRegistration : () => { };
-    window.closeOcModal = typeof closeOcRegistration !== 'undefined' ? closeOcRegistration : () => { };
-    window.openSocialsModal = typeof openSocialsRegistration !== 'undefined' ? openSocialsRegistration : () => { };
-    window.openSocialsRegistration = typeof openSocialsRegistration !== 'undefined' ? openSocialsRegistration : () => { };
-    window.closeSocialsModal = typeof closeSocialsRegistration !== 'undefined' ? closeSocialsRegistration : () => { };
-    window.closeSocialsRegistration = typeof closeSocialsRegistration !== 'undefined' ? closeSocialsRegistration : () => { };
-    window.openSecModal = typeof openSecRegistration !== 'undefined' ? openSecRegistration : () => { };
-    window.openSecRegistration = typeof openSecRegistration !== 'undefined' ? openSecRegistration : () => { };
-    window.closeSecModal = typeof closeSecRegistration !== 'undefined' ? closeSecRegistration : () => { };
-    window.closeSecRegistration = typeof closeSecRegistration !== 'undefined' ? closeSecRegistration : () => { };
-    window.selectPathway = typeof selectPathway !== 'undefined' ? selectPathway : () => { };
-    window.openSelection = typeof openSelection !== 'undefined' ? openSelection : (typeof openSelectionModal !== 'undefined' ? openSelectionModal : () => { });
-    window.openTermsModal = typeof openTermsModal !== 'undefined' ? openTermsModal : () => { };
-    window.closeTermsModal = typeof closeTermsModal !== 'undefined' ? closeTermsModal : () => { };
-    window.openCommModal = typeof openCommModal !== 'undefined' ? openCommModal : () => { };
-    window.closeCommModal = typeof closeCommModal !== 'undefined' ? closeCommModal : () => { };
-    window.openCommitteeIntro = typeof openCommitteeIntro !== 'undefined' ? openCommitteeIntro : () => { };
-    window.showCustomAlert = typeof showCustomAlert !== 'undefined' ? showCustomAlert : (msg) => alert(msg);
-    window.nextStep = typeof nextStep !== 'undefined' ? nextStep : () => { };
-    window.nextDelStep = typeof nextDelStep !== 'undefined' ? nextDelStep : () => { };
-    window.nextOcStep = typeof nextOcStep !== 'undefined' ? nextOcStep : () => { };
-    window.nextEbStep = typeof nextEbStep !== 'undefined' ? nextEbStep : () => { };
-    window.updatePortfolioOptions = typeof updatePortfolioOptions !== 'undefined' ? updatePortfolioOptions : () => { };
-    window.copyUPI = typeof copyUPI !== 'undefined' ? copyUPI : () => { };
+    const bindFallback = (name, fn) => {
+      if (typeof window[name] !== 'function') {
+        window[name] = typeof fn === 'function' ? fn : () => { };
+      }
+    };
+    bindFallback('openSelectionModal', typeof openSelectionModal !== 'undefined' ? openSelectionModal : undefined);
+    bindFallback('closeSelectionModal', typeof closeSelectionModal !== 'undefined' ? closeSelectionModal : undefined);
+    bindFallback('openRegistration', typeof openRegistration !== 'undefined' ? openRegistration : undefined);
+    bindFallback('closeRegistration', typeof closeRegistration !== 'undefined' ? closeRegistration : undefined);
+    bindFallback('openDelRegistration', typeof openDelRegistration !== 'undefined' ? openDelRegistration : undefined);
+    bindFallback('closeDelRegistration', typeof closeDelRegistration !== 'undefined' ? closeDelRegistration : undefined);
+    bindFallback('openOcRegistration', typeof openOcRegistration !== 'undefined' ? openOcRegistration : undefined);
+    bindFallback('closeOcRegistration', typeof closeOcRegistration !== 'undefined' ? closeOcRegistration : undefined);
+    bindFallback('openEbRegistration', typeof openEbRegistration !== 'undefined' ? openEbRegistration : undefined);
+    bindFallback('closeEbRegistration', typeof closeEbRegistration !== 'undefined' ? closeEbRegistration : undefined);
+    bindFallback('openEbModal', typeof openEbRegistration !== 'undefined' ? openEbRegistration : undefined);
+    bindFallback('closeEbModal', typeof closeEbRegistration !== 'undefined' ? closeEbRegistration : undefined);
+    bindFallback('openOcModal', typeof openOcRegistration !== 'undefined' ? openOcRegistration : undefined);
+    bindFallback('closeOcModal', typeof closeOcRegistration !== 'undefined' ? closeOcRegistration : undefined);
+    bindFallback('openSocialsModal', typeof openSocialsRegistration !== 'undefined' ? openSocialsRegistration : undefined);
+    bindFallback('openSocialsRegistration', typeof openSocialsRegistration !== 'undefined' ? openSocialsRegistration : undefined);
+    bindFallback('closeSocialsModal', typeof closeSocialsRegistration !== 'undefined' ? closeSocialsRegistration : undefined);
+    bindFallback('closeSocialsRegistration', typeof closeSocialsRegistration !== 'undefined' ? closeSocialsRegistration : undefined);
+    bindFallback('openSecModal', typeof openSecRegistration !== 'undefined' ? openSecRegistration : undefined);
+    bindFallback('openSecRegistration', typeof openSecRegistration !== 'undefined' ? openSecRegistration : undefined);
+    bindFallback('closeSecModal', typeof closeSecRegistration !== 'undefined' ? closeSecRegistration : undefined);
+    bindFallback('closeSecRegistration', typeof closeSecRegistration !== 'undefined' ? closeSecRegistration : undefined);
+    bindFallback('selectPathway', typeof selectPathway !== 'undefined' ? selectPathway : undefined);
+    bindFallback('openSelection', typeof openSelection !== 'undefined' ? openSelection : (typeof openSelectionModal !== 'undefined' ? openSelectionModal : undefined));
+    bindFallback('openTermsModal', typeof openTermsModal !== 'undefined' ? openTermsModal : undefined);
+    bindFallback('closeTermsModal', typeof closeTermsModal !== 'undefined' ? closeTermsModal : undefined);
+    bindFallback('openCommModal', typeof openCommModal !== 'undefined' ? openCommModal : undefined);
+    bindFallback('closeCommModal', typeof closeCommModal !== 'undefined' ? closeCommModal : undefined);
+    bindFallback('openCommitteeIntro', typeof openCommitteeIntro !== 'undefined' ? openCommitteeIntro : undefined);
+    bindFallback('showCustomAlert', typeof showCustomAlert !== 'undefined' ? showCustomAlert : (msg) => alert(msg));
+    bindFallback('nextStep', typeof nextStep !== 'undefined' ? nextStep : undefined);
+    bindFallback('nextDelStep', typeof nextDelStep !== 'undefined' ? nextDelStep : undefined);
+    bindFallback('nextOcStep', typeof nextOcStep !== 'undefined' ? nextOcStep : undefined);
+    bindFallback('nextEbStep', typeof nextEbStep !== 'undefined' ? nextEbStep : undefined);
+    bindFallback('updatePortfolioOptions', typeof updatePortfolioOptions !== 'undefined' ? updatePortfolioOptions : undefined);
+    bindFallback('copyUPI', typeof copyUPI !== 'undefined' ? copyUPI : undefined);
     window.copyDelUPI = typeof copyDelUPI !== 'undefined' ? copyDelUPI : () => { };
     window.copyOcUPI = typeof copyOcUPI !== 'undefined' ? copyOcUPI : () => { };
     window.copyEbUPI = typeof copyEbUPI !== 'undefined' ? copyEbUPI : () => { };

@@ -147,7 +147,7 @@ export const homeHtml = `
       <span class="modal-subtitle">Step 1 of 3 · Personal Details</span>
     </div>
     
-    <form id="regForm" novalidate>
+    <form id="regForm" action="javascript:void(0);" novalidate>
       <!-- STEP 1: PERSONAL DETAILS -->
       <div class="form-step active" id="step1">
         <div class="form-group">
@@ -435,7 +435,7 @@ export const homeHtml = `
       </div>
 
       <div id="waitlistContainer">
-        <form id="waitlistForm">
+        <form id="waitlistForm" action="javascript:void(0);">
           <div class="waitlist-form">
             <input data-required="true">
             <button type="submit" class="waitlist-btn" id="waitlistSubmitBtn">Notify Me</button>
@@ -1543,7 +1543,7 @@ export const homeHtml = `
       <span class="modal-subtitle">Applications · Edition 2.0</span>
     </div>
     
-    <form id="ocRegForm" novalidate>
+    <form id="ocRegForm" action="javascript:void(0);" novalidate>
       <!-- STEP 1: PERSONAL & CORE DETAILS -->
       <div class="form-step active" id="ocStep1">
         <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
@@ -1935,7 +1935,7 @@ export const homeHtml = `
       <span class="modal-subtitle">Applications · Edition 2.0</span>
     </div>
     
-    <form id="ebRegForm" novalidate>
+    <form id="ebRegForm" action="javascript:void(0);" novalidate>
       <!-- STEP 1: PERSONAL DETAILS -->
       <div class="form-step active" id="ebStep1">
         <div class="form-group">
@@ -2108,7 +2108,7 @@ export const homeHtml = `
       </div>
     </div>
     
-    <form id="delRegForm" novalidate>
+    <form id="delRegForm" action="javascript:void(0);" novalidate>
       <!-- STEP 1: INSTITUTION DETAILS -->
       <div class="form-step active" id="delStep1">
         <div class="form-group">
@@ -2244,7 +2244,7 @@ export const homeHtml = `
       </div>
     </div>
     
-    <form id="socialsRegForm" novalidate>
+    <form id="socialsRegForm" action="javascript:void(0);" novalidate>
       <!-- STEP 1: PERSONAL DETAILS -->
       <div class="form-step active" id="socialsStep1">
         <div class="form-group">

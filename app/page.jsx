@@ -458,6 +458,8 @@ export default function Home() {
         institute: document.getElementById("socialsInst")?.value?.trim() || "",
         dob: document.getElementById("socialsDob")?.value || "",
         grade: document.getElementById("socialsGrade")?.value || "",
+        emergency_name: document.getElementById("socialsParentName")?.value?.trim() || "",
+        emergency_phone: document.getElementById("socialsParentPhone")?.value?.trim() || "",
         transport: groupTransport,
         referral: document.getElementById("socialsReferral")?.value?.trim() || "",
         amount: socialsFee,
@@ -618,18 +620,23 @@ export default function Home() {
       }
     };
 
-    // Attach listeners to OC, EB, and Socials forms once (no document.body MutationObserver)
+    // Document-level submit delegation for OC, EB, Socials, and Secretariat forms
+    // (guarantees e.preventDefault() ALWAYS runs even after client-side navigation or hydration)
+    const handleDelegatedModalSubmit = (e) => {
+      const formId = e?.target?.id;
+      if (!formId) return;
+      if (formId === "ocRegForm" && typeof window.handleOcSubmit === "function") {
+        window.handleOcSubmit(e);
+      } else if (formId === "ebRegForm" && typeof window.handleEbSubmit === "function") {
+        window.handleEbSubmit(e);
+      } else if (formId === "socialsRegForm" && typeof window.handleSocialsSubmit === "function") {
+        window.handleSocialsSubmit(e);
+      }
+    };
+    document.addEventListener("submit", handleDelegatedModalSubmit);
+
+    // Attach file input listeners once (no document.body MutationObserver)
     const bindCustomForms = () => {
-      const ocForm = document.getElementById("ocRegForm");
-      if (ocForm && !ocForm.__bound) {
-        ocForm.__bound = true;
-        ocForm.onsubmit = window.handleOcSubmit;
-      }
-      const ebForm = document.getElementById("ebRegForm");
-      if (ebForm && !ebForm.__bound) {
-        ebForm.__bound = true;
-        ebForm.onsubmit = window.handleEbSubmit;
-      }
       const ebCvInput = document.getElementById("ebCv");
       if (ebCvInput && !ebCvInput.__bound) {
         ebCvInput.__bound = true;
@@ -723,17 +730,13 @@ export default function Home() {
           }
         });
       }
-      const socForm = document.getElementById("socialsRegForm");
-      if (socForm && !socForm.__bound) {
-        socForm.__bound = true;
-        socForm.onsubmit = window.handleSocialsSubmit;
-      }
     };
     bindCustomForms();
     const bindTimer = setTimeout(bindCustomForms, 300);
 
     return () => {
       clearTimeout(bindTimer);
+      document.removeEventListener("submit", handleDelegatedModalSubmit);
       unsubscribe();
     };
   }, []);
@@ -1405,7 +1408,7 @@ export default function Home() {
           if (window.restoreAllModalDrafts) window.restoreAllModalDrafts("socialsModal");
           const socialsModal = document.getElementById("socialsModal");
           if (socialsModal) {
-            const socFee = Number(window.__siteSettings?.socialsFee || 999);
+            const socFee = Number(window.__siteSettings?.socialsFee || 499);
             const feeEl = document.getElementById("socialsFeeDisplay");
             if (feeEl) feeEl.innerText = `Pass Fee: ₹${socFee.toLocaleString("en-IN")}`;
             const scanEl = document.getElementById("socialsQRScanLabel");
@@ -1439,18 +1442,22 @@ export default function Home() {
       window.openSecModal = function () {
         window.selectPathway("secretariat");
       };
+      window.openSecRegistration = window.openSecModal;
 
       window.openOcModal = function () {
         window.selectPathway("oc");
       };
+      window.openOcRegistration = window.openOcModal;
 
       window.openEbModal = function () {
         window.selectPathway("eb");
       };
+      window.openEbRegistration = window.openEbModal;
 
       window.openSocialsModal = function () {
         window.selectPathway("socials");
       };
+      window.openSocialsRegistration = window.openSocialsModal;
 
       window.nextSocialsStep = function (stepNum) {
         const modal = document.getElementById("socialsModal");
