@@ -627,7 +627,13 @@ export async function POST(request) {
           q = q.eq('reg_id', regId);
         }
         const { error: sbErr } = await q;
-        if (sbErr) console.warn('[API /api/delegate POST] Supabase update error:', sbErr.message);
+        if (sbErr) {
+          console.error('[API /api/delegate POST] Supabase update error:', sbErr.message);
+          return NextResponse.json(
+            { success: false, message: `Could not save changes: ${sbErr.message}` },
+            { status: 500 }
+          );
+        }
       } catch (sbErr) {
         console.warn('[API /api/delegate POST] Supabase update notice:', sbErr.message);
       }

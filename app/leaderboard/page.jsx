@@ -169,24 +169,24 @@ export default function LeaderboardPage() {
         </div>
 
         {/* Summary Metrics Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-4 rounded-lg border border-white/10 bg-[#08080a]">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Verified Referrals</div>
-            <div className="text-2xl font-bold font-mono text-white mt-1">{summary.totalVerified}</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div className="p-4 sm:p-5 rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Verified Referrals</div>
+            <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-white mt-1.5">{summary.totalVerified}</div>
           </div>
-          <div className="p-4 rounded-lg border border-white/10 bg-[#08080a]">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Total Signups</div>
-            <div className="text-2xl font-bold font-mono text-white mt-1">{summary.totalReferred}</div>
+          <div className="p-4 sm:p-5 rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Total Signups</div>
+            <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-white mt-1.5">{summary.totalReferred}</div>
           </div>
-          <div className="p-4 rounded-lg border border-white/10 bg-[#08080a]">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Cash Pool Earned</div>
-            <div className="text-2xl font-bold font-mono text-emerald-400 mt-1">
+          <div className="p-4 sm:p-5 rounded-2xl border border-emerald-500/20 bg-gradient-to-b from-emerald-950/25 to-[#070709] shadow-[inset_0_1px_0_rgba(16,185,129,0.14)]">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-emerald-400/80">Cash Pool Earned</div>
+            <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-300 mt-1.5">
               ₹{Number(summary.totalCashEarned || 0).toLocaleString("en-IN")}
             </div>
           </div>
-          <div className="p-4 rounded-lg border border-white/10 bg-[#08080a]">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Active Referrers</div>
-            <div className="text-2xl font-bold font-mono text-white mt-1">{summary.activeBringers}</div>
+          <div className="p-4 sm:p-5 rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Active Referrers</div>
+            <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-white mt-1.5">{summary.activeBringers}</div>
           </div>
         </div>
 
@@ -224,9 +224,9 @@ export default function LeaderboardPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {top3.map((entry, idx) => {
               const accents = [
-                "border-amber-400/45 bg-amber-500/[0.05]",
-                "border-zinc-400/35 bg-zinc-400/[0.04]",
-                "border-orange-500/35 bg-orange-500/[0.04]",
+                "border-amber-400/35 bg-gradient-to-b from-amber-500/[0.10] via-[#0b0b0f] to-[#070709] shadow-[inset_0_1px_0_rgba(251,191,36,0.22)]",
+                "border-zinc-300/25 bg-gradient-to-b from-zinc-400/[0.08] via-[#0b0b0f] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]",
+                "border-orange-400/30 bg-gradient-to-b from-orange-500/[0.08] via-[#0b0b0f] to-[#070709] shadow-[inset_0_1px_0_rgba(251,146,60,0.18)]",
               ];
               const rankColors = ["text-amber-300", "text-zinc-300", "text-orange-300"];
               return (

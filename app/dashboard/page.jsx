@@ -1382,44 +1382,44 @@ export default function DelegateDashboard() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#1f1f1f] border border-[#1f1f1f] rounded-md overflow-hidden">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setActiveTab("application")}
-                    className="bg-black p-3.5 text-left cursor-pointer hover:bg-white/[0.02]"
+                    className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 text-left cursor-pointer hover:border-white/20 transition-all"
                   >
-                    <span className="block text-[10px] text-zinc-500">Payment</span>
-                    <span className={`block text-sm font-semibold mt-1 ${isPaymentFailed ? "text-red-400" : "text-white"}`}>
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Payment</span>
+                    <span className={`block text-sm font-semibold mt-1.5 ${isPaymentFailed ? "text-red-400" : isPaid ? "text-emerald-300" : "text-amber-300"}`}>
                       {isPaymentFailed ? "Failed" : isPaid ? "Verified" : "Pending"}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("application")}
-                    className="bg-black p-3.5 text-left cursor-pointer hover:bg-white/[0.02]"
+                    className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 text-left cursor-pointer hover:border-white/20 transition-all"
                   >
-                    <span className="block text-[10px] text-zinc-500">Allotment</span>
-                    <span className="block text-sm font-semibold text-white mt-1 truncate">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Allotment</span>
+                    <span className="block text-sm font-semibold text-white mt-1.5 truncate">
                       {delegateRecord.allocatedCommittee || "Pending"}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("pass")}
-                    className="bg-black p-3.5 text-left cursor-pointer hover:bg-white/[0.02]"
+                    className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 text-left cursor-pointer hover:border-white/20 transition-all"
                   >
-                    <span className="block text-[10px] text-zinc-500">Gate Pass</span>
-                    <span className="block text-sm font-semibold text-white mt-1">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Gate Pass</span>
+                    <span className="block text-sm font-semibold text-white mt-1.5">
                       {isPaid ? "Active →" : "Locked"}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("referrals")}
-                    className="bg-black p-3.5 text-left cursor-pointer hover:bg-white/[0.02]"
+                    className="rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 text-left cursor-pointer hover:border-white/20 transition-all"
                   >
-                    <span className="block text-[10px] text-zinc-500">RES Points</span>
-                    <span className="block text-sm font-semibold text-white mt-1">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">RES Points</span>
+                    <span className="block text-sm font-semibold font-mono tabular-nums text-white mt-1.5">
                       {(delegateRecord.referralStats?.activePoints || 0).toLocaleString("en-IN")} RES
                     </span>
                   </button>
@@ -1429,7 +1429,7 @@ export default function DelegateDashboard() {
                   <button
                     type="button"
                     onClick={() => setActiveTab("pass")}
-                    className="h-10 px-3 rounded-md bg-white text-black text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="h-10 px-4 rounded-xl bg-white text-black hover:bg-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-sm"
                   >
                     <span>Open Gate Pass</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1437,7 +1437,7 @@ export default function DelegateDashboard() {
                   <button
                     type="button"
                     onClick={() => setActiveTab("referrals")}
-                    className="h-10 px-3 rounded-md border border-[#262626] bg-black text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="h-10 px-4 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <span>Share Referral</span>
                   </button>

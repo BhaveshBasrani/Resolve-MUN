@@ -166,12 +166,20 @@ const parseDateMs = (val) => {
 const formatDisplayDate = (val) => {
   if (!val) return "Live";
   const ms = parseDateMs(val);
-  if (!ms) return String(val).slice(0, 10);
-  return new Date(ms).toLocaleDateString("en-IN", {
+  if (!ms) return String(val).slice(0, 19);
+  const d = new Date(ms);
+  const datePart = d.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+  const timePart = d.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  return `${datePart} · ${timePart}`;
 };
 
 export default function SuperAdminPage() {
@@ -239,6 +247,10 @@ export default function SuperAdminPage() {
   const [viewingDossier, setViewingDossier] = useState(null);
   const [allottingDelegate, setAllottingDelegate] = useState(null);
   const [viewingDraftLead, setViewingDraftLead] = useState(null);
+  const [leadSearch, setLeadSearch] = useState("");
+  const [leadStatusFilter, setLeadStatusFilter] = useState("ALL");
+  const [leadNotesDrafts, setLeadNotesDrafts] = useState({});
+  const [savingLeadId, setSavingLeadId] = useState(null);
   const [leadsFilter, setLeadsFilter] = useState("ALL");
   const [allotForm, setAllotForm] = useState({
     committee: "DISEC",
@@ -1004,6 +1016,54 @@ export default function SuperAdminPage() {
   };
 
   // Delete Abandoned Lead (Optimistic & Zero Lag)
+  const handleUpdateLead = async (lead, updates = {}) => {
+    const key = lead.id || lead.leadId || lead.email || lead.phone;
+    if (!key) return;
+    setSavingLeadId(key);
+    const nowIso = new Date().toISOString();
+    const nextPatch = {
+      ...(updates.leadStatus !== undefined ? { leadStatus: updates.leadStatus } : {}),
+      ...(updates.adminNotes !== undefined ? { adminNotes: updates.adminNotes } : {}),
+      ...(updates.followUpDate !== undefined ? { followUpDate: updates.followUpDate } : {}),
+      ...(updates.markContacted || updates.leadStatus === "Contacted" ? { lastContactedAt: nowIso } : {}),
+    };
+    setAbandonedLeads((prev) =>
+      prev.map((item) => {
+        const itemKey = item.id || item.leadId || item.email || item.phone;
+        return itemKey === key ? { ...item, ...nextPatch } : item;
+      })
+    );
+    setViewingDraftLead((prev) => {
+      if (!prev) return prev;
+      const prevKey = prev.id || prev.leadId || prev.email || prev.phone;
+      return prevKey === key ? { ...prev, ...nextPatch } : prev;
+    });
+    try {
+      const res = await fetch("/api/admin/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "ADMIN_UPDATE_LEAD",
+          leadId: lead.id || lead.leadId || "",
+          email: lead.email || "",
+          phone: lead.phone || "",
+          ...updates,
+          ...(updates.leadStatus === "Contacted" ? { markContacted: true } : {}),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.status === "error") {
+        notify(json.message || "Failed to save lead update.", "error");
+      } else {
+        notify("Lead CRM updated.");
+      }
+    } catch (err) {
+      notify(err?.message || "Network error saving lead.", "error");
+    } finally {
+      setSavingLeadId(null);
+    }
+  };
+
   const handleDeleteLead = async (leadId, email, fullName) => {
     if (!window.confirm(`Are you sure you want to delete lead ${fullName || email || leadId}?`)) return;
 
@@ -3280,17 +3340,50 @@ export default function SuperAdminPage() {
           {/* ===============================================================
               TAB: ABANDONED LEADS & REAL-TIME DRAFT TELEMETRY
               =============================================================== */}
-          {activeTab === "leads" && (
+          {activeTab === "leads" && (() => {
+            const registeredEmailSet = new Set(
+              (registrations || []).map((r) => String(r.email || "").trim().toLowerCase()).filter(Boolean)
+            );
+            const registeredPhoneSet = new Set(
+              (registrations || []).map((r) => String(r.phone || "").replace(/\D/g, "").slice(-10)).filter((p) => p.length === 10)
+            );
+            const LEAD_STATUSES = ["New", "Contacted", "Follow-Up", "Converted", "Dead"];
+            const statusCounts = { ALL: abandonedLeads.length };
+            LEAD_STATUSES.forEach((st) => {
+              statusCounts[st] = abandonedLeads.filter((l) => (l.leadStatus || "New") === st).length;
+            });
+            const q = leadSearch.trim().toLowerCase();
+            const filteredLeads = abandonedLeads.filter((l) => {
+              const st = l.leadStatus || "New";
+              if (leadStatusFilter !== "ALL" && st !== leadStatusFilter) return false;
+              if (!q) return true;
+              return (
+                String(l.fullName || l.name || "").toLowerCase().includes(q) ||
+                String(l.email || "").toLowerCase().includes(q) ||
+                String(l.phone || "").toLowerCase().includes(q) ||
+                String(l.institution || "").toLowerCase().includes(q) ||
+                String(l.adminNotes || "").toLowerCase().includes(q)
+              );
+            });
+            const statusTone = (st) => {
+              if (st === "Converted") return "border-emerald-500/35 bg-emerald-500/15 text-emerald-300";
+              if (st === "Contacted") return "border-sky-500/35 bg-sky-500/15 text-sky-300";
+              if (st === "Follow-Up") return "border-amber-500/35 bg-amber-500/15 text-amber-300";
+              if (st === "Dead") return "border-zinc-600/40 bg-zinc-800/50 text-zinc-400";
+              return "border-white/20 bg-white/[0.06] text-white";
+            };
+
+            return (
             <Card>
-              <CardHeader>
+              <CardHeader className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Sparkles className="h-4 w-4 text-cyan-400" />
-                      Abandoned Draft Leads &amp; Live Telemetry ({abandonedLeads.length})
+                      Abandoned Leads CRM &amp; Recovery Pipeline ({filteredLeads.length}/{abandonedLeads.length})
                     </CardTitle>
                     <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                      Real-time drop-off beacon capturing candidates typing in forms before submission. Click Inspect to view all typed fields.
+                      Live form drop-off telemetry with status tracking, persistent call/WhatsApp notes, exact timestamps, and one-click recovery.
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
@@ -3307,12 +3400,45 @@ export default function SuperAdminPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => exportCsv(abandonedLeads, "abandoned_leads")}
-                      className="h-8 gap-1.5 text-xs border-white/15"
+                      onClick={() => exportCsv(filteredLeads, "abandoned_leads_crm")}
+                      className="h-8 gap-1.5 text-xs border-white/15 cursor-pointer"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Export CSV
                     </Button>
+                  </div>
+                </div>
+
+                {/* CRM Filter Pills + Search */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {["ALL", ...LEAD_STATUSES].map((st) => {
+                      const active = leadStatusFilter === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setLeadStatusFilter(st)}
+                          className={`h-7 px-2.5 rounded-lg border text-[11px] font-mono transition-colors cursor-pointer ${
+                            active
+                              ? "bg-white text-black border-white font-semibold"
+                              : "bg-black/60 text-zinc-400 border-white/10 hover:text-white hover:border-white/25"
+                          }`}
+                        >
+                          {st === "ALL" ? "All" : st} ({statusCounts[st] || 0})
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="relative w-full lg:w-72">
+                    <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={leadSearch}
+                      onChange={(e) => setLeadSearch(e.target.value)}
+                      placeholder="Search name, email, phone, notes..."
+                      className="w-full h-8 pl-8 pr-3 rounded-lg border border-white/15 bg-black/70 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/40"
+                    />
                   </div>
                 </div>
               </CardHeader>
@@ -3321,74 +3447,155 @@ export default function SuperAdminPage() {
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-y border-white/10 bg-zinc-950 text-zinc-400 font-mono text-[10px] uppercase">
-                        <th className="px-4 py-3">Candidate / Form</th>
-                        <th className="px-4 py-3">Contact Credentials</th>
-                        <th className="px-4 py-3">School &amp; Grade</th>
-                        <th className="px-4 py-3">Committee Preferences</th>
-                        <th className="px-4 py-3">Progress</th>
-                        <th className="px-4 py-3">Timestamp</th>
+                        <th className="px-4 py-3">Candidate &amp; Form</th>
+                        <th className="px-4 py-3">Contact &amp; School</th>
+                        <th className="px-4 py-3">CRM Status &amp; Notes</th>
+                        <th className="px-4 py-3">Progress &amp; Prefs</th>
+                        <th className="px-4 py-3">Exact Timestamp (IST)</th>
                         <th className="px-4 py-3 text-right">Recovery Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
-                      {abandonedLeads.length === 0 ? (
+                      {filteredLeads.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="py-8 text-center text-zinc-500 text-xs">
-                            No active draft leads or drop-offs recorded at this time.
+                          <td colSpan={6} className="py-10 text-center text-zinc-500 text-xs">
+                            No leads matching this filter.
                           </td>
                         </tr>
                       ) : (
-                        abandonedLeads.map((l, idx) => (
-                          <tr key={l.id || idx} className="hover:bg-zinc-900/40 transition-colors">
-                            <td className="px-4 py-3">
-                              <span className="font-semibold text-white block">
-                                {l.fullName || l.name || "Prospective Candidate"}
-                              </span>
-                              <Badge variant="outline" className="text-[9px] font-mono mt-0.5 border-white/15 text-zinc-400">
+                        filteredLeads.map((l, idx) => {
+                          const leadKey = l.id || l.leadId || l.email || l.phone || `lead_${idx}`;
+                          const currentStatus = l.leadStatus || "New";
+                          const noteVal =
+                            leadNotesDrafts[leadKey] !== undefined
+                              ? leadNotesDrafts[leadKey]
+                              : l.adminNotes || "";
+                          const isNoteDirty = noteVal !== (l.adminNotes || "");
+                          const cleanPhone10 = String(l.phone || "").replace(/\D/g, "").slice(-10);
+                          const alreadyRegistered =
+                            (l.email && registeredEmailSet.has(String(l.email).trim().toLowerCase())) ||
+                            (cleanPhone10.length === 10 && registeredPhoneSet.has(cleanPhone10));
+
+                          return (
+                          <tr key={leadKey} className="hover:bg-white/[0.02] transition-colors align-top">
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold text-white">
+                                  {l.fullName || l.name || "Prospective Candidate"}
+                                </span>
+                                {alreadyRegistered && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-mono font-bold uppercase text-emerald-300">
+                                    Registered
+                                  </span>
+                                )}
+                              </div>
+                              <Badge variant="outline" className="text-[9px] font-mono mt-1 border-white/15 text-zinc-400">
                                 {l.formType || "Individual Delegate"}
                               </Badge>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-4 py-3.5">
                               {l.email ? (
-                                <a
-                                  href={`mailto:${l.email}`}
-                                  className="font-mono text-zinc-300 hover:text-white hover:underline block"
-                                >
-                                  {l.email}
-                                </a>
+                                <div className="flex items-center gap-1.5">
+                                  <a
+                                    href={`mailto:${l.email}`}
+                                    className="font-mono text-zinc-200 hover:text-white hover:underline truncate max-w-[180px]"
+                                  >
+                                    {l.email}
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(l.email);
+                                      notify("Copied email");
+                                    }}
+                                    className="text-zinc-500 hover:text-white cursor-pointer"
+                                    title="Copy email"
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                  </button>
+                                </div>
                               ) : (
                                 <span className="text-zinc-500 font-mono text-[11px] block italic">No email entered</span>
                               )}
-                              {l.phone ? (
-                                <span className="font-mono text-zinc-400 text-[11px] block mt-0.5">
-                                  {l.phone}
-                                </span>
-                              ) : null}
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="text-zinc-200 block truncate max-w-[150px]">
-                                {l.institution || "Individual"}
-                              </span>
-                              {l.grade && (
-                                <span className="text-[10px] text-zinc-500 font-mono block">
-                                  Grade {l.grade}
-                                </span>
+                              {l.phone && (
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <span className="font-mono text-zinc-400 text-[11px]">{l.phone}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(l.phone);
+                                      notify("Copied phone");
+                                    }}
+                                    className="text-zinc-500 hover:text-white cursor-pointer"
+                                    title="Copy phone"
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                  </button>
+                                </div>
                               )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="text-zinc-300 font-mono text-[11px] block truncate max-w-[180px]">
-                                {l.preferences || "Awaiting Selection"}
+                              <span className="text-[11px] text-zinc-500 block mt-1 truncate max-w-[190px]">
+                                {l.institution || "Individual"}{l.grade ? ` · Grade ${l.grade}` : ""}
                               </span>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
+                            <td className="px-4 py-3.5 min-w-[240px]">
+                              <div className="flex items-center gap-1.5 mb-1.5">
+                                <select
+                                  value={currentStatus}
+                                  onChange={(e) => handleUpdateLead(l, { leadStatus: e.target.value })}
+                                  className={`h-6 px-2 rounded-md border text-[10px] font-mono font-semibold focus:outline-none cursor-pointer ${statusTone(currentStatus)}`}
+                                >
+                                  {LEAD_STATUSES.map((st) => (
+                                    <option key={st} value={st} className="bg-zinc-950 text-white">
+                                      {st}
+                                    </option>
+                                  ))}
+                                </select>
+                                {l.lastContactedAt && (
+                                  <span className="text-[10px] font-mono text-zinc-500 truncate" title={`Last contacted: ${formatDisplayDate(l.lastContactedAt)}`}>
+                                    Contacted {formatDisplayDate(l.lastContactedAt)}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={noteVal}
+                                  onChange={(e) =>
+                                    setLeadNotesDrafts((prev) => ({ ...prev, [leadKey]: e.target.value }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleUpdateLead(l, { adminNotes: noteVal });
+                                    }
+                                  }}
+                                  placeholder="Add call / follow-up note..."
+                                  className="flex-1 h-7 px-2 rounded-md border border-white/10 bg-black/70 text-[11px] text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-white/35"
+                                />
+                                {isNoteDirty && (
+                                  <button
+                                    type="button"
+                                    disabled={savingLeadId === leadKey}
+                                    onClick={() => handleUpdateLead(l, { adminNotes: noteVal })}
+                                    className="h-7 px-2 rounded-md bg-white text-black text-[10px] font-semibold hover:bg-zinc-200 cursor-pointer shrink-0"
+                                  >
+                                    {savingLeadId === leadKey ? "..." : "Save"}
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5">
                               <Badge variant="outline" className="text-[10px] font-mono border-white/20 text-zinc-300">
                                 {l.lastStep || l.step || "Step 1"}
                               </Badge>
+                              <span className="text-zinc-400 font-mono text-[11px] block truncate max-w-[160px] mt-1">
+                                {l.preferences || "Awaiting Selection"}
+                              </span>
                             </td>
-                            <td className="px-4 py-3 text-[11px] font-mono text-zinc-500 whitespace-nowrap">
-                              {l.timestamp ? new Date(l.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Recent"}
+                            <td className="px-4 py-3.5 text-[11px] font-mono text-zinc-400 whitespace-nowrap tabular-nums">
+                              {formatDisplayDate(l.timestamp)}
                             </td>
-                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1.5">
                                 <Button
                                   variant="outline"
@@ -3434,8 +3641,9 @@ export default function SuperAdminPage() {
                                     )}`}
                                     target="_blank"
                                     rel="noreferrer"
+                                    onClick={() => handleUpdateLead(l, { leadStatus: "Contacted", markContacted: true })}
                                     className="h-7 px-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs flex items-center gap-1 font-mono transition-colors"
-                                    title="Open WhatsApp chat with prefilled message"
+                                    title="Open WhatsApp chat & mark Contacted"
                                   >
                                     <MessageSquare className="h-3 w-3" />
                                     <span>WA</span>
@@ -3472,14 +3680,16 @@ export default function SuperAdminPage() {
                               </div>
                             </td>
                           </tr>
-                        ))
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
                 </div>
               </CardContent>
             </Card>
-          )}
+            );
+          })()}
 
           {/* ===============================================================
               TAB: LUMEN DELEGATES (SEPARATE POOL + ADMIN-ONLY DISEC (LUMEN))
@@ -4119,6 +4329,9 @@ export default function SuperAdminPage() {
                                   <div className="text-[11px] text-zinc-400">{o.email}</div>
                                   <div className="text-[11px] font-mono text-zinc-500 mt-0.5">
                                     {o.phone || "—"} {o.appId ? `· ${o.appId}` : ""}
+                                  </div>
+                                  <div className="text-[10px] font-mono text-zinc-500 mt-1 tabular-nums">
+                                    {formatDisplayDate(o.timestamp || o.createdAt || o.created_at)}
                                   </div>
                                 </td>
                                 <td className="py-3.5 px-4 align-top">
@@ -7876,8 +8089,9 @@ export default function SuperAdminPage() {
                     {viewingDraftLead.formType || "Individual Delegate"}
                   </Badge>
                 </div>
-                <p className="text-xs text-zinc-400 font-mono mt-0.5">
-                  Captured at: {viewingDraftLead.timestamp ? new Date(viewingDraftLead.timestamp).toLocaleString() : "Recent"}
+                <p className="text-xs text-zinc-400 font-mono mt-0.5 tabular-nums">
+                  Captured at: {formatDisplayDate(viewingDraftLead.timestamp)}
+                  {viewingDraftLead.lastContactedAt ? ` · Last Contacted: ${formatDisplayDate(viewingDraftLead.lastContactedAt)}` : ""}
                 </p>
               </div>
               <button
@@ -8066,7 +8280,7 @@ export default function SuperAdminPage() {
                 </div>
                 <p className="text-xs text-zinc-400 font-mono">
                   Application ID: <span className="text-zinc-200">{selectedTeamApp.appId || selectedTeamApp.id || "APP-PENDING"}</span>
-                  {selectedTeamApp.timestamp && ` · Applied: ${new Date(selectedTeamApp.timestamp).toLocaleDateString()}`}
+                  {selectedTeamApp.timestamp && ` · Applied: ${formatDisplayDate(selectedTeamApp.timestamp)}`}
                 </p>
               </div>
 

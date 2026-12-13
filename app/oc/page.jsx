@@ -788,7 +788,7 @@ export default function OcOnboardingPortalPage() {
                   </div>
 
                   {/* Exact Discount Slider + Input (Any number ₹0–₹300) */}
-                  <div className="border border-[#262626] bg-[#050505] rounded-md p-4 space-y-3">
+                  <div className="rounded-xl border border-white/[0.09] bg-black/60 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="text-xs font-medium text-white">
                         Delegate Discount (₹0 – ₹{Math.min(pool, refData?.maxDiscount ?? 300)})
@@ -806,7 +806,7 @@ export default function OcOnboardingPortalPage() {
                             const v = Math.max(0, Math.min(maxD, parseInt(e.target.value || "0", 10) || 0));
                             setDiscountAmount(v);
                           }}
-                          className="w-20 h-8 px-2 rounded border border-[#262626] bg-black text-xs font-mono text-white text-right focus:border-white focus:outline-none"
+                          className="w-20 h-8 px-2.5 rounded-lg border border-white/15 bg-black text-xs font-mono tabular-nums text-white text-right focus:border-white/60 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -814,10 +814,13 @@ export default function OcOnboardingPortalPage() {
                       type="range"
                       min={0}
                       max={Math.min(pool, refData?.maxDiscount ?? 300)}
-                      step={1}
-                      value={discountAmount}
+                      step={5}
+                      value={Math.min(Math.min(pool, refData?.maxDiscount ?? 300), discountAmount)}
                       onChange={(e) => setDiscountAmount(Number(e.target.value))}
-                      className="w-full accent-white cursor-pointer"
+                      className="w-full h-1.5 rounded-full appearance-none accent-white cursor-pointer"
+                      style={{
+                        background: `linear-gradient(to right, #ffffff 0%, #ffffff ${Math.round((Math.min(Math.min(pool, refData?.maxDiscount ?? 300), discountAmount) / Math.max(1, Math.min(pool, refData?.maxDiscount ?? 300))) * 100)}%, rgba(255,255,255,0.14) ${Math.round((Math.min(Math.min(pool, refData?.maxDiscount ?? 300), discountAmount) / Math.max(1, Math.min(pool, refData?.maxDiscount ?? 300))) * 100)}%, rgba(255,255,255,0.14) 100%)`,
+                      }}
                     />
                     <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                       <div className="p-2.5 rounded border border-[#1f1f1f] bg-black">

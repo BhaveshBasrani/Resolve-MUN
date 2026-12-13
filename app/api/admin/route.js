@@ -431,6 +431,10 @@ export async function GET(request) {
             .join(" · ") ||
           "Awaiting Selection",
         grade: l.grade || parsedDraft.regGrade || "",
+        leadStatus: l.lead_status || "New",
+        adminNotes: l.admin_notes || "",
+        lastContactedAt: l.last_contacted_at || null,
+        followUpDate: l.follow_up_date || "",
         timestamp: l.timestamp || l.created_at || new Date().toISOString(),
         draftData: parsedDraft,
       });
@@ -1937,9 +1941,14 @@ export async function POST(request) {
           const rType = (roleType || '').toUpperCase();
           const targetTables = rType === 'OC' ? ['oc_applications'] : rType === 'SEC' || rType === 'SECRETARIAT' ? ['secretariat_applications'] : rType === 'EB' ? ['eb_applications'] : ['oc_applications', 'secretariat_applications', 'eb_applications'];
 
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanAppId);
           for (const tableName of targetTables) {
             if (cleanAppId) {
-              await supabase.from(tableName).delete().or(`app_id.eq.${cleanAppId},id.eq.${cleanAppId}`);
+              if (isUuid) {
+                await supabase.from(tableName).delete().eq('id', cleanAppId);
+              } else {
+                await supabase.from(tableName).delete().eq('app_id', cleanAppId);
+              }
             }
             if (cleanEmail) {
               await supabase.from(tableName).delete().ilike('email', cleanEmail);
@@ -2086,14 +2095,17 @@ export async function POST(request) {
     if (action === 'UPDATE_REFERRAL_CODES') {
       const referralCodes = Array.isArray(body.referralCodes) ? body.referralCodes : [];
       if (supabase) {
-        try {
-          await supabase.from('system_settings').upsert({
+        const { error: sbErr } = await supabase.from('system_settings').upsert(
+          {
             id: 'global',
             referral_codes: referralCodes,
-            updated_at: new Date().toISOString()
-          });
-        } catch (sbErr) {
-          console.warn("Supabase referral codes update notice:", sbErr.message);
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+        if (sbErr) {
+          console.error('[UPDATE_REFERRAL_CODES] Supabase upsert failed:', sbErr.message);
+          return NextResponse.json({ status: 'error', message: sbErr.message }, { status: 500 });
         }
       }
 
@@ -2795,6 +2807,37 @@ export async function POST(request) {
       }).catch(() => { });
 
       return NextResponse.json({ status: 'success', message: 'User and all associated registrations purged successfully' });
+    }
+
+    // 6b0. LEAD CRM UPDATE: ADMIN_UPDATE_LEAD (status, internal notes, last_contacted_at, follow_up_date)
+    if (action === 'ADMIN_UPDATE_LEAD' || action === 'UPDATE_LEAD') {
+      const targetId = String(body.leadId || body.id || '').trim();
+      const targetEmail = String(body.email || '').trim().toLowerCase();
+      const targetPhone = String(body.phone || '').trim();
+      const patch = {};
+      if (body.leadStatus !== undefined) patch.lead_status = String(body.leadStatus || 'New').trim();
+      if (body.adminNotes !== undefined) patch.admin_notes = String(body.adminNotes || '');
+      if (body.followUpDate !== undefined) patch.follow_up_date = String(body.followUpDate || '').trim();
+      if (body.markContacted || body.lastContactedAt) {
+        patch.last_contacted_at = body.lastContactedAt || new Date().toISOString();
+      }
+
+      if (supabase && Object.keys(patch).length > 0) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
+        let q = supabase.from('draft_leads').update(patch);
+        if (isUuid) q = q.eq('id', targetId);
+        else if (targetEmail) q = q.ilike('email', targetEmail);
+        else if (targetPhone) q = q.eq('phone', targetPhone);
+        else {
+          return NextResponse.json({ status: 'error', message: 'Lead ID, email, or phone required.' }, { status: 400 });
+        }
+        const { error: upErr } = await q;
+        if (upErr) {
+          return NextResponse.json({ status: 'error', message: upErr.message }, { status: 500 });
+        }
+      }
+      adminDataCache = null;
+      return NextResponse.json({ status: 'success', patch, message: 'Lead updated.' });
     }
 
     // 6b. LEAD MANAGEMENT: DELETE_LEAD

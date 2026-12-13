@@ -641,18 +641,18 @@ export default function SecretariatDashboardPage() {
           /* STEP 3: SECRETARIAT REFERRAL & CASH EARNINGS WORKSPACE */
           <>
             {/* 1. PROFILE & LIVE CASH KPI STRIP */}
-            <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-4">
+            <section className="rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-5 sm:p-6 space-y-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="m-0 text-base sm:text-lg font-bold text-white truncate">
+                    <h2 className="m-0 text-lg sm:text-xl font-bold tracking-tight text-white truncate">
                       {onboardingForm.fullName || data?.memberName || user.displayName || user.email}
                     </h2>
-                    <span className="px-2 py-0.5 rounded bg-white text-black text-[10px] font-bold uppercase tracking-wider">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white text-black text-[10px] font-bold uppercase tracking-wider">
                       {onboardingForm.allottedRole || data?.memberRole || "Secretariat"}
                     </span>
                   </div>
-                  <p className="m-0 text-xs text-zinc-400 mt-0.5 truncate">
+                  <p className="m-0 text-xs text-zinc-400 mt-1 truncate">
                     {user.email}
                     {onboardingForm.upiId ? ` · UPI: ${onboardingForm.upiId}` : ""}
                   </p>
@@ -660,66 +660,66 @@ export default function SecretariatDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setEditingProfile(true)}
-                  className="shrink-0 h-8 px-2.5 rounded-md border border-[#262626] bg-black text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 cursor-pointer"
+                  className="shrink-0 h-8 px-3 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs text-zinc-200 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Pencil className="w-3 h-3" />
-                  <span>Edit Role / Info</span>
+                  <span>Edit Profile</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#1f1f1f] border border-[#1f1f1f] rounded-md overflow-hidden">
-                <div className="bg-black p-3.5">
-                  <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-500">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4 shadow-[inset_0_1px_0_rgba(16,185,129,0.12)]">
+                  <span className="block text-[10px] font-mono uppercase tracking-widest text-emerald-400/80">
                     Verified Cash
                   </span>
-                  <span className="block text-xl font-bold text-white mt-1 font-mono">
+                  <span className="block text-2xl font-bold text-emerald-300 mt-1.5 font-mono tabular-nums">
                     ₹{stats.totalVerifiedCash.toLocaleString("en-IN")}
                   </span>
-                  <span className="block text-[10px] text-zinc-500 mt-0.5">
+                  <span className="block text-[11px] text-zinc-400 mt-0.5">
                     {stats.verifiedCount} verified
                   </span>
                 </div>
 
-                <div className="bg-black p-3.5">
-                  <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-500">
+                <div className="rounded-xl border border-white/[0.08] bg-black/50 p-4">
+                  <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
                     Pending Cash
                   </span>
-                  <span className="block text-xl font-bold text-zinc-300 mt-1 font-mono">
+                  <span className="block text-2xl font-bold text-zinc-200 mt-1.5 font-mono tabular-nums">
                     ₹{stats.totalPendingCash.toLocaleString("en-IN")}
                   </span>
-                  <span className="block text-[10px] text-zinc-500 mt-0.5">
+                  <span className="block text-[11px] text-zinc-500 mt-0.5">
                     {stats.pendingCount} awaiting verify
                   </span>
                 </div>
 
-                <div className="bg-black p-3.5">
-                  <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-500">
+                <div className="rounded-xl border border-white/[0.08] bg-black/50 p-4">
+                  <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
                     Total Signups
                   </span>
-                  <span className="block text-xl font-bold text-white mt-1 font-mono">
+                  <span className="block text-2xl font-bold text-white mt-1.5 font-mono tabular-nums">
                     {stats.totalReferrals}
                   </span>
-                  <span className="block text-[10px] text-zinc-500 mt-0.5">
+                  <span className="block text-[11px] text-zinc-500 mt-0.5">
                     Used your code
                   </span>
                 </div>
 
-                <div className="bg-black p-3.5">
-                  <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-500">
-                    Pool / Delegate
+                <div className="rounded-xl border border-white/[0.08] bg-black/50 p-4">
+                  <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
+                    Round 1 Pool
                   </span>
-                  <span className="block text-xl font-bold text-white mt-1 font-mono">
+                  <span className="block text-2xl font-bold text-white mt-1.5 font-mono tabular-nums">
                     ₹{pool}
                   </span>
-                  <span className="block text-[10px] text-zinc-500 mt-0.5">
-                    Base ₹{baseFee.toLocaleString("en-IN")}
+                  <span className="block text-[11px] text-zinc-500 mt-0.5">
+                    Fee ₹{baseFee.toLocaleString("en-IN")} · Priority ₹400
                   </span>
                 </div>
               </div>
             </section>
 
             {/* 1B. LANYARD BADGE PHOTO & BACKSIDE BIO STUDIO */}
-            <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-4">
+            <section className="rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-5 sm:p-6 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
@@ -1040,16 +1040,16 @@ export default function SecretariatDashboardPage() {
             </section>
 
             {/* 2. CUSTOM REFERRAL CODE & CASH SPLIT CONFIGURATOR */}
-            <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-4">
+            <section className="rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-5 sm:p-6 space-y-5">
               <div>
                 <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
                   CREATE OR UPDATE YOUR REFERRAL CODE
                 </span>
-                <h2 className="m-0 text-base font-bold text-white mt-0.5">
+                <h2 className="m-0 text-base sm:text-lg font-bold tracking-tight text-white mt-0.5">
                   Custom Code &amp; Discount Split
                 </h2>
                 <p className="m-0 text-xs text-zinc-400 mt-1">
-                  Base fee is ₹{baseFee.toLocaleString("en-IN")}. You have a ₹{pool} pool per delegate: enter any discount amount between ₹0 and ₹{pool} (e.g. ₹0, ₹75, ₹125, ₹250, ₹350) and pocket the remaining balance in cash.
+                  Round 1 fee is ₹{baseFee.toLocaleString("en-IN")} (floor ₹{Math.max(0, baseFee - maxDiscount).toLocaleString("en-IN")}). Split your ₹{pool} pool between delegate discount (₹0–₹{maxDiscount}) and your cash payout.
                 </p>
               </div>
 
@@ -1065,13 +1065,13 @@ export default function SecretariatDashboardPage() {
                       onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                       placeholder="e.g. SEC-VIBHAV or VIBHAV100"
                       maxLength={20}
-                      className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-white font-mono text-sm uppercase tracking-wider focus:outline-none focus:border-white"
+                      className="w-full h-10 px-3.5 rounded-xl bg-black/70 border border-white/15 text-white font-mono text-sm uppercase tracking-wider focus:outline-none focus:border-white/60 transition-colors"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-400 mb-1.5">
-                      2. Discount Given to Delegate (Any ₹0 – ₹{maxDiscount})
+                      2. Discount Given to Delegate (₹0 – ₹{maxDiscount})
                     </label>
                     <input
                       type="number"
@@ -1088,8 +1088,38 @@ export default function SecretariatDashboardPage() {
                         const v = Math.max(0, Math.min(maxDiscount, Math.floor(Number(raw) || 0)));
                         setDiscountAmount(v);
                       }}
-                      className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-white font-mono text-sm focus:outline-none focus:border-white"
+                      className="w-full h-10 px-3.5 rounded-xl bg-black/70 border border-white/15 text-white font-mono text-sm tabular-nums focus:outline-none focus:border-white/60 transition-colors"
                     />
+                  </div>
+                </div>
+
+                {/* Smooth Interactive Split Slider */}
+                <div className="rounded-xl border border-white/[0.08] bg-black/50 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="text-zinc-400">
+                      Delegate Discount: <strong className="text-white">₹{discountAmount}</strong>
+                    </span>
+                    <span className="text-emerald-400">
+                      Your Cash: <strong>₹{cashEarnedPerRef}</strong>
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={maxDiscount}
+                    step={5}
+                    value={Math.min(maxDiscount, discountAmount)}
+                    onChange={(e) => setDiscountAmount(Number(e.target.value))}
+                    aria-label="Adjust delegate discount split"
+                    className="w-full h-1.5 rounded-full appearance-none cursor-pointer accent-white"
+                    style={{
+                      background: `linear-gradient(to right, #ffffff 0%, #ffffff ${maxDiscount > 0 ? Math.round((Math.min(maxDiscount, discountAmount) / maxDiscount) * 100) : 0}%, rgba(255,255,255,0.14) ${maxDiscount > 0 ? Math.round((Math.min(maxDiscount, discountAmount) / maxDiscount) * 100) : 0}%, rgba(255,255,255,0.14) 100%)`,
+                    }}
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-zinc-500">
+                    <span>₹0 Off (Max Cash)</span>
+                    <span>₹{Math.round(maxDiscount / 2)} / ₹{Math.round(pool - maxDiscount / 2)}</span>
+                    <span>₹{maxDiscount} Off (Floor ₹{Math.max(0, baseFee - maxDiscount)})</span>
                   </div>
                 </div>
 
@@ -1106,19 +1136,19 @@ export default function SecretariatDashboardPage() {
                           key={p.discount}
                           type="button"
                           onClick={() => setDiscountAmount(p.discount)}
-                          className={`p-2.5 rounded-md border text-left transition-all cursor-pointer ${
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                             active
-                              ? "bg-white text-black border-white"
-                              : "bg-black text-white border-[#262626] hover:border-white/40"
+                              ? "bg-white text-black border-white shadow-sm"
+                              : "bg-black/50 text-white border-white/10 hover:border-white/30 hover:bg-white/[0.04]"
                           }`}
                         >
                           <span className={`block text-[9px] font-mono uppercase tracking-wider ${active ? "text-zinc-700 font-bold" : "text-zinc-500"}`}>
                             {p.tag}
                           </span>
-                          <span className="block text-xs font-bold font-mono mt-0.5">
+                          <span className="block text-xs font-bold font-mono mt-0.5 tabular-nums">
                             ₹{p.discount} Off
                           </span>
-                          <span className={`block text-[10px] font-mono mt-0.5 ${active ? "text-black font-semibold" : "text-zinc-400"}`}>
+                          <span className={`block text-[10px] font-mono mt-0.5 tabular-nums ${active ? "text-black font-semibold" : "text-emerald-400/90"}`}>
                             You get ₹{p.cash}
                           </span>
                         </button>
@@ -1128,28 +1158,28 @@ export default function SecretariatDashboardPage() {
                 </div>
 
                 {/* Live Payout Breakdown Box */}
-                <div className="grid grid-cols-3 gap-px bg-[#1f1f1f] border border-[#1f1f1f] rounded-md overflow-hidden">
-                  <div className="bg-black p-3">
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-xl border border-white/[0.08] bg-black/60 p-3.5">
                     <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-500">
                       Delegate Pays
                     </span>
-                    <span className="block text-base font-bold text-white font-mono mt-0.5">
+                    <span className="block text-base sm:text-lg font-bold text-white font-mono tabular-nums mt-0.5">
                       ₹{delegatePays.toLocaleString("en-IN")}
                     </span>
                   </div>
-                  <div className="bg-black p-3">
+                  <div className="rounded-xl border border-white/[0.08] bg-black/60 p-3.5">
                     <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-500">
                       Delegate Saves
                     </span>
-                    <span className="block text-base font-bold text-white font-mono mt-0.5">
+                    <span className="block text-base sm:text-lg font-bold text-white font-mono tabular-nums mt-0.5">
                       ₹{discountAmount.toLocaleString("en-IN")}
                     </span>
                   </div>
-                  <div className="bg-white text-black p-3">
-                    <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-700 font-bold">
-                      Your Cash / Delegate
+                  <div className="rounded-xl bg-white text-black p-3.5 shadow-sm">
+                    <span className="block text-[9px] font-mono uppercase tracking-widest text-zinc-600 font-bold">
+                      Your Cash / Del
                     </span>
-                    <span className="block text-base font-bold text-black font-mono mt-0.5">
+                    <span className="block text-base sm:text-lg font-bold text-black font-mono tabular-nums mt-0.5">
                       ₹{cashEarnedPerRef.toLocaleString("en-IN")}
                     </span>
                   </div>
@@ -1253,44 +1283,51 @@ export default function SecretariatDashboardPage() {
             )}
 
             {/* 4. REFERRED DELEGATES LEDGER */}
-            <section className="border border-[#262626] bg-black rounded-md p-4 sm:p-5 space-y-3">
+            <section className="rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#0d0d11] to-[#070709] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-5 sm:p-6 space-y-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">
                   REFERRED DELEGATES ({referrals.length})
                 </span>
-                <span className="text-xs font-mono text-zinc-400">
-                  Verified Payout: <strong className="text-white">₹{stats.totalVerifiedCash.toLocaleString("en-IN")}</strong>
+                <span className="text-xs font-mono text-zinc-400 tabular-nums">
+                  Verified Payout: <strong className="text-emerald-300">₹{stats.totalVerifiedCash.toLocaleString("en-IN")}</strong>
                 </span>
               </div>
 
               {referrals.length === 0 ? (
-                <div className="py-8 text-center border border-dashed border-[#262626] rounded-md">
+                <div className="py-10 text-center border border-dashed border-white/10 rounded-xl bg-black/30">
                   <p className="m-0 text-xs text-zinc-500">
                     No delegates have registered with your code yet. Share your referral link above to start earning!
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-[#262626] border border-[#262626] rounded-md overflow-hidden">
+                <div className="divide-y divide-white/[0.06] border border-white/[0.08] rounded-xl overflow-hidden bg-black/40">
                   {referrals.map((r, i) => (
-                    <div key={r.id || i} className="p-3 bg-black flex items-center justify-between gap-3">
+                    <div key={r.id || i} className="px-4 py-3 hover:bg-white/[0.02] transition-colors flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="m-0 text-xs font-semibold text-white truncate">
-                          {r.name}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="m-0 text-xs font-semibold text-white truncate">
+                            {r.name}
+                          </p>
+                          {r.round && (
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase ${r.round === "Priority Round" ? "bg-amber-500/15 text-amber-300 border border-amber-500/25" : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/25"}`}>
+                              {r.round}
+                            </span>
+                          )}
+                        </div>
                         <p className="m-0 text-[11px] font-mono text-zinc-500 truncate mt-0.5">
                           Code: {r.referralCode} · Discount: ₹{r.discountGiven}
                         </p>
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="text-xs font-mono font-bold text-white">
+                        <span className="text-xs font-mono font-bold text-emerald-300 tabular-nums">
                           +₹{r.cashEarned}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase ${
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase ${
                             r.verified
-                              ? "bg-white text-black"
-                              : "border border-[#333333] text-zinc-400"
+                              ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                              : "border border-white/15 text-zinc-400"
                           }`}
                         >
                           {r.verified ? "Verified" : "Pending"}
