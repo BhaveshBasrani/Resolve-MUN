@@ -7,6 +7,32 @@ import { sendTransactionalEmail, RESOLVE_CC_EMAIL } from '@/lib/mailer';
 const BASE_DELEGATE_FEE = 2670;
 const SECRETARIAT_CASH_POOL = 300;
 const DEFAULT_MAX_DISCOUNT = 300;
+const PRIORITY_CASH_POOL = 400;
+const PRIORITY_BASE_FEE = 2500;
+const ROUND_1_START_MS = new Date('2026-12-14T00:00:00+05:30').getTime();
+
+function computeReferralPayoutForDelegate(d, cfg = {}) {
+  const ts = new Date(d?.createdAt || d?.created_at || d?.timestamp || 0).getTime();
+  const isPriorityRound = Number.isFinite(ts) && ts > 0 && ts < ROUND_1_START_MS;
+  if (isPriorityRound) {
+    const paid = Number(d?.registrationFee || 0);
+    const discount =
+      paid > 0
+        ? Math.max(0, Math.min(PRIORITY_CASH_POOL, PRIORITY_BASE_FEE - paid))
+        : Math.max(0, Math.min(PRIORITY_CASH_POOL, Number(cfg?.discountAmount || 0)));
+    return {
+      discount,
+      commission: Math.max(0, PRIORITY_CASH_POOL - discount),
+      round: 'Priority Round',
+    };
+  }
+  const discount = Math.max(0, Math.min(SECRETARIAT_CASH_POOL, Number(cfg?.discountAmount || 0)));
+  return {
+    discount,
+    commission: Math.max(0, SECRETARIAT_CASH_POOL - discount),
+    round: 'Round 1',
+  };
+}
 
 const ADMIN_EMAILS = [
   'bhaveshkumarbasrani@gmail.com',
@@ -162,6 +188,7 @@ async function fetchAllDelegateRows() {
       referralCode: normalizeCode(row.referral || row.referral_code),
       paymentStatus: String(row.payment_status || '').toUpperCase(),
       status: String(row.status || '').toUpperCase(),
+      registrationFee: Number(row.registration_fee ?? row.fee ?? 0) || 0,
       createdAt: row.created_at || null,
     });
   }
@@ -263,13 +290,14 @@ export async function GET(request) {
             // Skip self-referrals and free Lumen transfers
             if (ownerEmail && d.email === ownerEmail) continue;
             if (String(d.id || '').toUpperCase().startsWith('RM-LMN-')) continue;
+            const { commission: delComm } = computeReferralPayoutForDelegate(d, c);
             entry.totalCount += 1;
             if (isRowVerified(d)) {
               entry.verifiedCount += 1;
-              entry.cashEarned += commission;
+              entry.cashEarned += delComm;
             } else if (!String(d.paymentStatus || '').includes('FAIL') && !String(d.paymentStatus || '').includes('REJECT')) {
               entry.pendingCount += 1;
-              entry.pendingCash += commission;
+              entry.pendingCash += delComm;
             }
           }
         }
@@ -476,11 +504,11 @@ export async function GET(request) {
         .filter((d) => d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email)
         .map((d) => {
           const cfg = codeMap.get(d.referralCode) || {};
-          const discount = Math.max(0, Math.min(SECRETARIAT_CASH_POOL, Number(cfg.discountAmount || 0)));
-          const commission = Math.max(0, SECRETARIAT_CASH_POOL - discount);
+          const { discount, commission, round } = computeReferralPayoutForDelegate(d, cfg);
           const verified = isRowVerified(d);
           return {
             ...d,
+            round,
             discountGiven: discount,
             cashEarned: commission,
             verified,
@@ -686,11 +714,11 @@ export async function GET(request) {
         .filter((d) => d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email)
         .map((d) => {
           const cfg = codeMap.get(d.referralCode) || {};
-          const discount = Math.max(0, Math.min(SECRETARIAT_CASH_POOL, Number(cfg.discountAmount || 0)));
-          const commission = Math.max(0, SECRETARIAT_CASH_POOL - discount);
+          const { discount, commission, round } = computeReferralPayoutForDelegate(d, cfg);
           const verified = isRowVerified(d);
           return {
             ...d,
+            round,
             discountGiven: discount,
             cashEarned: commission,
             verified,

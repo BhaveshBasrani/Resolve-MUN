@@ -1515,6 +1515,20 @@ export default function SuperAdminPage() {
     const pendingOcs = ocApplications.filter((o) => o.status !== "Approved" && o.status !== "Accepted").length;
     const pendingTransfers = transferRequests.filter((t) => t.status === "Pending Approval").length;
 
+    // Date-aware referral payout helper: Priority Round (< 14 Dec 2026 IST) keeps ₹400 pool; Round 1 uses ₹300 pool
+    const ROUND_1_START_MS = new Date("2026-12-14T00:00:00+05:30").getTime();
+    const getDelegateCommission = (r, cObj) => {
+      const ts = new Date(r?.createdAt || r?.timestamp || 0).getTime();
+      const isPriority = Number.isFinite(ts) && ts > 0 && ts < ROUND_1_START_MS;
+      if (isPriority) {
+        const paid = Number(r?.registrationFee || 0);
+        const disc = paid > 0 ? Math.max(0, Math.min(400, 2500 - paid)) : Math.max(0, Math.min(400, Number(cObj?.discountAmount || 0)));
+        return Math.max(0, 400 - disc);
+      }
+      const disc = Math.max(0, Math.min(300, Number(cObj?.discountAmount || 0)));
+      return Math.max(0, 300 - disc);
+    };
+
     // Top Referral Bringers (Secretariat & OC)
     const officialCodes = Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : [];
     const ownerStats = new Map();
@@ -1523,16 +1537,14 @@ export default function SuperAdminPage() {
       const codeUp = String(c.code).trim().toUpperCase();
       const ownerKey = String(c.ownerEmail || c.ownerName || c.ambassador || codeUp).toLowerCase();
       const ownerLabel = c.ownerName || c.ambassador || c.label || codeUp;
-      const disc = Number(c.discountAmount || 0);
-      const comm = Math.max(0, 300 - disc);
       const matched = resolveDels.filter((r) => String(r.referral || "").trim().toUpperCase() === codeUp);
-      const verified = matched.filter((r) => r.paymentStatus === "VERIFIED").length;
+      const verifiedRows = matched.filter((r) => r.paymentStatus === "VERIFIED");
       if (matched.length === 0) return;
       const prev = ownerStats.get(ownerKey) || { name: ownerLabel, codes: [], total: 0, verified: 0, payout: 0 };
       prev.codes.push(codeUp);
       prev.total += matched.length;
-      prev.verified += verified;
-      prev.payout += verified * comm;
+      prev.verified += verifiedRows.length;
+      prev.payout += verifiedRows.reduce((s, r) => s + getDelegateCommission(r, c), 0);
       ownerStats.set(ownerKey, prev);
     });
     const topReferrers = Array.from(ownerStats.values())
@@ -4086,7 +4098,14 @@ export default function SuperAdminPage() {
                               const cObj = ocCodes.find(
                                 (c) => String(c.code || "").toUpperCase() === String(r.referral || r.referralCode || "").toUpperCase()
                               );
-                              return sum + Math.max(0, 300 - Number(cObj?.discountAmount || 0));
+                              const ts = new Date(r?.createdAt || r?.timestamp || 0).getTime();
+                              const isPriority = Number.isFinite(ts) && ts > 0 && ts < new Date("2026-12-14T00:00:00+05:30").getTime();
+                              if (isPriority) {
+                                const paid = Number(r?.registrationFee || 0);
+                                const disc = paid > 0 ? Math.max(0, Math.min(400, 2500 - paid)) : Math.max(0, Math.min(400, Number(cObj?.discountAmount || 0)));
+                                return sum + Math.max(0, 400 - disc);
+                              }
+                              return sum + Math.max(0, 300 - Math.max(0, Math.min(300, Number(cObj?.discountAmount || 0))));
                             }, 0);
 
                             return (
@@ -4732,7 +4751,14 @@ export default function SuperAdminPage() {
                                 const cObj = memberCodes.find(
                                   (c) => String(c.code || "").toUpperCase() === String(r.referral || r.referralCode || "").toUpperCase()
                                 );
-                                const disc = Number(cObj?.discountAmount || 0);
+                                const ts = new Date(r?.createdAt || r?.timestamp || 0).getTime();
+                                const isPriority = Number.isFinite(ts) && ts > 0 && ts < new Date("2026-12-14T00:00:00+05:30").getTime();
+                                if (isPriority) {
+                                  const paid = Number(r?.registrationFee || 0);
+                                  const disc = paid > 0 ? Math.max(0, Math.min(400, 2500 - paid)) : Math.max(0, Math.min(400, Number(cObj?.discountAmount || 0)));
+                                  return sum + Math.max(0, 400 - disc);
+                                }
+                                const disc = Math.max(0, Math.min(300, Number(cObj?.discountAmount || 0)));
                                 return sum + Math.max(0, 300 - disc);
                               }, 0);
 
