@@ -145,7 +145,7 @@ export default function LeaderboardPage() {
               Secretariat &amp; OC Leaderboard
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1.5 max-w-xl">
-              Live ranking of delegates referred across the Secretariat &amp; Organizing Committee. Up to ₹400 cash pool per verified delegate.
+              Live ranking of delegates referred across the Secretariat &amp; Organizing Committee. Up to ₹300 cash pool per verified delegate.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -404,7 +404,7 @@ export default function LeaderboardPage() {
             <div>
               <div className="text-sm font-semibold text-white">Not on the board yet?</div>
               <div className="text-xs text-zinc-400 mt-0.5">
-                Sign in to your Secretariat or OC portal to generate your custom code and earn up to ₹400 per verified delegate.
+                Sign in to your Secretariat or OC portal to generate your custom code and earn up to ₹300 per verified delegate.
               </div>
             </div>
           </div>

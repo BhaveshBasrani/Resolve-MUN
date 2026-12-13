@@ -29,11 +29,11 @@ import {
 } from "lucide-react";
 
 const SPLIT_PRESETS = [
-  { discount: 0, cash: 400, tag: "Max Cash" },
-  { discount: 100, cash: 300, tag: "Balanced" },
-  { discount: 150, cash: 250, tag: "Popular" },
-  { discount: 200, cash: 200, tag: "50 / 50" },
-  { discount: 250, cash: 150, tag: "High Discount" },
+  { discount: 0, cash: 300, tag: "Max Cash" },
+  { discount: 50, cash: 250, tag: "High Cash" },
+  { discount: 100, cash: 200, tag: "Balanced" },
+  { discount: 150, cash: 150, tag: "50 / 50" },
+  { discount: 300, cash: 0, tag: "Max Discount" },
 ];
 
 const SECRETARIAT_ROLES = [
@@ -142,8 +142,9 @@ export default function SecretariatDashboardPage() {
       img.src = rawCropSrc;
     });
 
-  const baseFee = data?.baseFee || 2500;
-  const pool = data?.cashPoolPerReferral || 400;
+  const baseFee = data?.baseFee || 2670;
+  const pool = data?.cashPoolPerReferral || 300;
+  const maxDiscount = Math.min(pool, data?.maxDiscount ?? 300);
   const cashEarnedPerRef = Math.max(0, pool - discountAmount);
   const delegatePays = Math.max(0, baseFee - discountAmount);
 
@@ -433,7 +434,7 @@ export default function SecretariatDashboardPage() {
                 Secretariat Sign-In
               </h2>
               <p className="m-0 text-xs text-zinc-400 leading-relaxed">
-                Sign in with your Google account to complete your Secretariat onboarding, enter your allotted role, and set up your custom referral code (₹400 cash pool per delegate).
+                Sign in with your Google account to complete your Secretariat onboarding, enter your allotted role, and set up your custom referral code (₹300 cash pool per delegate).
               </p>
             </div>
 
@@ -476,7 +477,7 @@ export default function SecretariatDashboardPage() {
               Secretariat Profile Submitted
             </h2>
             <p className="m-0 text-xs text-zinc-400 leading-relaxed">
-              Your details ({data?.rosterMember?.fullName || user.email} · {data?.memberRole || "Secretariat"}) have been submitted to the Admin Console. Once an administrator approves your Secretariat profile, your referral code generator (₹400 cash pool) and live payout dashboard will unlock here automatically.
+              Your details ({data?.rosterMember?.fullName || user.email} · {data?.memberRole || "Secretariat"}) have been submitted to the Admin Console. Once an administrator approves your Secretariat profile, your referral code generator (₹300 cash pool) and live payout dashboard will unlock here automatically.
             </p>
             <div className="flex items-center justify-center gap-2 pt-2">
               <button
@@ -1070,12 +1071,12 @@ export default function SecretariatDashboardPage() {
 
                   <div>
                     <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-400 mb-1.5">
-                      2. Discount Given to Delegate (Any ₹0 – ₹{pool})
+                      2. Discount Given to Delegate (Any ₹0 – ₹{maxDiscount})
                     </label>
                     <input
                       type="number"
                       min={0}
-                      max={pool}
+                      max={maxDiscount}
                       step={1}
                       value={discountAmount}
                       onChange={(e) => {
@@ -1084,7 +1085,7 @@ export default function SecretariatDashboardPage() {
                           setDiscountAmount(0);
                           return;
                         }
-                        const v = Math.max(0, Math.min(pool, Math.floor(Number(raw) || 0)));
+                        const v = Math.max(0, Math.min(maxDiscount, Math.floor(Number(raw) || 0)));
                         setDiscountAmount(v);
                       }}
                       className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-white font-mono text-sm focus:outline-none focus:border-white"

@@ -4,8 +4,9 @@ import { getDelegateReferralCode, RES_POINTS_PER_REFERRAL } from '@/lib/referral
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { sendTransactionalEmail, RESOLVE_CC_EMAIL } from '@/lib/mailer';
 
-const BASE_DELEGATE_FEE = 2500;
-const SECRETARIAT_CASH_POOL = 400;
+const BASE_DELEGATE_FEE = 2670;
+const SECRETARIAT_CASH_POOL = 300;
+const DEFAULT_MAX_DISCOUNT = 300;
 
 const ADMIN_EMAILS = [
   'bhaveshkumarbasrani@gmail.com',
@@ -51,31 +52,32 @@ function parseCodesArray(raw) {
 }
 
 async function loadSiteSettingsRow() {
-  if (!supabase) return { baseFee: BASE_DELEGATE_FEE, referralCodes: [] };
+  if (!supabase) return { baseFee: BASE_DELEGATE_FEE, maxDiscount: DEFAULT_MAX_DISCOUNT, referralCodes: [] };
   try {
-    const [sysRes, siteRes] = await Promise.allSettled([
-      supabase.from('system_settings').select('*').eq('id', 'global').maybeSingle(),
-      supabase.from('site_settings').select('*').eq('id', 'global').maybeSingle(),
-    ]);
-    const sysData = sysRes.status === 'fulfilled' ? sysRes.value.data : null;
-    const siteData = siteRes.status === 'fulfilled' ? siteRes.value.data : null;
+    const { data: sysData } = await supabase
+      .from('system_settings')
+      .select('*')
+      .eq('id', 'global')
+      .maybeSingle();
     const baseFee =
       Number(
-        siteData?.delegate_fee ||
-        sysData?.delegate_base_fee ||
-        siteData?.delegateFee ||
+        sysData?.delegate_fee ??
+        sysData?.delegate_base_fee ??
         BASE_DELEGATE_FEE
       ) || BASE_DELEGATE_FEE;
+    const maxDiscount =
+      sysData?.max_discount !== undefined && sysData?.max_discount !== null
+        ? Math.max(0, Number(sysData.max_discount))
+        : DEFAULT_MAX_DISCOUNT;
 
-    // Merge codes from system_settings (primary) and site_settings (fallback)
     const map = new Map();
-    for (const c of [...parseCodesArray(siteData?.referral_codes), ...parseCodesArray(sysData?.referral_codes)]) {
+    for (const c of parseCodesArray(sysData?.referral_codes)) {
       const k = normalizeCode(c?.code);
       if (k) map.set(k, { ...c, code: k });
     }
-    return { row: sysData || siteData || { id: 'global' }, baseFee, referralCodes: Array.from(map.values()) };
+    return { row: sysData || { id: 'global' }, baseFee, maxDiscount, referralCodes: Array.from(map.values()) };
   } catch (_) {
-    return { baseFee: BASE_DELEGATE_FEE, referralCodes: [] };
+    return { baseFee: BASE_DELEGATE_FEE, maxDiscount: DEFAULT_MAX_DISCOUNT, referralCodes: [] };
   }
 }
 
@@ -222,7 +224,7 @@ export async function GET(request) {
             .trim();
           const ownerKey = ownerEmail || ownerName.toLowerCase();
           const discount = Math.max(0, Math.min(SECRETARIAT_CASH_POOL, Number(c.discountAmount ?? 0)));
-          const commission = Number(c.cashCommission ?? Math.max(0, SECRETARIAT_CASH_POOL - discount));
+          const commission = Math.max(0, SECRETARIAT_CASH_POOL - discount);
 
           const rosterMatch = ownerEmail ? rosterByEmail.get(ownerEmail) : null;
           const ocMatch = ownerEmail ? ocByEmail.get(ownerEmail) : null;
@@ -341,7 +343,7 @@ export async function GET(request) {
         const byOwner = new Map();
         for (const c of allCodes) {
           const discount = Math.max(0, Math.min(SECRETARIAT_CASH_POOL, Number(c.discountAmount ?? 0)));
-          const commission = Number(c.cashCommission ?? Math.max(0, SECRETARIAT_CASH_POOL - discount));
+          const commission = Math.max(0, SECRETARIAT_CASH_POOL - discount);
           const key = String(c.ownerEmail || c.ownerName || c.code).trim().toLowerCase();
           const prev = byOwner.get(key);
           if (!prev || commission > prev.commission) {
@@ -455,7 +457,7 @@ export async function GET(request) {
         } catch (_) { }
       }
 
-      const { baseFee: ocBaseFee, referralCodes: ocDbCodes } = await loadSiteSettingsRow();
+      const { baseFee: ocBaseFee, maxDiscount: ocMaxDiscount, referralCodes: ocDbCodes } = await loadSiteSettingsRow();
       const ocAllCodes = mergeCodesWithMemory(ocDbCodes);
       const myCodes = ocAllCodes.filter(
         (c) => String(c.ownerEmail || '').trim().toLowerCase() === email && c.active !== false
@@ -494,6 +496,7 @@ export async function GET(request) {
           isApproved,
           ocMember,
           baseFee: ocBaseFee,
+          maxDiscount: ocMaxDiscount,
           cashPoolPerReferral: SECRETARIAT_CASH_POOL,
           myCodes,
           stats: {
@@ -509,36 +512,33 @@ export async function GET(request) {
       );
     }
 
-    const { baseFee, referralCodes: dbCodes } = await loadSiteSettingsRow();
+    const { baseFee, maxDiscount, referralCodes: dbCodes } = await loadSiteSettingsRow();
     const allCodes = mergeCodesWithMemory(dbCodes);
 
     // MODE 1: Live Referral Code Validation (?code=RES-0813 or ?code=SEC-BHAVESH)
     if (rawCode) {
       const code = normalizeCode(rawCode);
       if (!code || code.length < 3) {
-        return NextResponse.json({ valid: false, message: 'Referral code not recognized', baseFee, finalFee: baseFee });
+        return NextResponse.json({ valid: false, message: 'Referral code not recognized', baseFee, maxDiscount, finalFee: baseFee });
       }
 
-      // 1A. Check Admin & Secretariat custom codes in site_settings.referral_codes
+      // 1A. Check Admin & Secretariat custom codes in system_settings.referral_codes
       const customMatch = allCodes.find((c) => normalizeCode(c.code) === code && c.active !== false);
       if (customMatch) {
+        const rawDiscountVal =
+          customMatch.discountAmount !== undefined
+            ? Number(customMatch.discountAmount)
+            : customMatch.finalFee !== undefined && customMatch.finalFee !== ''
+              ? baseFee - Number(customMatch.finalFee)
+              : 0;
         const discount = Math.max(
           0,
-          Math.min(
-            baseFee,
-            Number(
-              customMatch.discountAmount !== undefined
-                ? customMatch.discountAmount
-                : customMatch.finalFee !== undefined && customMatch.finalFee !== ''
-                  ? baseFee - Number(customMatch.finalFee)
-                  : 0
-            ) || 0
-          )
+          Math.min(maxDiscount, baseFee, Number(rawDiscountVal) || 0)
         );
         const finalFee = Math.max(0, baseFee - discount);
         const isSecretariat = customMatch.type === 'SECRETARIAT_CASH' || Boolean(customMatch.ownerEmail);
         const cashCommission = isSecretariat
-          ? Math.max(0, Number(customMatch.cashCommission ?? SECRETARIAT_CASH_POOL - discount))
+          ? Math.max(0, SECRETARIAT_CASH_POOL - discount)
           : 0;
 
         return NextResponse.json({
@@ -577,9 +577,10 @@ export async function GET(request) {
         }, { headers: { 'Cache-Control': 'no-store' } });
       }
 
-      // 1C. Check legacy partner / ambassador codes
+      // 1C. Check legacy partner / ambassador codes (respecting maxDiscount floor)
       if (LEGACY_PARTNER_CODES[code]) {
-        const finalFee = Number(LEGACY_PARTNER_CODES[code]);
+        const minAllowedFee = Math.max(0, baseFee - maxDiscount);
+        const finalFee = Math.max(minAllowedFee, Math.min(baseFee, Number(LEGACY_PARTNER_CODES[code])));
         const discount = Math.max(0, baseFee - finalFee);
         return NextResponse.json({
           valid: true,
@@ -710,6 +711,7 @@ export async function GET(request) {
         memberName,
         memberRole: memberRole || 'Secretariat',
         baseFee,
+        maxDiscount,
         cashPoolPerReferral: SECRETARIAT_CASH_POOL,
         myCodes,
         stats: {
@@ -723,7 +725,7 @@ export async function GET(request) {
       });
     }
 
-    return NextResponse.json({ success: true, baseFee, cashPoolPerReferral: SECRETARIAT_CASH_POOL, codes: allCodes });
+    return NextResponse.json({ success: true, baseFee, maxDiscount, cashPoolPerReferral: SECRETARIAT_CASH_POOL, codes: allCodes });
   } catch (err) {
     return NextResponse.json({ valid: false, success: false, message: err.message }, { status: 500 });
   }
@@ -767,16 +769,17 @@ export async function POST(request) {
           { status: 400 }
         );
       }
-      if (Number.isNaN(rawDiscount) || rawDiscount < 0 || rawDiscount > SECRETARIAT_CASH_POOL) {
+      const { row, baseFee, maxDiscount, referralCodes: dbCodes } = await loadSiteSettingsRow();
+      const effectiveMaxDiscount = Math.min(SECRETARIAT_CASH_POOL, maxDiscount);
+      if (Number.isNaN(rawDiscount) || rawDiscount < 0 || rawDiscount > effectiveMaxDiscount) {
         return NextResponse.json(
-          { success: false, message: `Discount must be between ₹0 and ₹${SECRETARIAT_CASH_POOL}.` },
+          { success: false, message: `Discount must be between ₹0 and ₹${effectiveMaxDiscount}.` },
           { status: 400 }
         );
       }
 
       const discountAmount = Math.round(rawDiscount);
       const cashCommission = SECRETARIAT_CASH_POOL - discountAmount;
-      const { row, baseFee, referralCodes: dbCodes } = await loadSiteSettingsRow();
       const finalFee = Math.max(0, baseFee - discountAmount);
 
       const allCodes = mergeCodesWithMemory(dbCodes);
@@ -967,7 +970,7 @@ export async function POST(request) {
           title: 'Profile Received — Waiting for Admin Approval',
           text:
             `We have received your Resolve MUN 2.0 Secretariat onboarding details (${allottedRole}).\n\n` +
-            `Your profile is currently waiting for Admin approval. Once approved, you will receive a confirmation email and your ₹400 Referral Cash Dashboard will unlock at https://resolvemun.in/secretariat.\n\n` +
+            `Your profile is currently waiting for Admin approval. Once approved, you will receive a confirmation email and your ₹300 Referral Cash Dashboard will unlock at https://resolvemun.in/secretariat.\n\n` +
             `Dates: 26–27 December 2026\nVenue: Northfield International School, Kompally, Hyderabad\n\n` +
             `Resolve MUN 2.0 Secretariat`,
           ctaLabel: 'Open Secretariat Portal',
@@ -1199,7 +1202,7 @@ export async function POST(request) {
         text:
           `We have received your Resolve MUN 2.0 Organizing Committee (OC) profile.\n\n` +
           `Application ID: ${savedAppId}\nDepartment: ${department}\nSelected Plan: ${feeTier}\nUTR: ${paymentUtr || 'Pending / Pay Later'}\n\n` +
-          `Your profile and payment proof are waiting for Admin approval. Once approved, you will receive an approval email and your OC Pass & ₹400 Referral Cash Dashboard will unlock at https://resolvemun.in/oc.\n\n` +
+          `Your profile and payment proof are waiting for Admin approval. Once approved, you will receive an approval email and your OC Pass & ₹300 Referral Cash Dashboard will unlock at https://resolvemun.in/oc.\n\n` +
           `Dates: 26–27 December 2026\nVenue: Northfield International School, Kompally, Hyderabad\n\n` +
           `Resolve MUN 2.0 Secretariat`,
         ctaLabel: 'Open OC Portal',

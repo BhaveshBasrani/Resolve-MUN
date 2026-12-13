@@ -466,8 +466,9 @@ export default function SuperAdminPage() {
     ebOpen: false,
     socialsOpen: false,
     secretariatOpen: false,
-    roundName: "Priority Round Applications",
-    delegateFee: "2500",
+    roundName: "Round 1",
+    delegateFee: "2670",
+    maxDiscount: "300",
     delegationFee: "2200",
     ocFeeFull: "1500",
     upiId: "6301550628@nyes",
@@ -1127,21 +1128,25 @@ export default function SuperAdminPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          
           action: "ADMIN_UPDATE_SETTINGS",
           settings: siteSettings,
         }),
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.status !== "error") {
+        const savedSettings = json.settings ? { ...siteSettings, ...json.settings } : siteSettings;
+        setSiteSettings(savedSettings);
         try {
           sessionStorage.removeItem("resolve_settings_cache_v2");
           sessionStorage.removeItem("resolve_settings_cache_v3");
-          window.dispatchEvent(new CustomEvent("siteSettingsUpdated", { detail: siteSettings }));
+          window.dispatchEvent(new CustomEvent("siteSettingsUpdated", { detail: savedSettings }));
         } catch (_) {}
         notify("Conference settings saved & published live.");
+      } else {
+        notify(json.message || "Failed to save settings to database.", "error");
       }
     } catch (err) {
-      notify("Error saving settings", "error");
+      notify(err?.message || "Error saving settings", "error");
     } finally {
       setSettingsSaving(false);
     }
@@ -1470,7 +1475,7 @@ export default function SuperAdminPage() {
   const overviewMetrics = useMemo(() => {
     const resolveDels = registrations.filter((d) => !isLumenDelegate(d));
     const lumenDels = registrations.filter((d) => isLumenDelegate(d));
-    const baseFee = Number(siteSettings.delegateFee || 2500);
+    const baseFee = Number(siteSettings.delegateFee || 2670);
 
     let verifiedRevenue = 0;
     let pendingRevenue = 0;
@@ -1519,7 +1524,7 @@ export default function SuperAdminPage() {
       const ownerKey = String(c.ownerEmail || c.ownerName || c.ambassador || codeUp).toLowerCase();
       const ownerLabel = c.ownerName || c.ambassador || c.label || codeUp;
       const disc = Number(c.discountAmount || 0);
-      const comm = Math.max(0, 400 - disc);
+      const comm = Math.max(0, 300 - disc);
       const matched = resolveDels.filter((r) => String(r.referral || "").trim().toUpperCase() === codeUp);
       const verified = matched.filter((r) => r.paymentStatus === "VERIFIED").length;
       if (matched.length === 0) return;
@@ -1930,7 +1935,11 @@ export default function SuperAdminPage() {
               <h1 className="truncate text-xs sm:text-sm font-semibold text-white">
                 Resolve MUN 2.0 Console
               </h1>
-              <span className="hidden md:inline-block text-xs text-zinc-500">
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-300 shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {siteSettings.roundName || "Round 1"} · ₹{Number(siteSettings.delegateFee || 2670).toLocaleString("en-IN")} · Max Pool ₹{Number(siteSettings.maxDiscount ?? 300).toLocaleString("en-IN")}
+              </span>
+              <span className="hidden xl:inline-block text-xs text-zinc-500">
                 · 26–27 Dec 2026 · Northfield International School
               </span>
             </div>
@@ -2386,8 +2395,8 @@ export default function SuperAdminPage() {
                           badge: "Secretariat",
                           path: "/secretariat",
                           badgeColor: "bg-white text-black border-white font-bold",
-                          desc: "Secretariat members sign in, enter allotted role & UPI, and create their ₹400 referral code",
-                          whatsappText: "Resolve MUN 2.0 Secretariat Portal — Sign in here to enter your allotted role and set up your personal referral code (₹400 cash pool): https://resolvemun.in/secretariat",
+                          desc: "Secretariat members sign in, enter allotted role & UPI, and create their ₹300 referral code",
+                          whatsappText: "Resolve MUN 2.0 Secretariat Portal — Sign in here to enter your allotted role and set up your personal referral code (₹300 cash pool): https://resolvemun.in/secretariat",
                         },
                         {
                           title: "2. Google Forms OC Onboarding",
@@ -2747,54 +2756,98 @@ export default function SuperAdminPage() {
                           </td>
                         </tr>
                       ) : (
-                        filteredDelegates.map((d) => {
-                          const isLumen =
-                            String(d.regId || "").toUpperCase().startsWith("RM-LMN-") ||
-                            String(d.paymentUTR || "").toUpperCase() === "LUMEN-ACQUIRED" ||
-                            String(d.referral || "").toUpperCase() === "LUMEN-MUN";
-                          const busLabel = isLumen
-                            ? "No Bus (Lumen)"
-                            : d.transport && d.transport !== "No"
-                            ? "Bus Opted"
-                            : "Self Commute";
-                          const baseFeeNum = Number(siteSettings.delegateFee || 2500);
-                          const refUsed = String(d.referral || d.referralCode || "").trim().toUpperCase();
-                          const cleanRefUsed = refUsed && refUsed !== "NONE" && refUsed !== "N/A" && refUsed !== "LUMEN-MUN" ? refUsed : "";
-                          const refMatch = cleanRefUsed
-                            ? (Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : []).find(
-                                (c) => String(c.code || "").trim().toUpperCase() === cleanRefUsed
-                              )
-                            : null;
-                          const refDiscount = isLumen
-                            ? 0
-                            : refMatch
-                            ? Math.max(
-                                0,
-                                Number(
-                                  refMatch.discountAmount !== undefined && refMatch.discountAmount !== ""
-                                    ? refMatch.discountAmount
-                                    : refMatch.finalFee !== undefined
-                                    ? baseFeeNum - Number(refMatch.finalFee)
-                                    : 0
-                                )
-                              )
-                            : d.registrationFee && Number(d.registrationFee) < baseFeeNum
-                            ? Math.max(0, baseFeeNum - Number(d.registrationFee))
-                            : 0;
-                          const expectedFee = isLumen
-                            ? 0
-                            : refMatch
-                            ? Math.max(0, baseFeeNum - refDiscount)
-                            : d.registrationFee
-                            ? Number(d.registrationFee)
-                            : baseFeeNum;
+                        (() => {
+                          const ROUND_1_START_MS = new Date("2026-12-14T00:00:00+05:30").getTime();
+                          const isDateSorted = delegateSortBy === "DATE_DESC" || delegateSortBy === "DATE_ASC";
+                          let shownRound1Banner = false;
+                          let shownPriorityBanner = false;
 
-                          return (
-                            <tr
-                              key={d.regId}
-                              onClick={() => setViewingDossier(d)}
-                              className="admin-fast-row hover:bg-white/[0.025] transition-colors cursor-pointer group"
-                            >
+                          return filteredDelegates.map((d) => {
+                            const regTs = new Date(d.createdAt || d.timestamp || 0).getTime();
+                            const isRound1 = Number.isFinite(regTs) && regTs >= ROUND_1_START_MS;
+                            const showRound1Header = isDateSorted && isRound1 && !shownRound1Banner;
+                            if (showRound1Header) shownRound1Banner = true;
+                            const showPriorityDivider = isDateSorted && !isRound1 && !shownPriorityBanner;
+                            if (showPriorityDivider) shownPriorityBanner = true;
+
+                            const isLumen =
+                              String(d.regId || "").toUpperCase().startsWith("RM-LMN-") ||
+                              String(d.paymentUTR || "").toUpperCase() === "LUMEN-ACQUIRED" ||
+                              String(d.referral || "").toUpperCase() === "LUMEN-MUN";
+                            const busLabel = isLumen
+                              ? "No Bus (Lumen)"
+                              : d.transport && d.transport !== "No"
+                              ? "Bus Opted"
+                              : "Self Commute";
+                            const baseFeeNum = isRound1 ? Number(siteSettings.delegateFee || 2670) : 2500;
+                            const refUsed = String(d.referral || d.referralCode || "").trim().toUpperCase();
+                            const cleanRefUsed = refUsed && refUsed !== "NONE" && refUsed !== "N/A" && refUsed !== "LUMEN-MUN" ? refUsed : "";
+                            const refMatch = cleanRefUsed
+                              ? (Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : []).find(
+                                  (c) => String(c.code || "").trim().toUpperCase() === cleanRefUsed
+                                )
+                              : null;
+                            const savedFee = d.registrationFee ? Number(d.registrationFee) : 0;
+                            const refDiscount = isLumen
+                              ? 0
+                              : !isRound1 && savedFee > 0
+                              ? Math.max(0, baseFeeNum - savedFee)
+                              : refMatch
+                              ? Math.max(
+                                  0,
+                                  Number(
+                                    refMatch.discountAmount !== undefined && refMatch.discountAmount !== ""
+                                      ? refMatch.discountAmount
+                                      : refMatch.finalFee !== undefined
+                                      ? baseFeeNum - Number(refMatch.finalFee)
+                                      : 0
+                                  )
+                                )
+                              : savedFee > 0 && savedFee < baseFeeNum
+                              ? Math.max(0, baseFeeNum - savedFee)
+                              : 0;
+                            const expectedFee = isLumen
+                              ? 0
+                              : !isRound1 && savedFee > 0
+                              ? savedFee
+                              : refMatch
+                              ? Math.max(0, baseFeeNum - refDiscount)
+                              : savedFee > 0
+                              ? savedFee
+                              : baseFeeNum;
+
+                            return (
+                              <React.Fragment key={d.regId}>
+                                {showRound1Header && (
+                                  <tr className="bg-emerald-950/25 border-y border-emerald-500/30">
+                                    <td colSpan={7} className="px-3 py-2">
+                                      <div className="flex items-center gap-2.5">
+                                        <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
+                                        <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-300">
+                                          {siteSettings.roundName || "Round 1"} · ₹{Number(siteSettings.delegateFee || 2670).toLocaleString("en-IN")} Base · Max Pool ₹{Number(siteSettings.maxDiscount ?? 300).toLocaleString("en-IN")} (From 14 Dec 2026)
+                                        </span>
+                                        <div className="h-px flex-1 bg-emerald-500/25" />
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )}
+                                {showPriorityDivider && (
+                                  <tr className="bg-zinc-900/70 border-y border-white/15">
+                                    <td colSpan={7} className="px-3 py-2">
+                                      <div className="flex items-center gap-2.5">
+                                        <span className="h-2 w-2 rounded-full bg-zinc-400 shrink-0" />
+                                        <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-zinc-300">
+                                          Priority Round · Archived Pricing (₹2,500 Base · Before 14 Dec 2026)
+                                        </span>
+                                        <div className="h-px flex-1 bg-white/15" />
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )}
+                                <tr
+                                  onClick={() => setViewingDossier(d)}
+                                  className="admin-fast-row hover:bg-white/[0.025] transition-colors cursor-pointer group"
+                                >
                               {/* 1. ID / Date */}
                               <td className="px-3 py-3.5 whitespace-nowrap align-top">
                                 <span className="font-mono text-xs font-semibold text-white block">
@@ -3051,8 +3104,10 @@ export default function SuperAdminPage() {
                                 </div>
                               </td>
                             </tr>
-                          );
-                        })
+                              </React.Fragment>
+                            );
+                          });
+                        })()
                       )}
                     </tbody>
                   </table>
@@ -3969,7 +4024,7 @@ export default function SuperAdminPage() {
                       Organizing Committee (OC) Roster ({ocApplications.length})
                     </h2>
                     <p className="m-0 text-xs text-zinc-500 mt-0.5">
-                      Review OC fee plans, payment screenshots, UTRs, departments, and ₹400 referral codes.
+                      Review OC fee plans, payment screenshots, UTRs, departments, and ₹300 referral codes.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -4031,7 +4086,7 @@ export default function SuperAdminPage() {
                               const cObj = ocCodes.find(
                                 (c) => String(c.code || "").toUpperCase() === String(r.referral || r.referralCode || "").toUpperCase()
                               );
-                              return sum + Math.max(0, 400 - Number(cObj?.discountAmount || 0));
+                              return sum + Math.max(0, 300 - Number(cObj?.discountAmount || 0));
                             }, 0);
 
                             return (
@@ -4412,7 +4467,7 @@ export default function SuperAdminPage() {
                         1. Secretariat Members Link
                       </CardTitle>
                       <CardDescription className="text-xs text-zinc-400">
-                        Secretariat members sign in, enter their allotted role &amp; UPI ID, and set up their custom referral code (₹400 cash pool).
+                        Secretariat members sign in, enter their allotted role &amp; UPI ID, and set up their custom referral code (₹300 cash pool).
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-2.5">
@@ -4432,7 +4487,7 @@ export default function SuperAdminPage() {
                         </Button>
                         <a
                           href={`https://wa.me/?text=${encodeURIComponent(
-                            `Welcome to Resolve MUN 2.0 Secretariat!\n\nSign in here to complete your Secretariat profile, enter your allotted role, and set up your personal referral code (₹400 cash pool per verified delegate):\n${onboardingLink}`
+                            `Welcome to Resolve MUN 2.0 Secretariat!\n\nSign in here to complete your Secretariat profile, enter your allotted role, and set up your personal referral code (₹300 cash pool per verified delegate):\n${onboardingLink}`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -4678,7 +4733,7 @@ export default function SuperAdminPage() {
                                   (c) => String(c.code || "").toUpperCase() === String(r.referral || r.referralCode || "").toUpperCase()
                                 );
                                 const disc = Number(cObj?.discountAmount || 0);
-                                return sum + Math.max(0, 400 - disc);
+                                return sum + Math.max(0, 300 - disc);
                               }, 0);
 
                               return (
@@ -5249,18 +5304,35 @@ export default function SuperAdminPage() {
                   <h4 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
                     Pricing & Settlement Variables (INR)
                   </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                       <label className="text-[10px] font-mono text-zinc-400 block mb-1 uppercase">
                         Delegate Base Fee
                       </label>
                       <input
                         type="text"
-                        value={siteSettings.delegateFee || "2500"}
+                        value={siteSettings.delegateFee ?? "2670"}
                         onChange={(e) =>
                           setSiteSettings((prev) => ({
                             ...prev,
                             delegateFee: e.target.value,
+                          }))
+                        }
+                        className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs font-mono text-white focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] font-mono text-zinc-400 block mb-1 uppercase">
+                        Max Referral Discount
+                      </label>
+                      <input
+                        type="text"
+                        value={siteSettings.maxDiscount ?? "300"}
+                        onChange={(e) =>
+                          setSiteSettings((prev) => ({
+                            ...prev,
+                            maxDiscount: e.target.value,
                           }))
                         }
                         className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-xs font-mono text-white focus:outline-none"
@@ -5545,7 +5617,7 @@ export default function SuperAdminPage() {
                           const entry = {
                             code: cleanCode,
                             ambassador: newRefCode.ambassador.trim() || "Ambassador",
-                            finalFee: Number(newRefCode.finalFee || 2500),
+                            finalFee: Number(newRefCode.finalFee || 2670),
                             active: true,
                           };
                           if (idx >= 0) currentCodes[idx] = entry;
@@ -5592,7 +5664,7 @@ export default function SuperAdminPage() {
                                     {rc.ambassador || "Ambassador"}
                                   </td>
                                   <td className="px-3 py-2.5 font-mono text-emerald-400 font-semibold">
-                                    ₹{Number(rc.finalFee || 2500).toLocaleString("en-IN")}
+                                    ₹{Number(rc.finalFee || 2670).toLocaleString("en-IN")}
                                   </td>
                                   <td className="px-3 py-2.5 font-mono text-white">
                                     {uses}
@@ -7196,7 +7268,7 @@ export default function SuperAdminPage() {
                   </span>
                 </div>
                 {(() => {
-                  const baseFee = Number(siteSettings.delegateFee || 2500);
+                  const baseFee = Number(siteSettings.delegateFee || 2670);
                   const isLumenDoc =
                     String(viewingDossier.regId || "").toUpperCase().startsWith("RM-LMN-") ||
                     String(viewingDossier.paymentUTR || "").toUpperCase() === "LUMEN-ACQUIRED" ||

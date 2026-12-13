@@ -44,12 +44,14 @@ export async function GET(request) {
       let settings = { ...DEFAULT_SITE_SETTINGS };
       if (supabase) {
         try {
-          const [siteRes, sysRes] = await Promise.all([
-            supabase.from('site_settings').select('*').eq('id', 'global').maybeSingle(),
-            supabase.from('system_settings').select('*').eq('id', 'global').maybeSingle(),
-          ]);
-          const merged = { ...(sysRes?.data || {}), ...(siteRes?.data || {}) };
-          if (Object.keys(merged).length > 0) settings = normalizeSettings(merged);
+          const { data: sysData } = await supabase
+            .from('system_settings')
+            .select('*')
+            .eq('id', 'global')
+            .maybeSingle();
+          if (sysData && Object.keys(sysData).length > 0) {
+            settings = normalizeSettings(sysData);
+          }
         } catch (_) { }
       }
       return NextResponse.json({ status: 'success', settings }, { headers: { 'Cache-Control': 'no-store' } });
@@ -65,17 +67,17 @@ export async function GET(request) {
       return NextResponse.json(adminDataCache);
     }
 
-    // 0. Fetch System Settings from Supabase (merge site_settings + system_settings)
+    // 0. Fetch System Settings from Supabase (system_settings is the authoritative table)
     let liveSettings = { ...DEFAULT_SITE_SETTINGS };
     if (supabase) {
       try {
-        const [siteRes, sysRes] = await Promise.all([
-          supabase.from('site_settings').select('*').eq('id', 'global').maybeSingle(),
-          supabase.from('system_settings').select('*').eq('id', 'global').maybeSingle(),
-        ]);
-        const merged = { ...(sysRes?.data || {}), ...(siteRes?.data || {}) };
-        if (Object.keys(merged).length > 0) {
-          liveSettings = normalizeSettings(merged);
+        const { data: sysData } = await supabase
+          .from('system_settings')
+          .select('*')
+          .eq('id', 'global')
+          .maybeSingle();
+        if (sysData && Object.keys(sysData).length > 0) {
+          liveSettings = normalizeSettings(sysData);
         }
       } catch (_) { }
     }
@@ -879,7 +881,7 @@ export async function POST(request) {
       if (supabase && !body.adminOverride) {
         try {
           const { data: liveCfg } = await supabase
-            .from('site_settings')
+            .from('system_settings')
             .select('registrations_open, delegate_open')
             .eq('id', 'global')
             .maybeSingle();
@@ -911,7 +913,7 @@ export async function POST(request) {
       const grade = body.grade || '11';
       const utr = (body.payment_utr || body.paymentUTR || body.txnID || 'PENDING').trim();
       const screenshot = (body.payment_screenshot_url || body.payment_screenshot_link || body.paymentScreenshotBase64 || body.screenshotBase64 || '').trim();
-      const fee = parseFloat(body.registration_fee) || 2500;
+      const fee = parseFloat(body.registration_fee) || 2670;
       const qrToken = `RESOLVE26:DELEGATE:${generatedId}:${cleanEmail}`;
 
       let finalScreenshotUrl = screenshot.startsWith('http') ? screenshot : '';
@@ -1087,7 +1089,7 @@ export async function POST(request) {
             ctaUrl: 'https://resolvemun.in/dashboard',
             highlightBox: {
               label: 'Registration ID & Payment Reference',
-              value: `${generatedId} · UTR: ${utr || 'Submitted'} · ₹${Number(fee || 2500).toLocaleString('en-IN')}`,
+              value: `${generatedId} · UTR: ${utr || 'Submitted'} · ₹${Number(fee || 2670).toLocaleString('en-IN')}`,
             },
           });
 
@@ -1252,7 +1254,7 @@ export async function POST(request) {
         text:
           `We have received your Resolve MUN 2.0 Organizing Committee (OC) application.\n\n` +
           `Application ID: ${savedAppId}\nSelected Plan: ${feeTier}\nUTR: ${utr}\n\n` +
-          `Your application is waiting for Admin approval. Once approved, you will receive an approval email and your OC Pass & ₹400 Referral Cash Dashboard will unlock at https://resolvemun.in/oc.\n\n` +
+          `Your application is waiting for Admin approval. Once approved, you will receive an approval email and your OC Pass & ₹300 Referral Cash Dashboard will unlock at https://resolvemun.in/oc.\n\n` +
           `Dates: 26–27 December 2026\nVenue: Northfield International School, Kompally, Hyderabad\n\n` +
           `Resolve MUN 2.0 Secretariat`,
         ctaLabel: 'Open OC Portal',
@@ -1666,14 +1668,14 @@ export async function POST(request) {
           title: 'Your Secretariat Profile Is Approved',
           text:
             `Congratulations! Your Resolve MUN 2.0 Secretariat profile (${secRole}) has been approved by the Admin.\n\n` +
-            `Your Secretariat Portal & ₹400 Referral Cash Dashboard are now unlocked. You can create your custom referral code, pick any delegate discount from ₹0 to ₹400, and track your live cash earnings.\n\n` +
+            `Your Secretariat Portal & ₹300 Referral Cash Dashboard are now unlocked. You can create your custom referral code, pick any delegate discount from ₹0 to ₹300, and track your live cash earnings.\n\n` +
             `Dates: 26–27 December 2026\nVenue: Northfield International School, Kompally, Hyderabad\n\n` +
             `Welcome aboard!\nResolve MUN 2.0 Secretariat`,
           ctaLabel: 'Open Secretariat Portal',
           ctaUrl: 'https://resolvemun.in/secretariat',
           highlightBox: {
             label: 'Approved Role',
-            value: `${secRole} · ₹400 Referral Cash Engine Unlocked`,
+            value: `${secRole} · ₹300 Referral Cash Engine Unlocked`,
           },
         }).catch(() => {});
       }
@@ -1866,9 +1868,9 @@ export async function POST(request) {
           mailBody =
             `Congratulations! Your application for ${roleLabel} (${rolePosition}) at Resolve MUN 2.0 has been officially APPROVED.\n\n` +
             (roleType === 'OC'
-              ? `Your OC Pass and ₹400 Referral & Cash Commission Dashboard are now unlocked on https://resolvemun.in/oc — you can create your custom OC referral code right away!\n\n`
+              ? `Your OC Pass and ₹300 Referral & Cash Commission Dashboard are now unlocked on https://resolvemun.in/oc — you can create your custom OC referral code right away!\n\n`
               : roleType === 'SEC'
-              ? `Your Secretariat Portal & ₹400 Referral Cash Dashboard are now unlocked on https://resolvemun.in/secretariat.\n\n`
+              ? `Your Secretariat Portal & ₹300 Referral Cash Dashboard are now unlocked on https://resolvemun.in/secretariat.\n\n`
               : `Your Executive Board appointment is now confirmed and your official Digital Gate Pass is unlocked on https://resolvemun.in/dashboard.\n\n`) +
             `Dates: 26–27 December 2026\nVenue: Northfield International School, Kompally, Hyderabad\n\n` +
             `Warm regards,\nResolve MUN 2.0 Secretariat`;
@@ -1985,10 +1987,34 @@ export async function POST(request) {
       const referralCodes = Array.isArray(body.settings?.referralCodes)
         ? body.settings.referralCodes
         : normalized.referralCodes || [];
+
       if (supabase) {
-        // Save all pathway toggles & pricing to public.site_settings (primary schema table)
+        let mergedReferralCodes = referralCodes;
         try {
-          await supabase.from('site_settings').upsert({
+          const { data: existingSys } = await supabase
+            .from('system_settings')
+            .select('referral_codes')
+            .eq('id', 'global')
+            .maybeSingle();
+          const existingArr = Array.isArray(existingSys?.referral_codes) ? existingSys.referral_codes : [];
+          if (!Array.isArray(body.settings?.referralCodes) || body.settings.referralCodes.length === 0) {
+            mergedReferralCodes = existingArr;
+          } else {
+            const incomingMap = new Map(
+              referralCodes.map((c) => [String(c.code || '').trim().toUpperCase(), c])
+            );
+            for (const ex of existingArr) {
+              const k = String(ex?.code || '').trim().toUpperCase();
+              if (k && ex?.type === 'SECRETARIAT_CASH' && !incomingMap.has(k)) {
+                incomingMap.set(k, ex);
+              }
+            }
+            mergedReferralCodes = Array.from(incomingMap.values());
+          }
+        } catch (_) {}
+
+        const { error: sysErr } = await supabase.from('system_settings').upsert(
+          {
             id: 'global',
             registrations_open: normalized.registrationsOpen,
             delegate_open: normalized.delegateOpen,
@@ -1998,51 +2024,16 @@ export async function POST(request) {
             socials_open: normalized.socialsOpen,
             secretariat_open: normalized.secretariatOpen,
             round_name: normalized.roundName,
+            delegate_base_fee: normalized.delegateFee,
             delegate_fee: normalized.delegateFee,
             delegation_fee: normalized.delegationFee,
             oc_fee_full: normalized.ocFeeFull,
             oc_fee_no_transport: normalized.ocFeeNoTransport,
             oc_fee_basic: normalized.ocFeeBasic,
             socials_fee: normalized.socialsFee,
+            max_discount: normalized.maxDiscount,
             upi_id: normalized.upiId,
             upi_payee: normalized.upiPayee,
-            updated_at: new Date().toISOString(),
-          });
-        } catch (sbErr) {
-          console.warn("Supabase site_settings update notice:", sbErr.message);
-        }
-
-        // Also sync extended conference metadata to system_settings (preserving Secretariat referral codes!)
-        try {
-          let mergedReferralCodes = referralCodes;
-          try {
-            const { data: existingSys } = await supabase
-              .from('system_settings')
-              .select('referral_codes')
-              .eq('id', 'global')
-              .maybeSingle();
-            const existingArr = Array.isArray(existingSys?.referral_codes) ? existingSys.referral_codes : [];
-            if (!Array.isArray(body.settings?.referralCodes) || body.settings.referralCodes.length === 0) {
-              mergedReferralCodes = existingArr;
-            } else {
-              const incomingMap = new Map(
-                referralCodes.map((c) => [String(c.code || '').trim().toUpperCase(), c])
-              );
-              for (const ex of existingArr) {
-                const k = String(ex?.code || '').trim().toUpperCase();
-                if (k && ex?.type === 'SECRETARIAT_CASH' && !incomingMap.has(k)) {
-                  incomingMap.set(k, ex);
-                }
-              }
-              mergedReferralCodes = Array.from(incomingMap.values());
-            }
-          } catch (_) {}
-
-          await supabase.from('system_settings').upsert({
-            id: 'global',
-            registrations_open: normalized.registrationsOpen,
-            round_name: normalized.roundName,
-            delegate_base_fee: normalized.delegateFee,
             conference_dates: normalized.conferenceDates,
             conference_venue: normalized.conferenceVenue,
             venue_address: normalized.venueAddress,
@@ -2057,9 +2048,16 @@ export async function POST(request) {
               __liabilityFormUrl: normalized.liabilityFormUrl || "/liability-waiver.pdf",
             },
             updated_at: new Date().toISOString(),
-          });
-        } catch (sbErr) {
-          console.warn("Supabase system_settings update notice:", sbErr.message);
+          },
+          { onConflict: 'id' }
+        );
+
+        if (sysErr) {
+          console.error('[ADMIN_UPDATE_SETTINGS] Supabase upsert failed:', sysErr.message);
+          return NextResponse.json(
+            { status: 'error', message: `Failed to save settings to database: ${sysErr.message}` },
+            { status: 500 }
+          );
         }
       }
 
@@ -2157,7 +2155,7 @@ export async function POST(request) {
               school: institute,
               institute: institute,
               grade: body.grade || '11',
-              registration_fee: parseFloat(body.registrationFee) || 2500,
+              registration_fee: parseFloat(body.registrationFee) || 2670,
               payment_utr: utr,
               payment_status: payStatus,
               status: country ? 'ALLOTTED' : 'PENDING',
@@ -2172,7 +2170,7 @@ export async function POST(request) {
               phone: body.phone || '',
               institute: institute,
               grade: body.grade || '11',
-              registration_fee: parseFloat(body.registrationFee) || 2500,
+              registration_fee: parseFloat(body.registrationFee) || 2670,
               payment_utr: utr,
               payment_status: payStatus,
               status: country ? 'ALLOTTED' : 'PENDING',
@@ -3148,22 +3146,22 @@ export async function POST(request) {
 
       if (bulkType === 'CLOSE_ALL_REGISTRATIONS' || bulkType === 'OPEN_ALL_REGISTRATIONS') {
         const isOpen = bulkType === 'OPEN_ALL_REGISTRATIONS';
-        await Promise.allSettled([
-          supabase.from('site_settings').upsert({
+        const { error: bulkErr } = await supabase.from('system_settings').upsert(
+          {
             id: 'global',
             registrations_open: isOpen,
             delegate_open: isOpen,
             delegation_open: isOpen,
             oc_open: isOpen,
+            socials_open: isOpen,
             secretariat_open: isOpen,
             updated_at: new Date().toISOString(),
-          }),
-          supabase.from('system_settings').upsert({
-            id: 'global',
-            registrations_open: isOpen,
-            updated_at: new Date().toISOString(),
-          }),
-        ]);
+          },
+          { onConflict: 'id' }
+        );
+        if (bulkErr) {
+          return NextResponse.json({ status: 'error', message: bulkErr.message }, { status: 500 });
+        }
         adminDataCache = null;
         return NextResponse.json({
           status: 'success',

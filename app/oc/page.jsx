@@ -28,11 +28,11 @@ import {
 } from "lucide-react";
 
 const SPLIT_PRESETS = [
-  { discount: 0, cash: 400, tag: "Max Cash" },
-  { discount: 100, cash: 300, tag: "Balanced" },
-  { discount: 150, cash: 250, tag: "Popular" },
-  { discount: 200, cash: 200, tag: "50 / 50" },
-  { discount: 250, cash: 150, tag: "High Discount" },
+  { discount: 0, cash: 300, tag: "Max Cash" },
+  { discount: 50, cash: 250, tag: "High Cash" },
+  { discount: 100, cash: 200, tag: "Balanced" },
+  { discount: 150, cash: 150, tag: "50 / 50" },
+  { discount: 300, cash: 0, tag: "Max Discount" },
 ];
 
 const OC_FEE_PLANS = [
@@ -78,11 +78,12 @@ export default function OcOnboardingPortalPage() {
     return 0;
   };
 
-  // Referral & ₹400 Cash Commission state (same engine as Secretariat)
+  // Referral & ₹300 Cash Commission state (same engine as Secretariat)
   const [refData, setRefData] = useState({
     isApproved: false,
-    baseFee: 2500,
-    cashPoolPerReferral: 400,
+    baseFee: 2670,
+    cashPoolPerReferral: 300,
+    maxDiscount: 300,
     myCodes: [],
     stats: { totalReferrals: 0, verifiedCount: 0, pendingCount: 0, totalVerifiedCash: 0, totalPendingCash: 0 },
     referrals: [],
@@ -93,8 +94,8 @@ export default function OcOnboardingPortalPage() {
   const [codeFeedback, setCodeFeedback] = useState({ type: "", text: "" });
   const [copiedKey, setCopiedKey] = useState("");
 
-  const baseFee = refData?.baseFee || 2500;
-  const pool = refData?.cashPoolPerReferral || 400;
+  const baseFee = refData?.baseFee || 2670;
+  const pool = refData?.cashPoolPerReferral || 300;
   const cashEarnedPerRef = Math.max(0, pool - discountAmount);
   const delegatePays = Math.max(0, baseFee - discountAmount);
 
@@ -123,8 +124,9 @@ export default function OcOnboardingPortalPage() {
       const json = await res.json();
       setRefData({
         isApproved: Boolean(json?.isApproved),
-        baseFee: Number(json?.baseFee || 2500),
-        cashPoolPerReferral: Number(json?.cashPoolPerReferral || 400),
+        baseFee: Number(json?.baseFee || 2670),
+        cashPoolPerReferral: Number(json?.cashPoolPerReferral || 300),
+        maxDiscount: Number(json?.maxDiscount ?? 300),
         myCodes: Array.isArray(json?.myCodes) ? json.myCodes : [],
         stats: json?.stats || { totalReferrals: 0, verifiedCount: 0, pendingCount: 0, totalVerifiedCash: 0, totalPendingCash: 0 },
         referrals: Array.isArray(json?.referrals) ? json.referrals : [],
@@ -531,7 +533,7 @@ export default function OcOnboardingPortalPage() {
                 <div>
                   <strong className="text-white block">Awaiting Admin Approval</strong>
                   <span className="text-zinc-400">
-                    Your OC profile, chosen fee plan, and payment proof have been received. Once approved by the Secretariat, your official OC pass and ₹400 Referral &amp; Cash Commission Dashboard will unlock here.
+                    Your OC profile, chosen fee plan, and payment proof have been received. Once approved by the Secretariat, your official OC pass and ₹300 Referral &amp; Cash Commission Dashboard will unlock here.
                   </span>
                 </div>
               </div>
@@ -657,7 +659,7 @@ export default function OcOnboardingPortalPage() {
             </div>
           </section>
 
-          {/* OC REFERRAL & ₹400 CASH COMMISSION ENGINE (Unlocked upon Admin Approval) */}
+          {/* OC REFERRAL & ₹300 CASH COMMISSION ENGINE (Unlocked upon Admin Approval) */}
           {refData.isApproved && (
             <div className="space-y-6">
               {/* 4-STAT CASH METRICS */}
@@ -785,22 +787,23 @@ export default function OcOnboardingPortalPage() {
                     </div>
                   </div>
 
-                  {/* Exact Discount Slider + Input (Any number ₹0–₹400) */}
+                  {/* Exact Discount Slider + Input (Any number ₹0–₹300) */}
                   <div className="border border-[#262626] bg-[#050505] rounded-md p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="text-xs font-medium text-white">
-                        Delegate Discount (₹0 – ₹{pool})
+                        Delegate Discount (₹0 – ₹{Math.min(pool, refData?.maxDiscount ?? 300)})
                       </label>
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-zinc-400">₹</span>
                         <input
                           type="number"
                           min={0}
-                          max={pool}
+                          max={Math.min(pool, refData?.maxDiscount ?? 300)}
                           step={1}
                           value={discountAmount}
                           onChange={(e) => {
-                            const v = Math.max(0, Math.min(pool, parseInt(e.target.value || "0", 10) || 0));
+                            const maxD = Math.min(pool, refData?.maxDiscount ?? 300);
+                            const v = Math.max(0, Math.min(maxD, parseInt(e.target.value || "0", 10) || 0));
                             setDiscountAmount(v);
                           }}
                           className="w-20 h-8 px-2 rounded border border-[#262626] bg-black text-xs font-mono text-white text-right focus:border-white focus:outline-none"
@@ -810,7 +813,7 @@ export default function OcOnboardingPortalPage() {
                     <input
                       type="range"
                       min={0}
-                      max={pool}
+                      max={Math.min(pool, refData?.maxDiscount ?? 300)}
                       step={1}
                       value={discountAmount}
                       onChange={(e) => setDiscountAmount(Number(e.target.value))}

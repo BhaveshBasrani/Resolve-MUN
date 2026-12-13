@@ -1159,7 +1159,7 @@ export default function Home() {
         if (!settings) return;
         window.__siteSettings = settings;
         setSiteSettings((prev) => ({ ...prev, ...settings }));
-        const delFee = Number(settings.delegateFee || 2500);
+        const delFee = Number(settings.delegateFee || 2670);
         const delgFee = Number(settings.delegationFee || 2200);
         const upi = settings.upiId || "6301550628@nyes";
 
@@ -1227,7 +1227,7 @@ export default function Home() {
         if (badgeDel) {
           badgeDel.innerText =
             settings.delegateOpen !== false && settings.registrationsOpen !== false
-              ? `PRIORITY ROUND · ₹${delFee.toLocaleString("en-IN")}`
+              ? `${(settings.roundName || "ROUND 1").toUpperCase()} · ₹${delFee.toLocaleString("en-IN")}`
               : "CLOSED";
         }
         const badgeDelg = document.getElementById("pathwayBadgeDelegation");
@@ -1740,7 +1740,7 @@ export default function Home() {
       };
 
       window.generateDynamicQR = function (amountStr, imgElementId, upiTextElementId) {
-        const defaultFee = String(window.__siteSettings?.delegateFee || 2500);
+        const defaultFee = String(window.__siteSettings?.delegateFee || 2670);
         let cleanAmount = defaultFee;
         if (amountStr) {
           cleanAmount = String(amountStr).replace(/[^0-9.]/g, "") || defaultFee;
@@ -1794,7 +1794,7 @@ export default function Home() {
         if (typeof window.updateDelegatePaymentUI === "function") {
           window.updateDelegatePaymentUI();
         } else {
-          const fee = String(window.__siteSettings?.delegateFee || 2500);
+          const fee = String(window.__siteSettings?.delegateFee || 2670);
           window.generateDynamicQR(fee, "paymentQRImage", "upiID");
         }
         if (window.showCustomAlert) {
@@ -1923,13 +1923,18 @@ export default function Home() {
 
       window.__resolveGetDelegateFee = function () {
         const val = normalizeReferral(document.getElementById("regReferral")?.value);
-        const baseFee = Number(window.__siteSettings?.delegateFee || 2500);
+        const baseFee = Number(window.__siteSettings?.delegateFee || 2670);
+        const maxDiscount =
+          window.__siteSettings?.maxDiscount !== undefined && window.__siteSettings?.maxDiscount !== null
+            ? Math.max(0, Number(window.__siteSettings.maxDiscount))
+            : 300;
+        const minAllowedFee = Math.max(0, baseFee - maxDiscount);
         if (!val) return baseFee;
 
         // 1. Live verified cache from /api/referrals (covers Secretariat Cash codes, Admin Promo codes, Delegate RES-XXXX)
         const cached = window.__verifiedReferralCache[val];
         if (cached && cached.valid && typeof cached.finalFee === "number") {
-          return cached.finalFee;
+          return Math.max(minAllowedFee, cached.finalFee);
         }
 
         // 2. Check dynamic custom referral codes from admin/secretariat settings
@@ -1939,19 +1944,21 @@ export default function Home() {
         );
         if (dynamicMatch) {
           if (dynamicMatch.discountAmount !== undefined && dynamicMatch.discountAmount !== null && dynamicMatch.discountAmount !== "") {
-            return Math.max(0, baseFee - Number(dynamicMatch.discountAmount));
+            const clampedDiscount = Math.max(0, Math.min(maxDiscount, Number(dynamicMatch.discountAmount) || 0));
+            return Math.max(0, baseFee - clampedDiscount);
           }
           if (dynamicMatch.finalFee !== undefined && dynamicMatch.finalFee !== null && dynamicMatch.finalFee !== "") {
-            return Number(dynamicMatch.finalFee);
+            return Math.max(minAllowedFee, Number(dynamicMatch.finalFee));
           }
         }
 
-        return REFERRAL_CODE_PRICING[val] || baseFee;
+        const legacyFee = REFERRAL_CODE_PRICING[val];
+        return legacyFee ? Math.max(minAllowedFee, legacyFee) : baseFee;
       };
       window.getDelegateFeeFromReferral = window.__resolveGetDelegateFee;
 
       const applyFeeToPaymentControls = (fee, discountNote = "") => {
-        const numericFee = Math.max(0, Number(fee) || 2500);
+        const numericFee = Math.max(0, Number(fee) || 2670);
         const feeDisplay = document.getElementById("regFeeDisplay");
         if (feeDisplay) {
           feeDisplay.innerText = discountNote
@@ -1972,7 +1979,12 @@ export default function Home() {
       };
 
       window.__resolveUpdateDelegatePaymentUI = function () {
-        const baseFee = Number(window.__siteSettings?.delegateFee || 2500);
+        const baseFee = Number(window.__siteSettings?.delegateFee || 2670);
+        const maxDiscount =
+          window.__siteSettings?.maxDiscount !== undefined && window.__siteSettings?.maxDiscount !== null
+            ? Math.max(0, Number(window.__siteSettings.maxDiscount))
+            : 300;
+        const minAllowedFee = Math.max(0, baseFee - maxDiscount);
         const referralVal = normalizeReferral(document.getElementById("regReferral")?.value);
         const feedbackEl = document.getElementById("referralFeedback");
 
@@ -2012,8 +2024,8 @@ export default function Home() {
         if (dynamicMatch) {
           const applied =
             dynamicMatch.discountAmount !== undefined && dynamicMatch.discountAmount !== null && dynamicMatch.discountAmount !== ""
-              ? Math.max(0, baseFee - Number(dynamicMatch.discountAmount))
-              : Number(dynamicMatch.finalFee ?? baseFee);
+              ? Math.max(0, baseFee - Math.min(maxDiscount, Math.max(0, Number(dynamicMatch.discountAmount) || 0)))
+              : Math.max(minAllowedFee, Number(dynamicMatch.finalFee ?? baseFee));
           const savings = Math.max(0, baseFee - applied);
           applyFeeToPaymentControls(applied, savings > 0 ? `₹${savings} OFF` : "");
           if (feedbackEl) {

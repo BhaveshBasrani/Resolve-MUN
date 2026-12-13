@@ -408,7 +408,7 @@ export default function DelegateDashboard() {
   };
   const [systemSettings, setSystemSettings] = useState({
     registrationsOpen: true,
-    roundName: "Priority Round Applications",
+    roundName: "Round 1",
   });
   const [ticketVariant, setTicketVariant] = useState("paper");
   const [ticketFormat, setTicketFormat] = useState("badge");
@@ -735,7 +735,7 @@ export default function DelegateDashboard() {
           roundName:
             settings.roundName ||
             settings.round_name ||
-            "Priority Round Applications",
+            "Round 1",
         });
       }
     } catch (e) {
@@ -765,7 +765,7 @@ export default function DelegateDashboard() {
             : rec.roleType === "SOCIALS"
               ? "Socials Night Pass"
               : "Delegate Pass",
-      amount: rec.roleType === "SOCIALS" ? 999 : rec.roleType === "OC" ? 1500 : rec.roleType === "SECRETARIAT" ? 0 : 2500,
+      amount: rec.roleType === "SOCIALS" ? 499 : rec.roleType === "OC" ? 1500 : rec.roleType === "SECRETARIAT" ? 0 : 2670,
       utrNumber: rec.paymentUTR || rec.payment_utr || "",
       date: rec.created_at ? new Date(rec.created_at) : new Date(),
       paymentStatus:

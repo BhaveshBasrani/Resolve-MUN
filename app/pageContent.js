@@ -54,7 +54,7 @@ export const homeHtml = `
       <!-- 1. Priority Round Delegate -->
       <div id="pathwayCardDelegate" class="selection-card selection-card--delegate selection-card--featured" style="border: 1.5px solid rgba(168, 85, 247, 0.55); background: linear-gradient(135deg, rgba(59, 7, 100, 0.45) 0%, rgba(15, 23, 42, 0.92) 100%); cursor: pointer;" onclick="selectPathway('delegate')">
         <div class="selection-card-header">
-          <span id="pathwayBadgeDelegate" class="selection-badge" style="background: #a855f7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">PRIORITY ROUND · ₹2,500</span>
+          <span id="pathwayBadgeDelegate" class="selection-badge" style="background: #a855f7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">ROUND 1 · ₹2,670</span>
           <span style="font-size: 10px; color: #d8b4fe; font-family: monospace;">OPEN</span>
         </div>
         <div class="selection-card-body" style="padding: 8px 0;">
@@ -342,7 +342,7 @@ export const homeHtml = `
           <div class="payment-banner-row">
             <div>
               <span class="payment-banner-label">REGISTRATION FEE</span>
-              <h3 id="regFeeDisplay" class="payment-banner-amount">Registration Fee: ₹2,500</h3>
+              <h3 id="regFeeDisplay" class="payment-banner-amount">Registration Fee: ₹2,670</h3>
             </div>
             <span class="payment-banner-badge">Non-Refundable</span>
           </div>
@@ -352,11 +352,11 @@ export const homeHtml = `
           <div class="payment-qr-block">
             <span class="payment-step-indicator">1. SCAN QR CODE OR LAUNCH UPI APP</span>
             <div class="qr-container">
-              <img id="paymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D6301550628%40nyes%26pn%3DBejugam%2520Aditya%26am%3D2500%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Delegate%2520Fee&ecLevel=M&margin=1" alt="Official Payment QR Code">
+              <img id="paymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D6301550628%40nyes%26pn%3DBejugam%2520Aditya%26am%3D2670%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Delegate%2520Fee&ecLevel=M&margin=1" alt="Official Payment QR Code">
             </div>
 
             <!-- Direct UPI Launch Button for Mobile Users -->
-            <a id="payUpiMobileLink" href="upi://pay?pa=6301550628@nyes&pn=Bejugam%20Aditya&am=2500&cu=INR&tn=Resolve%20MUN%202026%20Delegate%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
+            <a id="payUpiMobileLink" href="upi://pay?pa=6301550628@nyes&pn=Bejugam%20Aditya&am=2670&cu=INR&tn=Resolve%20MUN%202026%20Delegate%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
               <span>Pay via UPI</span>
             </a>

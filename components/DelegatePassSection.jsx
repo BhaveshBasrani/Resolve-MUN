@@ -229,7 +229,7 @@ export default function DelegatePassSection() {
   const getPassPriceTag = (passId) => {
     switch (passId) {
       case "delegate":
-        return `₹${Number(siteSettings.delegateFee || 2500).toLocaleString("en-IN")} · PRIORITY ROUND`;
+        return `₹${Number(siteSettings.delegateFee || 2670).toLocaleString("en-IN")} · ${(siteSettings.roundName || "ROUND 1").toUpperCase()}`;
       case "oc":
         return `FROM ₹${Number(siteSettings.ocFeeBasic || 750).toLocaleString("en-IN")} · SALARIED ROLE`;
       case "eb":
