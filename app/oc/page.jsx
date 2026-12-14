@@ -68,7 +68,7 @@ export default function OcOnboardingPortalPage() {
   const [quickProofUtr, setQuickProofUtr] = useState("");
   const [quickProofSaving, setQuickProofSaving] = useState(false);
   const [paymentTiming, setPaymentTiming] = useState("PAY_NOW");
-  const [upiConfig, setUpiConfig] = useState({ upiId: "6301550628@nyes", upiPayee: "Bejugam Aditya" });
+  const [upiConfig, setUpiConfig] = useState({ upiId: "9618768589@nyes", upiPayee: "Nukala Sai Teja" });
 
   const getOcPlanAmount = (tierStr) => {
     const s = String(tierStr || "");
@@ -170,7 +170,7 @@ export default function OcOnboardingPortalPage() {
         if (j?.settings?.upiId) {
           setUpiConfig({
             upiId: j.settings.upiId,
-            upiPayee: j.settings.upiPayee || "Bejugam Aditya",
+            upiPayee: j.settings.upiPayee || "Nukala Sai Teja",
           });
         }
       })

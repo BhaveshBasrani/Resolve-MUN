@@ -175,7 +175,7 @@ function ChoosePathwayBlock({ onSelect, settings = {} }) {
     {
       key: "socials",
       title: "Socials Pass",
-      tag: socialsOpen ? `₹${settings.socialsFee || "999"}` : "Closed",
+      tag: socialsOpen ? `₹${settings.socialsFee || "499"}` : "Closed",
       desc: "Access the official Resolve MUN 2026 delegate social networking evening.",
       open: socialsOpen,
     },

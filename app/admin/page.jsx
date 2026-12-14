@@ -483,8 +483,8 @@ export default function SuperAdminPage() {
     maxDiscount: "300",
     delegationFee: "2200",
     ocFeeFull: "1500",
-    upiId: "6301550628@nyes",
-    upiPayee: "Bejugam Aditya",
+    upiId: "9618768589@nyes",
+    upiPayee: "Nukala Sai Teja",
   });
   const [settingsSaving, setSettingsSaving] = useState(false);
 
@@ -3305,7 +3305,7 @@ export default function SuperAdminPage() {
                                 {d.adviserPhone && (
                                   <a
                                     href={`https://wa.me/91${String(d.adviserPhone).replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                                      `Greetings from the Resolve MUN 2.0 Secretariat!\n\nWe have reviewed the institutional delegation roster for ${d.instName} (${d.delegateCount || 15} delegates, ID: ${d.delegationId}).\n\nOfficial Quoted Delegation Fee: ${d.totalAmount || "Custom Quote"}\nUPI ID: ${siteSettings.upiId || "6301550628@nyes"} (${siteSettings.upiPayee || "Bejugam Aditya"})\n\nPlease share the UPI UTR once settled so we can activate all delegate passes.`
+                                      `Greetings from the Resolve MUN 2.0 Secretariat!\n\nWe have reviewed the institutional delegation roster for ${d.instName} (${d.delegateCount || 15} delegates, ID: ${d.delegationId}).\n\nOfficial Quoted Delegation Fee: ${d.totalAmount || "Custom Quote"}\nUPI ID: ${siteSettings.upiId || "9618768589@nyes"} (${siteSettings.upiPayee || "Nukala Sai Teja"})\n\nPlease share the UPI UTR once settled so we can activate all delegate passes.`
                                     )}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -5626,7 +5626,7 @@ export default function SuperAdminPage() {
                       </label>
                       <input
                         type="text"
-                        value={siteSettings.upiId || "6301550628@nyes"}
+                        value={siteSettings.upiId || "9618768589@nyes"}
                         onChange={(e) =>
                           setSiteSettings((prev) => ({
                             ...prev,
@@ -5643,7 +5643,7 @@ export default function SuperAdminPage() {
                       </label>
                       <input
                         type="text"
-                        value={siteSettings.upiPayee || "Bejugam Aditya"}
+                        value={siteSettings.upiPayee || "Nukala Sai Teja"}
                         onChange={(e) =>
                           setSiteSettings((prev) => ({
                             ...prev,

@@ -1,10 +1,11 @@
 // Cleaned, deduplicated, and optimized pageContent.js for Resolve MUN 2.0
 export const homeHtml = `
 <!-- SUBMIT SPINNER (hidden by default) -->
-<div id="submitSpinner" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.65);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
-  <div style="text-align:center;color:#fff;">
-    <div style="width:48px;height:48px;border-radius:50%;border:4px solid rgba(255,255,255,0.15);border-top-color:#818cf8;animation:spin 0.8s linear infinite;margin:0 auto 10px;"></div>
-    <div style="font-family:'Oswald',sans-serif;letter-spacing:0.08em;font-weight:600;font-size:13px;text-transform:uppercase;">Submitting...</div>
+<div id="submitSpinner" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.78);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:24px;">
+  <div style="text-align:center;color:#fff;max-width:340px;width:100%;padding:24px 20px;border-radius:16px;border:1px solid rgba(255,255,255,0.12);background:linear-gradient(180deg,#111116,#070709);box-shadow:0 24px 60px rgba(0,0,0,0.85);">
+    <div style="width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,0.14);border-top-color:#ffffff;animation:spin 0.75s linear infinite;margin:0 auto 14px;"></div>
+    <div id="submitSpinnerText" style="font-family:'Oswald',sans-serif;letter-spacing:0.08em;font-weight:700;font-size:14px;text-transform:uppercase;color:#ffffff;">Submitting Registration...</div>
+    <div id="submitSpinnerSub" style="font-size:11px;color:#a1a1aa;margin-top:6px;line-height:1.4;">Please do not close or refresh this tab.</div>
   </div>
 </div>
 
@@ -352,17 +353,17 @@ export const homeHtml = `
           <div class="payment-qr-block">
             <span class="payment-step-indicator">1. SCAN QR CODE OR LAUNCH UPI APP</span>
             <div class="qr-container">
-              <img id="paymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D6301550628%40nyes%26pn%3DBejugam%2520Aditya%26am%3D2670%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Delegate%2520Fee&ecLevel=M&margin=1" alt="Official Payment QR Code">
+              <img id="paymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D9618768589%40nyes%26pn%3DNukala%2520Sai%2520Teja%26am%3D2670%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Delegate%2520Fee&ecLevel=M&margin=1" alt="Official Payment QR Code">
             </div>
 
             <!-- Direct UPI Launch Button for Mobile Users -->
-            <a id="payUpiMobileLink" href="upi://pay?pa=6301550628@nyes&pn=Bejugam%20Aditya&am=2670&cu=INR&tn=Resolve%20MUN%202026%20Delegate%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
+            <a id="payUpiMobileLink" href="upi://pay?pa=9618768589@nyes&pn=Nukala%20Sai%20Teja&am=2670&cu=INR&tn=Resolve%20MUN%202026%20Delegate%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
               <span>Pay via UPI</span>
             </a>
 
             <div class="upi-box">
-              <span id="upiID">6301550628@nyes</span>
+              <span id="upiID">9618768589@nyes</span>
               <button type="button" class="copy-btn" id="copyUpiBtn" onclick="copyUPI()" title="Copy UPI ID" aria-label="Copy UPI ID">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                 <span>COPY</span>
@@ -370,7 +371,7 @@ export const homeHtml = `
             </div>
 
             <p class="payment-verified-note">
-              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Bejugam Aditya</strong> &bull; Delegate Affairs (4–7 PM): <strong>Dhanvi +91 76748 53040</strong> · <strong>Parinitha +91 95736 58740</strong>
+              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Nukala Sai Teja</strong> &bull; Delegate Affairs (4–7 PM): <strong>Dhanvi +91 76748 53040</strong> · <strong>Parinitha +91 95736 58740</strong>
             </p>
           </div>
 
@@ -1652,24 +1653,24 @@ export const homeHtml = `
           <div class="payment-qr-block">
             <span class="payment-step-indicator">1. SCAN QR CODE OR LAUNCH UPI APP</span>
             <div class="qr-container">
-              <img id="ocPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D6301550628%40nyes%26pn%3DBejugam%2520Aditya%26am%3D1500%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520OC%2520Fee&ecLevel=M&margin=1" alt="OC Payment QR Code">
+              <img id="ocPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D9618768589%40nyes%26pn%3DNukala%2520Sai%2520Teja%26am%3D1500%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520OC%2520Fee&ecLevel=M&margin=1" alt="OC Payment QR Code">
             </div>
 
             <!-- Direct UPI Launch Button for Mobile Users -->
-            <a id="ocPayUpiMobileLink" href="upi://pay?pa=6301550628@nyes&pn=Bejugam%20Aditya&am=1500&cu=INR&tn=Resolve%20MUN%202026%20OC%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
+            <a id="ocPayUpiMobileLink" href="upi://pay?pa=9618768589@nyes&pn=Nukala%20Sai%20Teja&am=1500&cu=INR&tn=Resolve%20MUN%202026%20OC%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
               <span>Pay via UPI</span>
             </a>
 
             <div class="upi-box">
-              <span id="ocUpiID">6301550628@nyes</span>
+              <span id="ocUpiID">9618768589@nyes</span>
               <button type="button" class="copy-btn" onclick="copyOcUPI()" title="Copy UPI ID" aria-label="Copy UPI ID">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                 <span>COPY</span>
               </button>
             </div>
             <p class="payment-verified-note">
-              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Bejugam Aditya</strong> &bull; OC Heads (4–7 PM): <strong>Anshu +91 891 977 9020</strong> · <strong>Devansh +91 70759 05890</strong>
+              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Nukala Sai Teja</strong> &bull; OC Heads (4–7 PM): <strong>Anshu +91 891 977 9020</strong> · <strong>Devansh +91 70759 05890</strong>
             </p>
           </div>
 
@@ -2334,26 +2335,26 @@ export const homeHtml = `
             <label style="text-align: center; margin-bottom: 12px; font-size: 0.65rem; letter-spacing: 0.2em; opacity: 0.6; display: block;">1. SCAN UPI QR CODE TO PAY ₹499</label>
             <div style="text-align: center;">
               <div class="qr-container">
-                <img id="socialsPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D6301550628%40nyes%26pn%3DBejugam%2520Aditya%26am%3D499%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Socials%2520Pass&ecLevel=M&margin=1" alt="Socials Pass Payment QR Code">
+                <img id="socialsPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D9618768589%40nyes%26pn%3DNukala%2520Sai%2520Teja%26am%3D499%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Socials%2520Pass&ecLevel=M&margin=1" alt="Socials Pass Payment QR Code">
               </div>
 
               <!-- Direct UPI Launch Button for Mobile Users -->
               <div style="margin: 10px 0 12px; display: flex; justify-content: center;">
-                <a id="socialsPayUpiMobileLink" href="upi://pay?pa=6301550628@nyes&pn=Bejugam%20Aditya&am=499&cu=INR&tn=Resolve%20MUN%202026%20Socials%20Pass" class="upi-mobile-pay-btn" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 320px; height: 38px; padding: 0 12px; border-radius: 8px; background: #ffffff; color: #000000; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; text-decoration: none; transition: all 0.2s;">
+                <a id="socialsPayUpiMobileLink" href="upi://pay?pa=9618768589@nyes&pn=Nukala%20Sai%20Teja&am=499&cu=INR&tn=Resolve%20MUN%202026%20Socials%20Pass" class="upi-mobile-pay-btn" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 320px; height: 38px; padding: 0 12px; border-radius: 8px; background: #ffffff; color: #000000; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; text-decoration: none; transition: all 0.2s;">
                   <svg width="15" height="15" style="flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
                   <span>Pay ₹499 via UPI</span>
                 </a>
               </div>
 
               <div class="upi-box">
-                <span id="socialsUpiID">6301550628@nyes</span>
+                <span id="socialsUpiID">9618768589@nyes</span>
                 <button type="button" class="copy-btn" onclick="copyUPI()" title="Copy UPI ID">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                   <span style="font-size: 0.7rem; font-weight: 600; margin-left: 4px;">COPY</span>
                 </button>
               </div>
               <p class="payment-contact" style="margin-top: 6px; font-size: 0.7rem; color: rgba(255,255,255,0.6);">
-                <span style="color: #22c55e; font-weight: 600;">✓ Verified Payee:</span> <span>Bejugam Aditya</span>
+                <span style="color: #22c55e; font-weight: 600;">✓ Verified Payee:</span> <span>Nukala Sai Teja</span>
               </p>
             </div>
             <p class="payment-note" style="margin-top: 10px;">Scan with any UPI app or transfer directly to the UPI ID</p>
@@ -2375,7 +2376,7 @@ export const homeHtml = `
         </div>
 
         <div class="payment-footer">
-          <p class="payment-contact">Verified Payee: <span>Bejugam Aditya</span> &bull; Delegate Affairs (4–7 PM): <span>Dhanvi +91 76748 53040 · Parinitha +91 95736 58740</span></p>
+          <p class="payment-contact">Verified Payee: <span>Nukala Sai Teja</span> &bull; Delegate Affairs (4–7 PM): <span>Dhanvi +91 76748 53040 · Parinitha +91 95736 58740</span></p>
         </div>
 
         <div class="form-actions" style="margin-top: 14px;">

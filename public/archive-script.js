@@ -191,8 +191,8 @@
     }
 
     const currentPayee = {
-      pa: (typeof window !== 'undefined' && window.__siteSettings?.upiId) || "6301550628@nyes",
-      pn: (typeof window !== 'undefined' && window.__siteSettings?.upiPayee) || "Bejugam Aditya"
+      pa: (typeof window !== 'undefined' && window.__siteSettings?.upiId) || "9618768589@nyes",
+      pn: (typeof window !== 'undefined' && window.__siteSettings?.upiPayee) || "Nukala Sai Teja"
     };
 
     const upiText = document.getElementById(upiTextElementId);
@@ -292,8 +292,12 @@
   };
 
   // Submission spinner and simple client-side validation helpers
-  function showSpinner() {
+  function showSpinner(title, sub) {
     const s = document.getElementById('submitSpinner');
+    const t = document.getElementById('submitSpinnerText');
+    const subEl = document.getElementById('submitSpinnerSub');
+    if (t && title) t.textContent = title;
+    if (subEl && sub) subEl.textContent = sub;
     if (s) s.style.display = 'flex';
   }
 
@@ -302,73 +306,155 @@
     if (s) s.style.display = 'none';
   }
 
+  function normalizeTenDigitPhone(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+    if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+    return d;
+  }
+
+  function compressImageFileToDataUrl(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const raw = String(reader.result || '');
+        if (!file || !file.type || !file.type.startsWith('image/') || raw.length < 450000) {
+          resolve(raw);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 1280;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          } catch (_) {
+            resolve(raw);
+          }
+        };
+        img.onerror = () => resolve(raw);
+        img.src = raw;
+      };
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(file);
+    });
+  }
+
   function validateForm(formEl) {
     if (!formEl) return true;
     let valid = true;
+    let firstError = null;
     const inputs = formEl.querySelectorAll('input[required], select[required], textarea[required]');
     inputs.forEach(input => {
-      // Ignore conditionally hidden inputs (e.g. portfolio inputs when IP committee is selected or vice-versa)
-      if (input.offsetParent === null && input.type !== 'hidden') return;
       clearError(input);
+      // Skip conditionally hidden inputs inside an ACTIVE step (e.g., IP role vs portfolio inputs)
+      const parentStep = input.closest('.form-step');
+      const isInHiddenStep = parentStep && !parentStep.classList.contains('active');
+      const isHiddenInsideActiveStep = !isInHiddenStep && input.offsetParent === null && input.type !== 'hidden' && input.id !== 'regDob' && input.id !== 'socialsDob';
+      if (isHiddenInsideActiveStep) return;
+      // Skip conditionally hidden portfolio/role containers even inside hidden steps
+      const hiddenContainer = input.closest('[style*="display: none"], [style*="display:none"]');
+      if (hiddenContainer && !hiddenContainer.classList.contains('form-step')) return;
+
+      const labelEl = input.id ? formEl.querySelector(`label[for="${input.id}"]`) : null;
+      const fieldLabel = (labelEl?.textContent || input.placeholder || input.id || 'Required field').replace(/\*/g, '').trim();
+
+      if (input.type === 'file') {
+        const hasUploaded = Boolean(input.dataset?.uploadedUrl);
+        const hasFiles = Boolean(input.files && input.files.length > 0);
+        if (!hasFiles && !hasUploaded) {
+          showError(input, 'Please upload your payment screenshot.');
+          valid = false;
+          if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-03', msg: `Please upload ${fieldLabel}.` };
+          return;
+        }
+        if (hasFiles) {
+          const f = input.files[0];
+          const maxSize = 15 * 1024 * 1024; // 15MB (auto-compressed if needed)
+          if (f.size > maxSize) {
+            showError(input, 'File too large (max 15MB).');
+            valid = false;
+            if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-04', msg: `${fieldLabel} is over 15MB. Please upload a smaller image.` };
+            return;
+          }
+          const mime = (f.type || '').toLowerCase();
+          const nameLower = (f.name || '').toLowerCase();
+          const isAllowed =
+            !mime ||
+            mime.startsWith('image/') ||
+            mime === 'application/pdf' ||
+            /\.(png|jpe?g|webp|heic|heif|gif|bmp|pdf)$/i.test(nameLower);
+          if (!isAllowed) {
+            showError(input, 'Please upload an image (JPG, PNG, WEBP, HEIC) or PDF.');
+            valid = false;
+            if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-05', msg: `Unsupported file format for ${fieldLabel}.` };
+            return;
+          }
+        }
+        return;
+      }
+
       const val = input.value ? String(input.value).trim() : '';
       if (!val) {
         showError(input, 'This field is required.');
         valid = false;
+        if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-01', msg: `Missing required field: ${fieldLabel}.` };
         return;
       }
 
-      // Email validation
       if (input.type === 'email' || /email/i.test(input.id) || /email/i.test(input.name)) {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(val)) {
           showError(input, 'Enter a valid email address.');
           valid = false;
+          if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-01', msg: `Invalid email in ${fieldLabel}.` };
           return;
         }
       }
 
-      // Phone validation
       if (input.type === 'tel') {
-        const phoneVal = val.replace(/\D/g, '');
-        const phoneRegex = /^[1-9][0-9]{9}$/;
-        if (!phoneRegex.test(phoneVal)) {
-          showError(input, 'Enter a valid 10-digit phone number.');
+        const phoneVal = normalizeTenDigitPhone(val);
+        if (!/^[6-9][0-9]{9}$/.test(phoneVal)) {
+          showError(input, 'Enter a valid 10-digit Indian mobile number.');
           valid = false;
+          if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-01', msg: `Invalid 10-digit phone in ${fieldLabel}.` };
           return;
         }
       }
 
-      // UTR validation (12 digits expected if field mentions UTR)
-      if (/utr/i.test(input.id) || /utr/i.test(input.name) || /txn|transaction/i.test(input.id) && /utr/i.test(input.placeholder || '')) {
+      if (/utr/i.test(input.id) || /utr/i.test(input.name) || (/txn|transaction/i.test(input.id) && /utr/i.test(input.placeholder || ''))) {
         const digits = val.replace(/\D/g, '');
         if (digits.length !== 12) {
-          showError(input, 'Enter a valid 12-digit UTR.');
+          showError(input, 'Enter a valid 12-digit UPI UTR.');
           valid = false;
+          if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-02', msg: `Enter a valid 12-digit UPI UTR in ${fieldLabel}.` };
           return;
-        }
-      }
-
-      // File input validation (if required)
-      if (input.type === 'file') {
-        if (input.files && input.files.length > 0) {
-          const f = input.files[0];
-          const maxSize = 5 * 1024 * 1024; // 5MB
-          const allowed = ['image/png', 'image/jpeg', 'application/pdf'];
-          if (f.size > maxSize) {
-            showError(input, 'File too large (max 5MB).');
-            valid = false;
-            return;
-          }
-          if (allowed.indexOf(f.type) === -1) {
-            showError(input, 'Unsupported file type (jpg, png, pdf allowed).');
-            valid = false;
-            return;
-          }
         }
       }
     });
 
-    if (!valid) showCustomAlert('Please correct the highlighted fields before submitting.', 'error', 4000);
+    if (!valid && firstError) {
+      // Auto-navigate to the step containing the failing field so errors are NEVER hidden!
+      if (firstError.step && !firstError.step.classList.contains('active')) {
+        const stepId = firstError.step.id || '';
+        const stepNum = parseInt(stepId.replace(/\D/g, ''), 10);
+        if (formEl.id === 'regForm' && stepNum && typeof nextStep === 'function') {
+          nextStep(stepNum);
+        } else if (formEl.id === 'delRegForm' && stepNum && typeof nextDelStep === 'function') {
+          nextDelStep(stepNum);
+        }
+      }
+      try {
+        firstError.input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        firstError.input.focus();
+      } catch (_) {}
+      showCustomAlert(`[${firstError.code}] ${firstError.msg}`, 'error', 6500);
+    }
     return valid;
   }
 
@@ -413,18 +499,28 @@
     if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 767px)').matches) {
       return null;
     }
-    await ensureRecaptchaLoaded();
-    return new Promise((resolve) => {
-      if (typeof grecaptcha === 'undefined' || !grecaptcha.ready) {
-        resolve(null);
-        return;
-      }
-      grecaptcha.ready(() => {
-        grecaptcha.execute(window.RECAPTCHA_SITE_KEY, { action: actionName })
-          .then(token => resolve(token))
-          .catch(() => resolve(null));
-      });
-    });
+    try {
+      await Promise.race([
+        ensureRecaptchaLoaded(),
+        new Promise((r) => setTimeout(r, 2000)),
+      ]);
+      return await Promise.race([
+        new Promise((resolve) => {
+          if (typeof grecaptcha === 'undefined' || !grecaptcha.ready) {
+            resolve(null);
+            return;
+          }
+          grecaptcha.ready(() => {
+            grecaptcha.execute(window.RECAPTCHA_SITE_KEY, { action: actionName })
+              .then(token => resolve(token))
+              .catch(() => resolve(null));
+          });
+        }),
+        new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]);
+    } catch (_) {
+      return null;
+    }
   }
 
   // INITIAL LOADING SCREEN - Bulletproof dismissal
@@ -447,83 +543,7 @@
     // URL ?open= handling is strictly managed by React auth-gated selectPathway() in app/page.jsx
   }
   // Submission spinner and simple client-side validation helpers
-  function showSpinner() {
-    const s = document.getElementById('submitSpinner');
-    if (s) s.style.display = 'flex';
-  }
-
-  function hideSpinner() {
-    const s = document.getElementById('submitSpinner');
-    if (s) s.style.display = 'none';
-  }
-
-  function validateForm(formEl) {
-    if (!formEl) return true;
-    let valid = true;
-    const inputs = formEl.querySelectorAll('input[required], select[required], textarea[required]');
-    inputs.forEach(input => {
-      clearError(input);
-      const val = input.value ? String(input.value).trim() : '';
-      if (!val) {
-        showError(input, 'This field is required.');
-        valid = false;
-        return;
-      }
-
-      // Email validation
-      if (input.type === 'email' || /email/i.test(input.id) || /email/i.test(input.name)) {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(val)) {
-          showError(input, 'Enter a valid email address.');
-          valid = false;
-          return;
-        }
-      }
-
-      // Phone validation
-      if (input.type === 'tel') {
-        const phoneVal = val.replace(/\D/g, '');
-        const phoneRegex = /^[1-9][0-9]{9}$/;
-        if (!phoneRegex.test(phoneVal)) {
-          showError(input, 'Enter a valid 10-digit phone number.');
-          valid = false;
-          return;
-        }
-      }
-
-      // UTR validation (12 digits expected if field mentions UTR)
-      if (/utr/i.test(input.id) || /utr/i.test(input.name) || /txn|transaction/i.test(input.id) && /utr/i.test(input.placeholder || '')) {
-        const digits = val.replace(/\D/g, '');
-        if (digits.length !== 12) {
-          showError(input, 'Enter a valid 12-digit UTR.');
-          valid = false;
-          return;
-        }
-      }
-
-      // File input validation (if required)
-      if (input.type === 'file') {
-        if (input.files && input.files.length > 0) {
-          const f = input.files[0];
-          const maxSize = 5 * 1024 * 1024; // 5MB
-          const allowed = ['image/png', 'image/jpeg', 'application/pdf'];
-          if (f.size > maxSize) {
-            showError(input, 'File too large (max 5MB).');
-            valid = false;
-            return;
-          }
-          if (allowed.indexOf(f.type) === -1) {
-            showError(input, 'Unsupported file type (jpg, png, pdf allowed).');
-            valid = false;
-            return;
-          }
-        }
-      }
-    });
-
-    if (!valid) showCustomAlert('Please correct the highlighted fields before submitting.', 'error', 4000);
-    return valid;
-  }
+  // (Removed duplicate showSpinner/hideSpinner/validateForm that previously overwrote the fixed handlers above)
 
   // Lightweight haptic + smooth interaction handler
   (function initHaptics() {
@@ -1494,18 +1514,21 @@
     const closeBtn = document.getElementById('closeModal');
     const backBtns = formEl.querySelectorAll('.btn-back');
 
-    // Submission Hardening
-    btn.disabled = true;
-    btn.innerHTML = 'Submitting...';
+    // Submission Hardening + Live Stage Loader
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = 'Submitting...';
+    }
     if (closeBtn) closeBtn.style.pointerEvents = 'none';
     backBtns.forEach(b => b.disabled = true);
-    showSpinner();
+    showSpinner('Verifying Details...', 'Checking your application & security token');
 
     try {
-      // Get reCAPTCHA v3 token
+      // Get reCAPTCHA v3 token (hard 2.5s timeout so AdBlock/Wi-Fi never hangs)
       const token = await getRecaptchaToken('delegate_registration');
 
-      // Get file data
+      // Upload payment screenshot directly to Supabase Storage (or compressed JPEG fallback < 400KB)
+      showSpinner('Uploading Payment Proof...', 'Securing your UPI screenshot');
       const fileInput = document.getElementById("regDriveLink");
       let screenshotUrl = fileInput?.dataset?.uploadedUrl || "";
       let fileBase64 = "";
@@ -1520,13 +1543,13 @@
           } catch (_) {}
         }
         if (!screenshotUrl) {
-          fileBase64 = await fileToBase64(file);
+          fileBase64 = await compressImageFileToDataUrl(file);
         }
       }
 
-      const nameVal = document.getElementById("regName").value.trim();
-      const emailVal = document.getElementById("regEmail").value.trim();
-      const utrVal = document.getElementById("regTxnID")?.value || document.getElementById("regUTR")?.value || "";
+      const nameVal = (document.getElementById("regName")?.value || "").trim();
+      const emailVal = (document.getElementById("regEmail")?.value || "").trim();
+      const utrVal = (document.getElementById("regTxnID")?.value || document.getElementById("regUTR")?.value || "").trim();
 
       const data = {
         action: 'SUBMIT_DELEGATE',
@@ -1536,35 +1559,33 @@
         recaptchaToken: token || "PASS_AUTH_DELEGATE",
         name: nameVal,
         fullName: nameVal,
-        grade: document.getElementById("regGrade").value,
+        grade: document.getElementById("regGrade")?.value || "",
         dob: document.getElementById("regDob")?.value || "",
-        phone: document.getElementById("regPhone").value,
+        phone: document.getElementById("regPhone")?.value || "",
         email: emailVal,
-        institute: document.getElementById("regInstitute").value,
-        institution: document.getElementById("regInstitute").value,
-        address: document.getElementById("regAddress").value,
-        transport: document.getElementById("regTransport").value,
-        experience: document.getElementById("regExp").value,
+        institute: document.getElementById("regInstitute")?.value || "",
+        institution: document.getElementById("regInstitute")?.value || "",
+        address: document.getElementById("regAddress")?.value || "",
+        transport: document.getElementById("regTransport")?.value || "No",
+        experience: document.getElementById("regExp")?.value || "",
         payment_utr: utrVal,
         paymentUTR: utrVal,
         payment_screenshot_url: screenshotUrl || fileBase64,
         payment_screenshot_link: screenshotUrl || fileBase64,
-        paymentScreenshotBase64: fileBase64,
-        screenshotBase64: fileBase64,
         screenshotName: fileName,
         fileName: fileName,
 
-        pref1_committee: document.getElementById("pref1_committee").value,
+        pref1_committee: document.getElementById("pref1_committee")?.value || "",
         pref1_country: document.getElementById("pref1_role")?.value ||
-          (document.getElementById("pref1_port1")?.value + " / " + document.getElementById("pref1_port2")?.value) || "",
+          ((document.getElementById("pref1_port1")?.value || "") + " / " + (document.getElementById("pref1_port2")?.value || "")) || "",
 
-        pref2_committee: document.getElementById("pref2_committee").value,
+        pref2_committee: document.getElementById("pref2_committee")?.value || "",
         pref2_country: document.getElementById("pref2_role")?.value ||
-          (document.getElementById("pref2_port1")?.value + " / " + document.getElementById("pref2_port2")?.value) || "",
+          ((document.getElementById("pref2_port1")?.value || "") + " / " + (document.getElementById("pref2_port2")?.value || "")) || "",
 
-        pref3_committee: document.getElementById("pref3_committee").value,
+        pref3_committee: document.getElementById("pref3_committee")?.value || "",
         pref3_country: document.getElementById("pref3_role")?.value ||
-          (document.getElementById("pref3_port1")?.value + " / " + document.getElementById("pref3_port2")?.value) || "",
+          ((document.getElementById("pref3_port1")?.value || "") + " / " + (document.getElementById("pref3_port2")?.value || "")) || "",
 
         registration_fee: getDelegateFeeFromReferral(),
         emergency_name: document.getElementById("regEmergencyName")?.value || "",
@@ -1574,16 +1595,28 @@
 
       let submitRes = null;
 
-      // 1. Primary & Authoritative: Server-side unified pipeline via /api/admin/
-      // NEVER fake an E-Receipt if /api/admin fails — preserve form data so zero registrations are ever lost.
-      const apiRes = await fetch('/api/admin/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
+      // 1. Primary & Authoritative: Server-side unified pipeline via /api/admin/ (with 35s timeout)
+      showSpinner('Saving Registration...', 'Issuing Delegate ID & confirmation email');
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 35000);
+      let apiRes;
+      try {
+        apiRes = await fetch('/api/admin/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      if (apiRes.status === 413) {
+        throw new Error('[ERR-DEL-413] Payment screenshot is too large. Please upload a cropped/smaller image.');
+      }
       const apiJson = await apiRes.json().catch(() => ({}));
       if (!apiRes.ok || apiJson.status === 'error' || (!apiJson.regId && !apiJson.ticketId && !apiJson.delegateId && apiJson.status !== 'success')) {
-        throw new Error(apiJson.message || 'Could not save your registration right now. Please tap Submit again — your details are preserved.');
+        throw new Error(`[ERR-DEL-${apiRes.status || 500}] ${apiJson.message || 'Could not save your registration right now. Please tap Submit again — your details are preserved.'}`);
       }
       submitRes = apiJson;
 
@@ -1619,10 +1652,16 @@
         }, 1500);
       }
     } catch (err) {
-      showCustomAlert("Submission Error: " + (err && err.message ? err.message : String(err)), 'error', 7000);
+      const isTimeout = err && err.name === 'AbortError';
+      const errMsg = isTimeout
+        ? '[ERR-DEL-TIMEOUT] Submission timed out after 35s. Please check your connection and tap Submit again.'
+        : (err && err.message ? err.message : '[ERR-DEL-NET] Network error while submitting. Please try again.');
+      showCustomAlert(errMsg, 'error', 9000);
     } finally {
-      btn.disabled = false;
-      btn.innerHTML = 'Submit Registration';
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = 'Submit Registration';
+      }
       if (closeBtn) closeBtn.style.pointerEvents = 'all';
       backBtns.forEach(b => b.disabled = false);
       hideSpinner();
@@ -2062,20 +2101,29 @@
         });
       }
 
-      // Get file data
+      // Get file data (direct Storage upload + compressed JPEG fallback so never 413)
+      showSpinner('Uploading Delegation Proof...', 'Securing your institutional roster & payment proof');
       const fileInput = document.getElementById("delDriveLink");
+      let screenshotUrl = fileInput?.dataset?.uploadedUrl || "";
       let fileBase64 = "";
       let fileName = "";
       if (fileInput && fileInput.files && fileInput.files.length > 0) {
         const file = fileInput.files[0];
-        fileBase64 = await fileToBase64(file);
         fileName = file.name;
+        if (!screenshotUrl && typeof window.uploadFileToSupabase === 'function') {
+          try {
+            screenshotUrl = await window.uploadFileToSupabase(file, 'delegation-payments', 'INST_PAY');
+            if (screenshotUrl && fileInput) fileInput.dataset.uploadedUrl = screenshotUrl;
+          } catch (_) {}
+        }
+        if (!screenshotUrl) {
+          fileBase64 = await compressImageFileToDataUrl(file);
+        }
       }
 
       const data = {
         action: 'SUBMIT_DELEGATION',
         type: 'DELEGATION_APPLICATION',
-        screenshotBase64: fileBase64,
         screenshotName: fileName,
         recaptcha_token: token,
         instName: document.getElementById("delInstName").value,
@@ -2087,18 +2135,30 @@
         txnID: document.getElementById("delTxnID")?.value || "QUOTE-REQUESTED",
         utr: document.getElementById("delUTR")?.value || "QUOTE-REQUESTED",
         referral: document.getElementById("delReferral")?.value || "",
-        payment_screenshot_link: fileBase64,
+        payment_screenshot_link: screenshotUrl || fileBase64,
         totalAmount: `Custom Quote (${size} Delegates)`
       };
 
-      const apiRes = await fetch('/api/admin/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
+      showSpinner('Saving Delegation...', 'Submitting institutional contingent to Secretariat');
+      const delController = new AbortController();
+      const delTimeout = setTimeout(() => delController.abort(), 35000);
+      let apiRes;
+      try {
+        apiRes = await fetch('/api/admin/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+          signal: delController.signal,
+        });
+      } finally {
+        clearTimeout(delTimeout);
+      }
+      if (apiRes.status === 413) {
+        throw new Error('[ERR-INST-413] Uploaded proof is too large. Please upload a smaller screenshot.');
+      }
       const apiJson = await apiRes.json().catch(() => ({}));
       if (!apiRes.ok || apiJson.status === 'error') {
-        throw new Error(apiJson.message || 'Failed to save delegation application. Please try again.');
+        throw new Error(`[ERR-INST-${apiRes.status || 500}] ${apiJson.message || 'Failed to save delegation application. Please try again.'}`);
       }
       if (typeof window !== 'undefined') {
         localStorage.setItem('resolve_user_registered', 'true');

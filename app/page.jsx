@@ -333,14 +333,56 @@ export default function Home() {
         return;
       }
 
+      const spinner = document.getElementById("submitSpinner");
+      const spinnerText = document.getElementById("submitSpinnerText");
+      const submitBtn = form?.querySelector('button[type="submit"]');
+      const origOcBtn = submitBtn?.innerHTML || "Submit OC Application";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = "Submitting...";
+      }
+      if (spinner) spinner.style.display = "flex";
+      if (spinnerText) spinnerText.textContent = hasFile ? "Uploading OC Payment Proof..." : "Submitting OC Application...";
+
+      let screenshotUrl = fileInput?.dataset?.uploadedUrl || "";
       let screenshotBase64 = "";
       if (hasFile) {
-        screenshotBase64 = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result || "");
-          reader.onerror = () => resolve("");
-          reader.readAsDataURL(fileInput.files[0]);
-        });
+        const f = fileInput.files[0];
+        if (!screenshotUrl && typeof uploadFileToSupabase === "function") {
+          try {
+            screenshotUrl = await uploadFileToSupabase(f, "oc-payments", "OC_PAY");
+            if (screenshotUrl && fileInput) fileInput.dataset.uploadedUrl = screenshotUrl;
+          } catch (_) {}
+        }
+        if (!screenshotUrl) {
+          screenshotBase64 = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const raw = String(reader.result || "");
+              if (!f.type || !f.type.startsWith("image/") || raw.length < 450000) {
+                resolve(raw);
+                return;
+              }
+              const img = new Image();
+              img.onload = () => {
+                try {
+                  const scale = Math.min(1, 1280 / Math.max(img.width || 1, img.height || 1));
+                  const canvas = document.createElement("canvas");
+                  canvas.width = Math.max(1, Math.round(img.width * scale));
+                  canvas.height = Math.max(1, Math.round(img.height * scale));
+                  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+                  resolve(canvas.toDataURL("image/jpeg", 0.72));
+                } catch (_) {
+                  resolve(raw);
+                }
+              };
+              img.onerror = () => resolve(raw);
+              img.src = raw;
+            };
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(f);
+          });
+        }
       }
 
       const nameVal = document.getElementById("ocName")?.value?.trim() || "";
@@ -365,14 +407,13 @@ export default function Home() {
         feeTier,
         feeAmount,
         payment_utr: isPayLater ? "PAY_LATER" : txnId,
-        payment_screenshot_link: screenshotBase64,
+        payment_screenshot_link: screenshotUrl || screenshotBase64,
         referral: document.getElementById("ocReferral")?.value?.trim() || "",
         additional_info: document.getElementById("ocAdditionalInfo")?.value?.trim() || "",
       };
 
-      const spinner = document.getElementById("submitSpinner");
       try {
-        if (spinner) spinner.style.display = "flex";
+        if (spinnerText) spinnerText.textContent = "Saving OC Application...";
         const res = await window.submitOcToFirebase(data);
         if (typeof window !== "undefined") {
           localStorage.setItem("resolve_user_registered", "true");
@@ -407,83 +448,161 @@ export default function Home() {
       } catch (err) {
         console.error("OC Submit Error:", err);
         if (window.showCustomAlert) {
-          window.showCustomAlert("Submission Error: " + (err?.message || "Please try again."), "error");
+          window.showCustomAlert(`[ERR-OC-SUBMIT] ${err?.message || "Please try again."}`, "error", 8000);
         }
       } finally {
         if (spinner) spinner.style.display = "none";
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = origOcBtn;
+        }
       }
     };
 
-    // Global Form Submission Handler for Socials Pass
+    // Global Form Submission Handler for Socials Pass (with direct Storage upload, compression fallback, loaders & error codes)
     window.handleSocialsSubmit = async (e) => {
       e.preventDefault();
       const form = e.target;
+      const submitBtn = form?.querySelector('button[type="submit"]');
+      const origBtnText = submitBtn?.innerHTML || "Submit Socials Pass";
+      const setSpinnerStage = (title, sub) => {
+        const sp = document.getElementById("submitSpinner");
+        const t = document.getElementById("submitSpinnerText");
+        const s = document.getElementById("submitSpinnerSub");
+        if (sp) sp.style.display = "flex";
+        if (t && title) t.textContent = title;
+        if (s && sub) s.textContent = sub;
+      };
+      const hideSpinnerStage = () => {
+        const sp = document.getElementById("submitSpinner");
+        if (sp) sp.style.display = "none";
+      };
+
+      const nameVal = document.getElementById("socialsName")?.value?.trim() || "";
+      const emailVal = document.getElementById("socialsEmail")?.value?.trim() || "";
+      const phoneVal = document.getElementById("socialsPhone")?.value?.trim() || "";
+      const parentName = document.getElementById("socialsParentName")?.value?.trim() || "";
+      const parentPhone = document.getElementById("socialsParentPhone")?.value?.trim() || "";
       const txnId = document.getElementById("socialsTxnID")?.value?.trim() || "";
       const fileInput = document.getElementById("socialsDriveLink");
       const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
 
+      if (!nameVal || !emailVal || !phoneVal || !parentName || !parentPhone) {
+        if (typeof window.nextSocialsStep === "function") window.nextSocialsStep(1);
+        window.showCustomAlert?.("[ERR-SOC-VAL01] Please complete your personal & parent/guardian details on Step 1.", "warning", 6000);
+        return;
+      }
       if (!txnId || txnId.replace(/\D/g, "").length !== 12) {
-        if (window.showCustomAlert) {
-          window.showCustomAlert("Please enter a valid 12-digit UPI UTR / Reference ID.", "warning");
-        }
+        window.showCustomAlert?.("[ERR-SOC-VAL02] Please enter a valid 12-digit UPI UTR / Reference ID.", "warning", 6000);
         return;
       }
       if (!hasFile) {
-        if (window.showCustomAlert) {
-          window.showCustomAlert("Please upload your UPI payment screenshot.", "warning");
-        }
+        window.showCustomAlert?.("[ERR-SOC-VAL03] Please upload your UPI payment screenshot.", "warning", 6000);
         return;
       }
 
-      const screenshotBase64 = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result || "");
-        reader.onerror = () => resolve("");
-        reader.readAsDataURL(fileInput.files[0]);
-      });
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = "Submitting...";
+      }
 
-      const nameVal = document.getElementById("socialsName")?.value?.trim() || "";
-      const emailVal = document.getElementById("socialsEmail")?.value?.trim() || "";
-      const socialsFee = Number(window.__siteSettings?.socialsFee || 499);
-      const groupTransport = document.getElementById("socialsGroupTransport")?.value || "Individual (Self Commute)";
-
-      const data = {
-        action: "SUBMIT_SOCIALS",
-        type: "SOCIALS_REGISTRATION",
-        name: nameVal,
-        fullName: nameVal,
-        phone: document.getElementById("socialsPhone")?.value?.trim() || "",
-        email: emailVal,
-        institution: document.getElementById("socialsInst")?.value?.trim() || "",
-        institute: document.getElementById("socialsInst")?.value?.trim() || "",
-        dob: document.getElementById("socialsDob")?.value || "",
-        grade: document.getElementById("socialsGrade")?.value || "",
-        emergency_name: document.getElementById("socialsParentName")?.value?.trim() || "",
-        emergency_phone: document.getElementById("socialsParentPhone")?.value?.trim() || "",
-        transport: groupTransport,
-        referral: document.getElementById("socialsReferral")?.value?.trim() || "",
-        amount: socialsFee,
-        registration_fee: socialsFee,
-        transaction_id: txnId,
-        payment_utr: txnId,
-        payment_screenshot_link: screenshotBase64,
-        paymentScreenshotBase64: screenshotBase64,
-      };
-
-      const spinner = document.getElementById("submitSpinner");
       try {
-        if (spinner) spinner.style.display = "flex";
-        const apiRes = await fetch("/api/admin/", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
+        setSpinnerStage("Uploading Payment Screenshot...", "Compressing & securing your UPI proof");
+        const file = fileInput.files[0];
+        let screenshotUrl = fileInput?.dataset?.uploadedUrl || "";
+        let screenshotBase64 = "";
+
+        // 1. Primary: Direct upload to Supabase Storage (bypasses Vercel 4.5MB body limit)
+        if (!screenshotUrl && typeof uploadFileToSupabase === "function") {
+          try {
+            screenshotUrl = await uploadFileToSupabase(file, "payment-screenshots", "SOC_PAY");
+            if (screenshotUrl && fileInput) fileInput.dataset.uploadedUrl = screenshotUrl;
+          } catch (_) {}
+        }
+
+        // 2. Fallback: Compress image via canvas so payload stays < 400KB (never 413)
+        if (!screenshotUrl) {
+          screenshotBase64 = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const raw = String(reader.result || "");
+              if (!file.type || !file.type.startsWith("image/") || raw.length < 450000) {
+                resolve(raw);
+                return;
+              }
+              const img = new Image();
+              img.onload = () => {
+                try {
+                  const maxDim = 1280;
+                  const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                  const canvas = document.createElement("canvas");
+                  canvas.width = Math.max(1, Math.round(img.width * scale));
+                  canvas.height = Math.max(1, Math.round(img.height * scale));
+                  const ctx = canvas.getContext("2d");
+                  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                  resolve(canvas.toDataURL("image/jpeg", 0.72));
+                } catch (_) {
+                  resolve(raw);
+                }
+              };
+              img.onerror = () => resolve(raw);
+              img.src = raw;
+            };
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(file);
+          });
+        }
+
+        const socialsFee = Number(window.__siteSettings?.socialsFee || 499);
+        const groupTransport = document.getElementById("socialsGroupTransport")?.value || "Individual (Self Commute)";
+
+        const data = {
+          action: "SUBMIT_SOCIALS",
+          type: "SOCIALS_REGISTRATION",
+          name: nameVal,
+          fullName: nameVal,
+          phone: phoneVal,
+          email: emailVal,
+          institution: document.getElementById("socialsInst")?.value?.trim() || "",
+          institute: document.getElementById("socialsInst")?.value?.trim() || "",
+          dob: document.getElementById("socialsDob")?.value || "",
+          grade: document.getElementById("socialsGrade")?.value || "",
+          emergency_name: parentName,
+          emergency_phone: parentPhone,
+          transport: groupTransport,
+          referral: document.getElementById("socialsReferral")?.value?.trim() || "",
+          amount: socialsFee,
+          registration_fee: socialsFee,
+          transaction_id: txnId,
+          payment_utr: txnId,
+          payment_screenshot_link: screenshotUrl || screenshotBase64,
+        };
+
+        setSpinnerStage("Saving Socials Pass...", "Registering your pass & sending confirmation email");
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 35000);
+        let apiRes;
+        try {
+          apiRes = await fetch("/api/admin/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timeoutId);
+        }
+
+        if (apiRes.status === 413) {
+          throw new Error("[ERR-SOC-413] Payment screenshot file is too large. Please upload a cropped/smaller screenshot.");
+        }
         const res = await apiRes.json().catch(() => ({}));
         if (!apiRes.ok || res.status === "error") {
-          throw new Error(res.message || "Failed to save Socials Pass. Please try again.");
+          throw new Error(`[ERR-SOC-${apiRes.status || 500}] ${res.message || "Failed to save Socials Pass. Please try again."}`);
         }
         localStorage.removeItem("resolveMunSocialsRegForm");
         form.reset();
+        if (fileInput) delete fileInput.dataset.uploadedUrl;
         if (window.closeModalById) window.closeModalById("socialsModal");
         const socTicketId = res?.regId || res?.id || `RM-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
         if (typeof window.showPaymentReceiptModal === "function") {
@@ -504,11 +623,17 @@ export default function Home() {
         }
       } catch (err) {
         console.error("Socials Submit Error:", err);
-        if (window.showCustomAlert) {
-          window.showCustomAlert("Submission Error: " + (err?.message || "Please try again."), "error");
-        }
+        const isTimeout = err?.name === "AbortError";
+        const msg = isTimeout
+          ? "[ERR-SOC-TIMEOUT] Request timed out after 35s. Please check your internet connection and tap Submit again."
+          : err?.message || "[ERR-SOC-NET] Network error. Please try again.";
+        window.showCustomAlert?.(msg, "error", 8000);
       } finally {
-        if (spinner) spinner.style.display = "none";
+        hideSpinnerStage();
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = origBtnText;
+        }
       }
     };
 
@@ -1161,7 +1286,7 @@ export default function Home() {
         setSiteSettings((prev) => ({ ...prev, ...settings }));
         const delFee = Number(settings.delegateFee || 2670);
         const delgFee = Number(settings.delegationFee || 2200);
-        const upi = settings.upiId || "6301550628@nyes";
+        const upi = settings.upiId || "9618768589@nyes";
 
         // Update live venue section in DOM
         const vTitle = document.getElementById("venueSectionTitle");
@@ -1699,7 +1824,7 @@ export default function Home() {
         const upi =
           document.getElementById("upiID")?.innerText ||
           window.__siteSettings?.upiId ||
-          "6301550628@nyes";
+          "9618768589@nyes";
         navigator.clipboard?.writeText(upi);
         const copyBtn = document.getElementById("copyUpiBtn");
         if (copyBtn) {
@@ -1723,7 +1848,7 @@ export default function Home() {
         const upi =
           document.getElementById("delUpiID")?.innerText ||
           window.__siteSettings?.upiId ||
-          "6301550628@nyes";
+          "9618768589@nyes";
         navigator.clipboard?.writeText(upi);
         if (window.showCustomAlert)
           window.showCustomAlert("UPI ID copied: " + upi, "success");
@@ -1733,7 +1858,7 @@ export default function Home() {
         const upi =
           document.getElementById("ocUpiID")?.innerText ||
           window.__siteSettings?.upiId ||
-          "6301550628@nyes";
+          "9618768589@nyes";
         navigator.clipboard?.writeText(upi);
         if (window.showCustomAlert)
           window.showCustomAlert("UPI ID copied: " + upi, "success");
@@ -1746,8 +1871,8 @@ export default function Home() {
           cleanAmount = String(amountStr).replace(/[^0-9.]/g, "") || defaultFee;
         }
         const currentPayee = {
-          pa: window.__siteSettings?.upiId || "6301550628@nyes",
-          pn: window.__siteSettings?.upiPayee || "Bejugam Aditya",
+          pa: window.__siteSettings?.upiId || "9618768589@nyes",
+          pn: window.__siteSettings?.upiPayee || "Nukala Sai Teja",
         };
         const upiText = document.getElementById(upiTextElementId);
         if (upiText) upiText.innerText = currentPayee.pa;
@@ -1970,8 +2095,8 @@ export default function Home() {
           scanLbl.innerText = `SCAN & PAY ₹${numericFee.toLocaleString("en-IN")}`;
         }
         window.generateDynamicQR(String(numericFee), "paymentQRImage", "upiID");
-        const upiId = window.__siteSettings?.upiId || "6301550628@nyes";
-        const upiPayee = window.__siteSettings?.upiPayee || "Bejugam Aditya";
+        const upiId = window.__siteSettings?.upiId || "9618768589@nyes";
+        const upiPayee = window.__siteSettings?.upiPayee || "Nukala Sai Teja";
         const upiLink = document.getElementById("payUpiMobileLink");
         if (upiLink) {
           upiLink.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiPayee)}&am=${encodeURIComponent(String(numericFee))}&cu=INR&tn=Resolve%20MUN%202026%20Delegate%20Fee`;
