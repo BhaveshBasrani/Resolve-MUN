@@ -2163,7 +2163,7 @@ export default function Home() {
         }
 
         if (REFERRAL_CODE_PRICING[referralVal]) {
-          const applied = REFERRAL_CODE_PRICING[referralVal];
+          const applied = Math.max(minAllowedFee, REFERRAL_CODE_PRICING[referralVal]);
           const savings = Math.max(0, baseFee - applied);
           applyFeeToPaymentControls(applied, savings > 0 ? `₹${savings} OFF` : "");
           if (feedbackEl) {
@@ -2184,7 +2184,7 @@ export default function Home() {
           if (referralLookupTimer) clearTimeout(referralLookupTimer);
           referralLookupTimer = setTimeout(async () => {
             try {
-              const res = await fetch(`/api/referrals?code=${encodeURIComponent(referralVal)}`, { cache: "no-store" });
+              const res = await fetch(`/api/referrals/?code=${encodeURIComponent(referralVal)}`, { cache: "no-store" });
               const data = await res.json();
               if (data.valid) {
                 window.__verifiedReferralCache[referralVal] = data;

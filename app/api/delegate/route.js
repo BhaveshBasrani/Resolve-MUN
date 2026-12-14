@@ -84,8 +84,8 @@ export async function GET(request) {
           let referredRows = [];
           try {
             const [ref1, ref2] = await Promise.allSettled([
-              supabase.from('delegates').select('full_name, email, payment_status, status, created_at').ilike('referral', personalRefCode),
-              supabase.from('delegate_applications').select('name, email, payment_status, status, created_at').ilike('referral', personalRefCode),
+              supabase.from('delegates').select('full_name, email, payment_status, status, created_at').or(`referral.ilike.${personalRefCode},referral.ilike.${personalCouponCode}`),
+              supabase.from('delegate_applications').select('name, email, payment_status, status, created_at').or(`referral.ilike.${personalRefCode},referral.ilike.${personalCouponCode}`),
             ]);
             const seen = new Set();
             const combined = [

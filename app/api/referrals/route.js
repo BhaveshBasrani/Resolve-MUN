@@ -183,6 +183,8 @@ async function fetchAllDelegateRows() {
     seen.add(key);
     list.push({
       id: resolvedId,
+      rawRegId: String(row.reg_id || row.delegate_id || ''),
+      rawUuid: String(row.id || ''),
       name: row.name || row.full_name || 'Delegate',
       email: em,
       referralCode: normalizeCode(row.referral || row.referral_code),
@@ -585,11 +587,19 @@ export async function GET(request) {
         }, { headers: { 'Cache-Control': 'no-store' } });
       }
 
-      // 1B. Check all registered delegates' personal RES-XXXX codes
+      // 1B. Check all registered delegates' personal RES-XXXX (and CPN-XXXX alias) codes
+      const normalizedDelCode = code.startsWith('CPN-') ? code.replace(/^CPN-/, 'RES-') : code;
       const delegates = await fetchAllDelegateRows();
-      const matchedDelegate = delegates.find(
-        (d) => normalizeCode(getDelegateReferralCode(d.id, d.email)) === code
-      );
+      const matchedDelegate = delegates.find((d) => {
+        const candidates = new Set([
+          normalizeCode(getDelegateReferralCode(d.id, d.email)),
+          d.rawRegId ? normalizeCode(getDelegateReferralCode(d.rawRegId, d.email)) : '',
+          d.rawUuid ? normalizeCode(getDelegateReferralCode(d.rawUuid, d.email)) : '',
+          d.rawUuid ? normalizeCode(`RES-${d.rawUuid.replace(/-/g, '').slice(0, 4)}`) : '',
+          normalizeCode(getDelegateReferralCode('', d.email)),
+        ]);
+        return candidates.has(normalizedDelCode);
+      });
       if (matchedDelegate) {
         return NextResponse.json({
           valid: true,
@@ -1489,6 +1499,20 @@ export async function POST(request) {
       const code = normalizeCode(body.code);
       if (!email || !code) {
         return NextResponse.json({ success: false, message: 'Email and code required.' }, { status: 400 });
+      }
+      // Protect payouts: never allow deleting a code that delegates already registered with!
+      const allDelegates = await fetchAllDelegateRows();
+      const usedCount = allDelegates.filter(
+        (d) => d.referralCode === code && d.email !== email
+      ).length;
+      if (usedCount > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Cannot delete "${code}" because ${usedCount} delegate(s) already registered using it. Keeping it active protects your cash payout!`,
+          },
+          { status: 400 }
+        );
       }
       const { row, referralCodes: dbCodes } = await loadSiteSettingsRow();
       const allCodes = mergeCodesWithMemory(dbCodes);
