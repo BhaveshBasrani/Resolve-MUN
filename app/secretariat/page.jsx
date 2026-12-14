@@ -1242,7 +1242,7 @@ export default function SecretariatDashboardPage() {
                             </span>
                           </div>
                           <p className="m-0 text-xs text-zinc-400 mt-1">
-                            Delegate pays ₹{finalPay.toLocaleString("en-IN")} ({disc > 0 ? `₹${disc} discount` : "Standard ₹2,500 fee"})
+                            Delegate pays ₹{finalPay.toLocaleString("en-IN")} ({disc > 0 ? `₹${disc} discount` : `Standard ₹${baseFee.toLocaleString("en-IN")} fee`})
                           </p>
                         </div>
 

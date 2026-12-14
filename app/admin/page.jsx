@@ -7675,7 +7675,7 @@ export default function SuperAdminPage() {
                         <span className="font-mono text-white font-bold block mt-0.5">
                           {isLumenDoc
                             ? "Lumen Transfer Pass"
-                            : `₹${expected.toLocaleString("en-IN")}${disc > 0 ? ` (₹${disc} OFF)` : " (Base ₹2,500)"}`}
+                            : `₹${expected.toLocaleString("en-IN")}${disc > 0 ? ` (₹${disc} OFF)` : ` (Base ₹${baseFee.toLocaleString("en-IN")})`}`}
                         </span>
                       </div>
                       <div className="bg-[#050505] p-3">

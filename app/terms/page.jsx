@@ -36,7 +36,7 @@ const POLICY_CONTENT = {
         num: "02",
         title: "Strict Zero-Refund Policy",
         clauses: [
-          "ALL registration fees paid to Resolve MUN 2.0 (whether Individual Delegate ₹2,500, Referral-discounted fees, Institutional Delegation fees, OC fees, or Socials passes) are STRICTLY NON-REFUNDABLE under all circumstances.",
+          "ALL registration fees paid to Resolve MUN 2.0 (whether Individual Delegate ₹2,670, Referral-discounted fees, Institutional Delegation fees, OC fees, or Socials passes) are STRICTLY NON-REFUNDABLE under all circumstances.",
           "No full or partial refunds shall be issued for personal inability to attend, academic exam clashes, medical emergencies, travel delays, dissatisfaction with committee or portfolio allotment, late withdrawal, or disciplinary expulsion.",
           "In the event of force majeure, public health advisories, weather disruptions, or administrative rescheduling of conference dates or venue, registrations shall automatically roll over to the rescheduled edition; any credit or adjustment remains at the sole and final discretion of the Founders and Secretariat.",
           "Initiating an unauthorized UPI dispute or bank chargeback after submitting a valid registration will result in immediate permanent blacklisting from Resolve MUN and partner Hyderabad MUN conferences.",
@@ -104,7 +104,7 @@ const POLICY_CONTENT = {
         num: "01",
         title: "Absolute No-Refund Policy (Zero Exceptions)",
         clauses: [
-          "All fees paid toward Resolve MUN 2.0—including Individual Delegate passes (₹2,500 or referral-discounted rates), Acquired Lumen MUN transfers, School/Institutional Delegations (15+), Organizing Committee (OC) plans (₹1,500 / ₹1,000 / ₹750), and Socials Night passes—are strictly NON-REFUNDABLE once paid.",
+          "All fees paid toward Resolve MUN 2.0—including Individual Delegate passes (₹2,670 or referral-discounted rates), Acquired Lumen MUN transfers, School/Institutional Delegations (15+), Organizing Committee (OC) plans (₹1,500 / ₹1,000 / ₹750), and Socials Night passes—are strictly NON-REFUNDABLE once paid.",
           "Refunds will NOT be processed for scheduling conflicts, school/board examinations, illness, personal emergencies, change of mind, committee/portfolio dissatisfaction, transport opt-outs, or failure to attend.",
           "Delegates expelled for violating the Code of Conduct, contraband rules, or campus safety policies forfeit all fees immediately with zero recourse.",
           "Referral discounts (Secretariat/OC codes) and RES Points stall credits have no cash-redemption value for delegates and cannot be converted into partial refunds after registration.",
@@ -186,7 +186,7 @@ const POLICY_CONTENT = {
         num: "02",
         title: "₹400 Referral & Cash Commission Engine Rules",
         clauses: [
-          "Approved Secretariat and OC members receive access to a ₹400 pool per verified Individual Delegate registration (against the ₹2,500 base fee) using their custom code.",
+          "Approved Secretariat and OC members receive access to a ₹300 Round 1 pool (₹400 for Priority Round referrals) per verified Individual Delegate registration (against the ₹2,670 Round 1 fee) using their custom code.",
           "Members may choose any delegate discount between ₹0 and ₹400; the remaining balance (₹400 minus discount) accrues as their cash commission ONLY after the referred delegate’s payment UTR is verified by Admin.",
           "Self-referrals, fake signups, poached delegates already registered without a code, or unauthorized discounting outside the portal are strictly prohibited and forfeit all accrued commissions.",
           "Verified cash commissions are audited and settled via the member’s registered UPI ID following conference financial reconciliation.",

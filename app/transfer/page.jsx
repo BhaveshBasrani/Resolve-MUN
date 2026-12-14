@@ -18,7 +18,7 @@ const REGISTRATION_MODES = [
   {
     id: "Individual Delegate (Resolve MUN)",
     title: "Individual Delegate",
-    subtitle: "Registered directly on resolvemun.in (₹2,500 or Referral code)",
+    subtitle: "Registered directly on resolvemun.in (₹2,670 or Referral code)",
     badge: "Standard Pass",
     note: "Eligible for full allocation transfer upon Secretariat approval. Transport option (if opted) is reviewed during approval.",
   },

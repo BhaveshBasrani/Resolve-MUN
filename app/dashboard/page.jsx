@@ -140,7 +140,7 @@ function ChoosePathwayBlock({ onSelect, settings = {} }) {
     {
       key: "delegate",
       title: "Priority Delegate",
-      tag: delOpen ? `₹${settings.delegateFee || "2,500"}` : "Closed",
+      tag: delOpen ? `₹${Number(settings.delegateFee || 2670).toLocaleString("en-IN")}` : "Closed",
       desc: "Participate as an individual delegate in one chosen committee.",
       open: delOpen,
     },
