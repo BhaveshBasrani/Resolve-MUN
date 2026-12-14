@@ -858,6 +858,34 @@ export default function Home() {
           }
         });
       }
+
+      // Socials Payment Screenshot (socialsDriveLink)
+      const socialsProofInput = document.getElementById("socialsDriveLink");
+      if (socialsProofInput && !socialsProofInput.__bound) {
+        socialsProofInput.__bound = true;
+        socialsProofInput.addEventListener("change", async (e) => {
+          const file = e.target.files?.[0];
+          const wrapper = socialsProofInput.closest(".file-upload-wrapper");
+          const fn = wrapper?.querySelector(".file-name");
+          if (file) {
+            const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+            if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">Uploading payment proof (${sizeMb} MB)...</span>`;
+            if (wrapper) wrapper.classList.add("has-file");
+            try {
+              const uploadedUrl = await uploadFileToSupabase(file, "payment-screenshots", "SOC_PAY");
+              if (uploadedUrl) {
+                socialsProofInput.dataset.uploadedUrl = uploadedUrl;
+                if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
+              } else if (fn) {
+                fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
+              }
+            } catch (err) {
+              console.warn("Socials proof background upload notice:", err);
+              if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
+            }
+          }
+        });
+      }
     };
     bindCustomForms();
     const bindTimer = setTimeout(bindCustomForms, 300);

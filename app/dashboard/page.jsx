@@ -1348,8 +1348,89 @@ export default function DelegateDashboard() {
               })()}
 
             {/* CRM OVERVIEW QUICK KPI GRID & JUMP CARDS */}
-            {activeTab === "overview" && isReg && (
-              <section className="rounded-md border border-[#262626] bg-black p-4 sm:p-5 space-y-4">
+            {activeTab === "overview" && isReg && (() => {
+              const isSocialsPass =
+                delegateRecord.roleType === "SOCIALS" ||
+                String(delegateRecord.regId || delegateRecord.delegateId || "").toUpperCase().startsWith("RM-SOC-") ||
+                String(delegateRecord.pref1_committee || "").toUpperCase() === "SOCIALS PASS";
+              const isGroup30 =
+                String(delegateRecord.transport || "").toLowerCase().includes("30+") ||
+                String(delegateRecord.transport || "").toLowerCase().includes("group");
+
+              if (isSocialsPass) {
+                return (
+                  <section className="rounded-2xl border border-rose-500/25 bg-gradient-to-b from-rose-950/25 via-[#0b0b0f] to-[#060608] shadow-[inset_0_1px_0_rgba(251,113,133,0.18)] p-5 sm:p-6 space-y-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[10px] font-mono font-bold uppercase tracking-widest text-rose-300">
+                          Socials Night Pass · ₹{Number(delegateRecord.registrationFee || 499).toLocaleString("en-IN")}
+                        </span>
+                        <h2 className="m-0 text-xl sm:text-2xl font-bold tracking-tight text-white mt-2">
+                          Resolve MUN 2.0 Socials Night
+                        </h2>
+                        <p className="m-0 text-xs text-zinc-400 mt-1">
+                          Northfield International School · Live Band, Stalls &amp; Networking · 26–27 Dec 2026
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={openEditProfileModal}
+                        className="h-8 px-3 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-white cursor-pointer transition-colors"
+                      >
+                        Edit Details
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-white/[0.08] bg-black/55 p-3.5">
+                        <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Pass ID</span>
+                        <span className="block text-sm font-mono font-bold text-white mt-1 truncate">
+                          {delegateRecord.regId || delegateRecord.delegateId}
+                        </span>
+                      </div>
+                      <div className="rounded-xl border border-white/[0.08] bg-black/55 p-3.5">
+                        <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Payment</span>
+                        <span className={`block text-sm font-semibold mt-1 ${isPaymentFailed ? "text-red-400" : isPaid ? "text-emerald-300" : "text-amber-300"}`}>
+                          {isPaymentFailed ? "Failed" : isPaid ? "Verified" : "Pending"}
+                        </span>
+                      </div>
+                      <div className="rounded-xl border border-white/[0.08] bg-black/55 p-3.5">
+                        <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Commute</span>
+                        <span className="block text-sm font-semibold text-white mt-1 truncate">
+                          {isGroup30 ? "Group 30+ Bus" : "Self Commute"}
+                        </span>
+                      </div>
+                      <div className="rounded-xl border border-white/[0.08] bg-black/55 p-3.5">
+                        <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Invite Code</span>
+                        <span className="block text-sm font-mono font-semibold text-rose-300 mt-1 truncate">
+                          {delegateRecord.referral || "Direct"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("pass")}
+                        className="h-10 px-4 rounded-xl bg-white text-black hover:bg-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <span>Open Socials Gate Pass</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("application")}
+                        className="h-10 px-4 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <span>View Receipt &amp; Details</span>
+                      </button>
+                    </div>
+                  </section>
+                );
+              }
+
+              return (
+              <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0b0b0f] to-[#060608] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[10px] uppercase tracking-widest text-zinc-500 font-medium">
                     Workspace Summary
@@ -1443,7 +1524,8 @@ export default function DelegateDashboard() {
                   </button>
                 </div>
               </section>
-            )}
+              );
+            })()}
 
           {/* 2. INCOMPLETE APPLICATION RESUME NOTIFICATION */}
           {!isReg && drafts.length > 0 && (

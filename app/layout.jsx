@@ -4,6 +4,7 @@ import "./mobile-flat.css";
 import Script from "next/script";
 import SmoothScroll from "@/components/SmoothScroll";
 import DynamicIslandAlert from "@/components/DynamicIslandAlert";
+import SnowfallOverlay from "@/components/SnowfallOverlay";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://resolvemun.in";
 const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || "6LesB7gtAAAAAPTHA-4HMMhWytZLAV0yE4Jd7OcJ";
@@ -278,6 +279,7 @@ export default function RootLayout({ children }) {
         />
         </head>
       <body className="loaded" suppressHydrationWarning>
+        <SnowfallOverlay />
         <DynamicIslandAlert />
         <SmoothScroll />
         {children}

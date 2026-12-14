@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase, DEFAULT_SITE_SETTINGS, DEFAULT_COMMITTEE_CAPACITIES, normalizeSettings } from '@/lib/supabase';
 import { buildResolveEmailHtml } from '@/lib/emailTemplates';
 import { enforceRateLimit } from '@/lib/rateLimit';
-import { sendTransactionalEmail, notifyReferralCodeUsed, RESOLVE_CC_EMAIL } from '@/lib/mailer';
+import { sendTransactionalEmail, notifyReferralCodeUsed, getEmailQuotaStats, RESOLVE_CC_EMAIL } from '@/lib/mailer';
 import { isAdminRequestAuthorized } from '@/lib/adminAuth';
 
 const APPS_SCRIPT_URL =
@@ -721,10 +721,13 @@ export async function GET(request) {
     const mergedSocialsPasses = dedupeByEmailOrId([sbSocialsPasses, asSocialsPasses], 'regId')
       .filter((s) => !memoryDeletedIds.has(s.id) && !memoryDeletedIds.has(s.regId));
 
+    const emailQuota = await getEmailQuotaStats().catch(() => null);
+
     const resultPayload = {
       status: 'success',
       settings: liveSettings,
       siteSettings: liveSettings,
+      emailQuota,
       registrations: munRegistrations,
       socialsPasses: mergedSocialsPasses,
       delegations: mergedDelegations,
@@ -1415,19 +1418,23 @@ export async function POST(request) {
       let proofUrl = rawProof.startsWith('http') ? rawProof : '';
       if (!proofUrl && rawProof.startsWith('data:') && supabase) {
         try {
-          const match = rawProof.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.+)$/);
+          const match = rawProof.match(/^data:([^;,]+)(?:;[^,]*)?;base64,(.+)$/);
           if (match) {
-            const ext = match[1].split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+            const mime = (match[1] || 'image/png').trim();
+            const ext = mime.split('/')[1]?.replace('jpeg', 'jpg')?.replace(/[^a-z0-9]/gi, '') || 'png';
             const fileName = `payment-screenshots/SOC_${socId}_${Date.now()}.${ext}`;
             const { data: upData, error: upErr } = await supabase.storage
               .from('resolve-uploads')
-              .upload(fileName, Buffer.from(match[2], 'base64'), { contentType: match[1], upsert: true });
+              .upload(fileName, Buffer.from(match[2], 'base64'), { contentType: mime, upsert: true });
             if (!upErr && upData) {
               const { data: urlData } = supabase.storage.from('resolve-uploads').getPublicUrl(fileName);
               if (urlData?.publicUrl) proofUrl = urlData.publicUrl;
             }
           }
         } catch (_) {}
+      }
+      if (!proofUrl && rawProof.startsWith('data:') && rawProof.length < 1500000) {
+        proofUrl = rawProof;
       }
       if (supabase) {
         const { error: insErr } = await supabase.from('delegate_applications').insert([{
@@ -1988,6 +1995,39 @@ export async function POST(request) {
         }
       }
       return NextResponse.json({ status: 'success', message: `User role updated to ${role}` });
+    }
+
+    // 1a. ADMIN_UPDATE_EMAIL_ROUTING (Switch between Resend Primary & Google Apps Script Backup or reset daily counter)
+    if (action === 'ADMIN_UPDATE_EMAIL_ROUTING') {
+      const mode = String(body.mode || 'AUTO').toUpperCase();
+      if (supabase) {
+        const todayUtc = new Date().toISOString().slice(0, 10);
+        const { data: cur } = await supabase
+          .from('system_settings')
+          .select('email_routing')
+          .eq('id', 'global')
+          .maybeSingle();
+        const prev = cur?.email_routing || {};
+        let next = { ...prev, date: todayUtc, updatedAt: new Date().toISOString() };
+        if (mode === 'FORCE_BACKUP') {
+          const until = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+          next = { ...next, resendPausedUntil: until, lastReason: 'Manually routed to Google Apps Script backup by Admin' };
+        } else if (mode === 'USE_RESEND' || mode === 'AUTO') {
+          next = { ...next, resendPausedUntil: null, lastReason: '' };
+        } else if (mode === 'RESET_COUNTERS') {
+          next = { date: todayUtc, resendCount: 0, appsScriptCount: 0, resendPausedUntil: null, lastReason: '', updatedAt: new Date().toISOString() };
+        }
+        const { error: erErr } = await supabase
+          .from('system_settings')
+          .update({ email_routing: next })
+          .eq('id', 'global');
+        if (erErr) {
+          return NextResponse.json({ status: 'error', message: erErr.message }, { status: 500 });
+        }
+      }
+      adminDataCache = null;
+      const emailQuota = await getEmailQuotaStats().catch(() => null);
+      return NextResponse.json({ status: 'success', emailQuota, message: 'Email routing updated.' });
     }
 
     // 1. ADMIN_UPDATE_SETTINGS

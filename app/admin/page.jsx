@@ -251,6 +251,8 @@ export default function SuperAdminPage() {
   const [leadStatusFilter, setLeadStatusFilter] = useState("ALL");
   const [leadNotesDrafts, setLeadNotesDrafts] = useState({});
   const [savingLeadId, setSavingLeadId] = useState(null);
+  const [emailQuota, setEmailQuota] = useState(null);
+  const [emailRoutingBusy, setEmailRoutingBusy] = useState(false);
   const [leadsFilter, setLeadsFilter] = useState("ALL");
   const [allotForm, setAllotForm] = useState({
     committee: "DISEC",
@@ -661,6 +663,10 @@ export default function SuperAdminPage() {
               }
             })
             .catch(() => {});
+
+          if (json.emailQuota) {
+            setEmailQuota(json.emailQuota);
+          }
 
           if (json.settings) {
             setSiteSettings((prev) => ({
@@ -4204,7 +4210,7 @@ export default function SuperAdminPage() {
                                     >
                                       <Eye className="h-3.5 w-3.5" />
                                     </Button>
-                                    {s.paymentStatus !== "VERIFIED" && (
+                                    {s.paymentStatus !== "VERIFIED" ? (
                                       <Button
                                         variant="outline"
                                         size="sm"
@@ -4215,6 +4221,19 @@ export default function SuperAdminPage() {
                                         className="h-7 px-2.5 text-[10px] font-mono text-white border-[#262626] hover:bg-white hover:text-black cursor-pointer"
                                       >
                                         Verify
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={async () => {
+                                          await handleVerifyPayment(s.regId, s.email, "PENDING_VERIFICATION");
+                                          setSocialsPasses((prev) => prev.map((x) => (x.regId === s.regId ? { ...x, paymentStatus: "PENDING_VERIFICATION" } : x)));
+                                        }}
+                                        className="h-7 px-2.5 text-[10px] font-mono text-amber-300 border-amber-500/35 hover:bg-amber-500/15 cursor-pointer"
+                                        title="Revert back to Pending Verification"
+                                      >
+                                        Unverify
                                       </Button>
                                     )}
                                     <Button
@@ -5232,6 +5251,107 @@ export default function SuperAdminPage() {
               TAB: SETTINGS (LIVE CONFERENCE TOGGLES & FEES)
               =============================================================== */}
           {activeTab === "settings" && (
+            <div className="space-y-5">
+            {/* Live Resend & Apps Script Daily Quota & Failover Card */}
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-emerald-400" />
+                      Daily Email Quota &amp; Failover Monitor ({emailQuota?.date || "Today UTC"})
+                    </CardTitle>
+                    <CardDescription className="text-xs text-zinc-400 mt-0.5">
+                      Tracks Resend recipients (100/day free cap) and automatically fails over to Google Apps Script backup at 95/day or on 429.
+                    </CardDescription>
+                  </div>
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${
+                    emailQuota?.activeProvider === "apps_script"
+                      ? "border-amber-500/35 bg-amber-500/15 text-amber-300"
+                      : "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                  }`}>
+                    Active: {emailQuota?.activeProvider === "apps_script" ? "Apps Script Backup" : "Resend Primary"}
+                  </span>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl border border-white/10 bg-black/50 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-zinc-400">Resend Primary</span>
+                      <span className="text-white font-bold tabular-nums">
+                        {emailQuota?.resendCount ?? 0} / {emailQuota?.resendCap ?? 100}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          (emailQuota?.resendCount ?? 0) >= 90 ? "bg-red-400" : (emailQuota?.resendCount ?? 0) >= 70 ? "bg-amber-400" : "bg-emerald-400"
+                        }`}
+                        style={{ width: `${Math.min(100, Math.round(((emailQuota?.resendCount ?? 0) / (emailQuota?.resendCap || 100)) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl border border-white/10 bg-black/50 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-zinc-400">Apps Script Backup</span>
+                      <span className="text-white font-bold tabular-nums">
+                        {emailQuota?.appsScriptCount ?? 0} / {emailQuota?.appsScriptCap ?? 100}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-sky-400 transition-all"
+                        style={{ width: `${Math.min(100, Math.round(((emailQuota?.appsScriptCount ?? 0) / (emailQuota?.appsScriptCap || 100)) * 100))}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+                {emailQuota?.lastReason && (
+                  <p className="m-0 text-[11px] font-mono text-amber-300/90">
+                    Note: {emailQuota.lastReason}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { mode: "USE_RESEND", label: "Use Resend Primary" },
+                    { mode: "FORCE_BACKUP", label: "Force Apps Script Backup (24h)" },
+                    { mode: "RESET_COUNTERS", label: "Reset Daily Counters" },
+                  ].map((btn) => (
+                    <button
+                      key={btn.mode}
+                      type="button"
+                      disabled={emailRoutingBusy}
+                      onClick={async () => {
+                        setEmailRoutingBusy(true);
+                        try {
+                          const r = await fetch("/api/admin/", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ action: "ADMIN_UPDATE_EMAIL_ROUTING", mode: btn.mode }),
+                          });
+                          const j = await r.json().catch(() => ({}));
+                          if (r.ok && j.emailQuota) {
+                            setEmailQuota(j.emailQuota);
+                            notify(`Email routing updated (${btn.label}).`);
+                          } else {
+                            notify(j.message || "Failed to update email routing", "error");
+                          }
+                        } catch (_) {
+                          notify("Network error updating email routing", "error");
+                        } finally {
+                          setEmailRoutingBusy(false);
+                        }
+                      }}
+                      className="h-8 px-3 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      {btn.label}
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -5690,6 +5810,7 @@ export default function SuperAdminPage() {
                 </div>
               </CardContent>
             </Card>
+            </div>
           )}
 
           {/* ===============================================================
