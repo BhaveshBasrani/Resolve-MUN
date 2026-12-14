@@ -2311,7 +2311,7 @@ export const homeHtml = `
           </div>
           <div>
             <label for="socialsReferral">Invite / Referral Code (Optional)</label>
-            <input type="text" id="socialsReferral" placeholder="e.g. IRIDAINVITE" autocomplete="off" style="text-transform:uppercase;">
+            <input type="text" id="socialsReferral" placeholder="Enter invite or referral code" autocomplete="off" style="text-transform:uppercase;">
             <span id="socialsReferralFeedback" style="display:block;font-size:11px;margin-top:5px;font-family:monospace;min-height:14px;"></span>
           </div>
         </div>
