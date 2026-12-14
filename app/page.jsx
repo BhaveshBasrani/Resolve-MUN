@@ -101,6 +101,9 @@ export default function Home() {
           } else if (typeof window.updateDelegatePaymentUI === 'function') {
             window.updateDelegatePaymentUI();
           }
+          if (typeof window.__resolveValidateSocialsReferral === 'function') {
+            window.__resolveValidateSocialsReferral();
+          }
         } catch (_) { }
       };
       window.__applyPendingReferral = applyPendingReferral;

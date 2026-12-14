@@ -653,7 +653,7 @@ export default function SuperAdminPage() {
           setSiteUsers(normalizedUsers);
 
           // Fetch Allocation Transfer pre-approval requests
-          fetch(`/api/transfer`, { cache: "no-store" })
+          fetch(`/api/transfer/`, { cache: "no-store" })
             .then((r) => r.json())
             .then((trJson) => {
               if (trJson?.success && Array.isArray(trJson.transfers)) {
@@ -6092,7 +6092,7 @@ export default function SuperAdminPage() {
                                 ? window.prompt(`Optional reason for declining ${tr.request_id}:`, "") ?? ""
                                 : "";
                             try {
-                              const res = await fetch("/api/transfer", {
+                              const res = await fetch("/api/transfer/", {
                                 method: "PATCH",
                                 headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({

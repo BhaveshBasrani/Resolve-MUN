@@ -120,7 +120,7 @@ export default function OcOnboardingPortalPage() {
     if (!email) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/referrals?ocEmail=${encodeURIComponent(email)}`, { cache: "no-store" });
+      const res = await fetch(`/api/referrals/?ocEmail=${encodeURIComponent(email)}`, { cache: "no-store" });
       const json = await res.json();
       setRefData({
         isApproved: Boolean(json?.isApproved),
@@ -164,7 +164,7 @@ export default function OcOnboardingPortalPage() {
   };
 
   useEffect(() => {
-    fetch("/api/admin?mode=settings", { cache: "no-store" })
+    fetch("/api/admin/?mode=settings", { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => {
         if (j?.settings?.upiId) {
@@ -261,7 +261,7 @@ export default function OcOnboardingPortalPage() {
         isPayLater && !String(form.feeTier || "").toLowerCase().includes("later")
           ? `${form.feeTier} (Pay Later)`
           : form.feeTier;
-      const res = await fetch("/api/referrals", {
+      const res = await fetch("/api/referrals/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -301,7 +301,7 @@ export default function OcOnboardingPortalPage() {
     setSavingCode(true);
     setCodeFeedback({ type: "", text: "" });
     try {
-      const res = await fetch("/api/referrals", {
+      const res = await fetch("/api/referrals/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -331,7 +331,7 @@ export default function OcOnboardingPortalPage() {
   const handleDeleteCode = async (code) => {
     if (!user?.email || !confirm(`Delete referral code ${code}?`)) return;
     try {
-      await fetch("/api/referrals", {
+      await fetch("/api/referrals/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "DELETE_SECRETARIAT_CODE", email: user.email, code }),
@@ -560,7 +560,7 @@ export default function OcOnboardingPortalPage() {
                 setQuickProofSaving(true);
                 setFeedback({ type: "", text: "" });
                 try {
-                  const res = await fetch("/api/referrals", {
+                  const res = await fetch("/api/referrals/", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({

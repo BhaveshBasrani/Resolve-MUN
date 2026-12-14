@@ -4,7 +4,7 @@ const PATHWAY_CONFIG = {
   delegate: {
     title: "Individual Delegate Registration | Resolve MUN 2026",
     description:
-      "Register as an individual delegate for Resolve MUN 2.0 (26, 27 December 2026, Northfield International School, Hyderabad). High-stakes diplomacy across 6 committees.",
+      "Register as an individual delegate for Resolve MUN 2.0 (26, 27 December 2026, Northfield International School, Hyderabad). High-stakes diplomacy across 7 committees.",
   },
   del: {
     title: "Individual Delegate Registration | Resolve MUN 2026",

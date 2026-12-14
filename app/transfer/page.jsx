@@ -86,7 +86,7 @@ export default function AllocationTransferPage() {
   const loadExistingRequests = async (email) => {
     if (!email) return;
     try {
-      const res = await fetch(`/api/transfer?email=${encodeURIComponent(email)}`, { cache: "no-store" });
+      const res = await fetch(`/api/transfer/?email=${encodeURIComponent(email)}`, { cache: "no-store" });
       const json = await res.json();
       if (json?.success && Array.isArray(json.transfers)) {
         setMyRequests(json.transfers);
@@ -131,7 +131,7 @@ export default function AllocationTransferPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/transfer", {
+      const res = await fetch("/api/transfer/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

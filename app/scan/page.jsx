@@ -168,7 +168,7 @@ export default function UltraFastEntranceScanner() {
   const fetchRoster = useCallback(async () => {
     setIsLoadingRoster(true);
     try {
-      const res = await fetch(`/api/admin?refresh=true`, { cache: "no-store" });
+      const res = await fetch(`/api/admin/?refresh=true`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         const regs = (data.registrations || []).map((d) => ({

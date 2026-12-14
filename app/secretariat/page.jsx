@@ -1003,7 +1003,7 @@ export default function SecretariatDashboardPage() {
                       if (rawCropSrc) {
                         croppedBase64 = await renderCroppedAvatarBase64();
                       }
-                      const res = await fetch("/api/referrals", {
+                      const res = await fetch("/api/referrals/", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
