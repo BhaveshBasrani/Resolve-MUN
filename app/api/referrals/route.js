@@ -247,6 +247,7 @@ export async function GET(request) {
         for (const c of allCodes) {
           const codeUp = normalizeCode(c.code);
           if (!codeUp) continue;
+          if (c.type === 'SOCIALS_INVITE') continue;
           const ownerEmail = String(c.ownerEmail || '').trim().toLowerCase();
           const ownerName = String(c.ownerName || c.ambassador || c.label || codeUp)
             .replace(/\s*\((Secretariat|OC)\)\s*/gi, '')
@@ -289,9 +290,10 @@ export async function GET(request) {
 
           for (const d of delegates) {
             if (d.referralCode !== codeUp) continue;
-            // Skip self-referrals and free Lumen transfers
+            // Skip self-referrals, free Lumen transfers, and Socials Passes (no rem on Socials)
             if (ownerEmail && d.email === ownerEmail) continue;
-            if (String(d.id || '').toUpperCase().startsWith('RM-LMN-')) continue;
+            const idUp = String(d.id || '').toUpperCase();
+            if (idUp.startsWith('RM-LMN-') || idUp.startsWith('RM-SOC-')) continue;
             const { commission: delComm } = computeReferralPayoutForDelegate(d, c);
             entry.totalCount += 1;
             if (isRowVerified(d)) {
@@ -503,7 +505,10 @@ export async function GET(request) {
       const myCodeSet = new Set(myCodes.map((c) => normalizeCode(c.code)));
       const codeMap = new Map(myCodes.map((c) => [normalizeCode(c.code), c]));
       const myReferrals = allDelegates
-        .filter((d) => d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email)
+        .filter((d) => {
+          const idUp = String(d.id || '').toUpperCase();
+          return d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email && !idUp.startsWith('RM-SOC-') && !idUp.startsWith('RM-LMN-');
+        })
         .map((d) => {
           const cfg = codeMap.get(d.referralCode) || {};
           const { discount, commission, round } = computeReferralPayoutForDelegate(d, cfg);
@@ -545,16 +550,34 @@ export async function GET(request) {
     const { baseFee, maxDiscount, referralCodes: dbCodes } = await loadSiteSettingsRow();
     const allCodes = mergeCodesWithMemory(dbCodes);
 
-    // MODE 1: Live Referral Code Validation (?code=RES-0813 or ?code=SEC-BHAVESH)
+    // MODE 1: Live Referral Code Validation (?code=RES-0813 or ?code=SEC-BHAVESH or ?code=IRIDAINVITE&track=socials)
+    const track = (searchParams.get('track') || '').trim().toLowerCase();
     if (rawCode) {
       const code = normalizeCode(rawCode);
       if (!code || code.length < 3) {
-        return NextResponse.json({ valid: false, message: 'Referral code not recognized', baseFee, maxDiscount, finalFee: baseFee });
+        return NextResponse.json({ valid: false, message: 'Referral code not recognized', baseFee, maxDiscount, finalFee: track === 'socials' ? 499 : baseFee });
       }
 
-      // 1A. Check Admin & Secretariat custom codes in system_settings.referral_codes
+      // 1A. Check Admin, Socials Invite & Secretariat custom codes in system_settings.referral_codes
       const customMatch = allCodes.find((c) => normalizeCode(c.code) === code && c.active !== false);
       if (customMatch) {
+        const isSocialsTrack = track === 'socials' || customMatch.type === 'SOCIALS_INVITE';
+        if (isSocialsTrack) {
+          return NextResponse.json({
+            valid: true,
+            code,
+            type: 'SOCIALS_INVITE',
+            ownerName: customMatch.ownerName || customMatch.label || 'Resolve MUN Partner',
+            baseFee: track === 'socials' ? 499 : baseFee,
+            discountAmount: 0,
+            cashCommission: 0,
+            finalFee: track === 'socials' ? 499 : baseFee,
+            message:
+              track === 'socials'
+                ? `✓ Invite code ${code} verified (${customMatch.ownerName || 'Resolve Partner'} · ₹499 Socials Pass, no discount)`
+                : `✓ Partner code ${code} applied (${customMatch.ownerName || 'Resolve Partner'}) — Pay ₹${baseFee.toLocaleString('en-IN')}`,
+          }, { headers: { 'Cache-Control': 'no-store' } });
+        }
         const rawDiscountVal =
           customMatch.discountAmount !== undefined
             ? Number(customMatch.discountAmount)
@@ -721,7 +744,10 @@ export async function GET(request) {
       const codeMap = new Map(myCodes.map((c) => [normalizeCode(c.code), c]));
 
       const myReferrals = delegates
-        .filter((d) => d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email)
+        .filter((d) => {
+          const idUp = String(d.id || '').toUpperCase();
+          return d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email && !idUp.startsWith('RM-SOC-') && !idUp.startsWith('RM-LMN-');
+        })
         .map((d) => {
           const cfg = codeMap.get(d.referralCode) || {};
           const { discount, commission, round } = computeReferralPayoutForDelegate(d, cfg);

@@ -4017,6 +4017,8 @@ export default function SuperAdminPage() {
               typeof window !== "undefined" ? `${window.location.origin}/register/socials` : "https://resolvemun.in/register/socials";
             const verifiedSocials = socialsPasses.filter((s) => s.paymentStatus === "VERIFIED").length;
             const groupTransportCount = socialsPasses.filter((s) => String(s.transport || "").toLowerCase().includes("30+") || String(s.transport || "").toLowerCase().includes("group")).length;
+            const iridaCount = socialsPasses.filter((s) => String(s.referral || "").trim().toUpperCase() === "IRIDAINVITE").length;
+            const iridaLink = `${socialsLink}?ref=IRIDAINVITE`;
 
             return (
               <div className="space-y-5">
@@ -4026,10 +4028,17 @@ export default function SuperAdminPage() {
                       Socials Night Passes ({socialsPasses.length})
                     </h2>
                     <p className="m-0 text-xs text-zinc-500 mt-0.5">
-                      ₹{Number(siteSettings.socialsFee || 499).toLocaleString("en-IN")} per pass · {verifiedSocials} verified · {groupTransportCount} group 30+ transport requests.
+                      ₹{Number(siteSettings.socialsFee || 499).toLocaleString("en-IN")} per pass · {verifiedSocials} verified · {groupTransportCount} group 30+ transport · <span className="text-emerald-400 font-mono">IRIDAINVITE: {iridaCount}</span>
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboardSafe(iridaLink, "IRIDAINVITE Socials Link")}
+                      className="h-8 px-3 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-xs font-mono text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                    >
+                      Copy IRIDAINVITE Link
+                    </button>
                     <button
                       type="button"
                       onClick={() => copyToClipboardSafe(socialsLink, "Socials Pass Link")}
@@ -4152,9 +4161,13 @@ export default function SuperAdminPage() {
                                   )}
                                 </td>
                                 <td className="py-3.5 px-4 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className="font-mono font-semibold text-white">₹{Number(s.registrationFee || 499).toLocaleString("en-IN")}</span>
-                                    {s.referral && <span className="font-mono text-[10px] text-emerald-400">· {s.referral}</span>}
+                                    {s.referral && (
+                                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-[10px] font-semibold text-emerald-300">
+                                        {String(s.referral).toUpperCase()}
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="font-mono text-[11px] text-zinc-400 mt-0.5">{s.paymentUTR || "PENDING"}</div>
                                   <div className="flex items-center gap-2.5 mt-1 text-[11px] font-mono">

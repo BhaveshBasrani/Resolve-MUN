@@ -2221,12 +2221,57 @@ export default function Home() {
       };
       window.updateDelegatePaymentUI = window.__resolveUpdateDelegatePaymentUI;
 
-      // Bulletproof document-level listener so #regReferral ALWAYS triggers live fee update regardless of script load order
+      // Bulletproof document-level listener so #regReferral & #socialsReferral ALWAYS trigger live validation
       if (!window.__resolveReferralDelegated) {
         window.__resolveReferralDelegated = true;
+        let socialsRefTimer = null;
+        const validateSocialsReferralUI = () => {
+          const inputEl = document.getElementById("socialsReferral");
+          const fbEl = document.getElementById("socialsReferralFeedback");
+          if (!inputEl || !fbEl) return;
+          const code = normalizeReferral(inputEl.value);
+          if (!code) {
+            fbEl.innerText = "";
+            fbEl.style.color = "";
+            return;
+          }
+          if (code === "IRIDAINVITE") {
+            fbEl.innerText = "✓ Invite code IRIDAINVITE applied (IRIDA Invite · ₹499 Socials Pass)";
+            fbEl.style.color = "#34d399";
+            return;
+          }
+          if (code.length < 3) {
+            fbEl.innerText = "";
+            return;
+          }
+          fbEl.innerText = "Checking invite code...";
+          fbEl.style.color = "#a1a1aa";
+          if (socialsRefTimer) clearTimeout(socialsRefTimer);
+          socialsRefTimer = setTimeout(async () => {
+            try {
+              const r = await fetch(`/api/referrals/?code=${encodeURIComponent(code)}&track=socials`, { cache: "no-store" });
+              const d = await r.json().catch(() => ({}));
+              if (normalizeReferral(document.getElementById("socialsReferral")?.value) !== code) return;
+              if (d.valid) {
+                fbEl.innerText = d.message || `✓ Invite code ${code} applied (No discount on Socials Pass)`;
+                fbEl.style.color = "#34d399";
+              } else {
+                fbEl.innerText = "Invite / referral code not recognized";
+                fbEl.style.color = "#f87171";
+              }
+            } catch (_) {
+              fbEl.innerText = "";
+            }
+          }, 220);
+        };
+        window.__resolveValidateSocialsReferral = validateSocialsReferralUI;
+
         const onRefChange = (ev) => {
-          if (ev.target && ev.target.id === "regReferral") {
+          if (!ev.target) return;
+          if (ev.target.id === "regReferral") {
             window.__resolveUpdateDelegatePaymentUI();
+          } else if (ev.target.id === "socialsReferral") {
+            validateSocialsReferralUI();
           }
         };
         document.addEventListener("input", onRefChange, true);
