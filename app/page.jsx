@@ -11,6 +11,7 @@ import {
   submitWaitlistEntry,
   fetchSystemSettingsCached,
   onAuthStateChanged,
+  getRedirectResult,
   syncUserToBackend,
 } from "@/lib/firebase";
 import Link from "next/link";
@@ -282,6 +283,24 @@ export default function Home() {
       }
     });
 
+    // Complete Google redirect sign-in if popup was blocked on mobile browsers
+    getRedirectResult(auth)
+      .then((res) => {
+        if (res && res.user) {
+          syncUserToBackend(res.user);
+          try {
+            const savedPathway = sessionStorage.getItem("resolve_pending_pathway");
+            if (savedPathway) {
+              sessionStorage.removeItem("resolve_pending_pathway");
+              if (savedPathway !== "SCROLL_TO_PASSES") {
+                setTimeout(() => window.selectPathway?.(savedPathway), 500);
+              }
+            }
+          } catch (_) {}
+        }
+      })
+      .catch(() => {});
+
     if (typeof window !== "undefined") {
       window.submitDelegateToFirebase = async (formData) => {
         try {
@@ -496,8 +515,10 @@ export default function Home() {
         window.showCustomAlert?.("[ERR-SOC-VAL01] Please complete your personal & parent/guardian details on Step 1.", "warning", 6000);
         return;
       }
-      if (!txnId || txnId.replace(/\D/g, "").length !== 12) {
-        window.showCustomAlert?.("[ERR-SOC-VAL02] Please enter a valid 12-digit UPI UTR / Reference ID.", "warning", 6000);
+      const cleanSocTxn = txnId.replace(/[^a-zA-Z0-9]/g, "");
+      const isJunkSocTxn = /^(na|none|nil|null|test|pending|paid|done|upi|utr|0+)$/i.test(cleanSocTxn);
+      if (!txnId || cleanSocTxn.length < 6 || isJunkSocTxn) {
+        window.showCustomAlert?.("[ERR-SOC-VAL02] Please enter a valid UPI UTR or Transaction ID.", "warning", 6000);
         return;
       }
       if (!hasFile) {
@@ -764,135 +785,74 @@ export default function Home() {
     };
     document.addEventListener("submit", handleDelegatedModalSubmit);
 
-    // Attach file input listeners once (no document.body MutationObserver)
-    const bindCustomForms = () => {
-      const ebCvInput = document.getElementById("ebCv");
-      if (ebCvInput && !ebCvInput.__bound) {
-        ebCvInput.__bound = true;
-        ebCvInput.addEventListener("change", async (e) => {
-          const fn = document.getElementById("ebCvFileName");
-          const file = e.target.files?.[0];
-          if (fn && file) {
-            const sizeStr = (file.size / (1024 * 1024)).toFixed(2);
-            fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeStr} MB)</span>`;
-            const wrapper = ebCvInput.closest(".file-upload-wrapper");
-            if (wrapper) wrapper.classList.add("has-file");
-            try {
-              const uploaded = await uploadFileToSupabase(file, "eb-cvs", "EB");
-              if (uploaded) ebCvInput.dataset.uploadedUrl = uploaded;
-            } catch (_) { }
-          }
-        });
+    // Document-level file upload delegation (never breaks across client-side navigation or leaves "Uploading..." stuck)
+    const FILE_UPLOAD_TARGETS = {
+      ebCv: { folder: "eb-cvs", prefix: "EB", labelId: "ebCvFileName" },
+      regDriveLink: { folder: "payment-screenshots", prefix: "DEL_PAY" },
+      delDriveLink: { folder: "delegation-payments", prefix: "INST_PAY" },
+      ocDriveLink: { folder: "oc-payments", prefix: "OC_PAY" },
+      socialsDriveLink: { folder: "payment-screenshots", prefix: "SOC_PAY" },
+    };
+
+    const handleDelegatedFileUpload = async (e) => {
+      const input = e?.target;
+      if (!input || input.type !== "file" || !input.id) return;
+      const cfg = FILE_UPLOAD_TARGETS[input.id];
+      if (!cfg) return;
+
+      const file = input.files?.[0];
+      const wrapper = input.closest(".file-upload-wrapper");
+      const fn = cfg.labelId
+        ? document.getElementById(cfg.labelId)
+        : wrapper?.querySelector(".file-name");
+
+      if (!file) {
+        delete input.dataset.uploadedUrl;
+        if (wrapper) wrapper.classList.remove("has-file");
+        if (fn) {
+          fn.textContent = "No file chosen";
+          fn.style.color = "";
+        }
+        return;
       }
 
-      // Delegate Payment Screenshot (regDriveLink)
-      const regProofInput = document.getElementById("regDriveLink");
-      if (regProofInput && !regProofInput.__bound) {
-        regProofInput.__bound = true;
-        regProofInput.addEventListener("change", async (e) => {
-          const file = e.target.files?.[0];
-          const wrapper = regProofInput.closest(".file-upload-wrapper");
-          const fn = wrapper?.querySelector(".file-name");
-          if (file) {
-            const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-            if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">Uploading payment proof (${sizeMb} MB)...</span>`;
-            if (wrapper) wrapper.classList.add("has-file");
-            try {
-              const uploadedUrl = await uploadFileToSupabase(file, "payment-screenshots", "DEL_PAY");
-              if (uploadedUrl) {
-                regProofInput.dataset.uploadedUrl = uploadedUrl;
-                if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
-              }
-            } catch (err) {
-              console.warn("Screenshot background upload notice:", err);
-            }
-          }
-        });
+      const maxBytes = 15 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        window.showCustomAlert?.("File exceeds 15MB limit. Please upload a smaller screenshot or PDF.", "error", 6500);
+        input.value = "";
+        delete input.dataset.uploadedUrl;
+        if (wrapper) wrapper.classList.remove("has-file");
+        if (fn) {
+          fn.textContent = "No file chosen";
+          fn.style.color = "";
+        }
+        return;
       }
 
-      // Delegation Payment Screenshot (delDriveLink)
-      const delProofInput = document.getElementById("delDriveLink");
-      if (delProofInput && !delProofInput.__bound) {
-        delProofInput.__bound = true;
-        delProofInput.addEventListener("change", async (e) => {
-          const file = e.target.files?.[0];
-          const wrapper = delProofInput.closest(".file-upload-wrapper");
-          const fn = wrapper?.querySelector(".file-name");
-          if (file) {
-            const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-            if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">Uploading payment proof (${sizeMb} MB)...</span>`;
-            if (wrapper) wrapper.classList.add("has-file");
-            try {
-              const uploadedUrl = await uploadFileToSupabase(file, "delegation-payments", "INST_PAY");
-              if (uploadedUrl) {
-                delProofInput.dataset.uploadedUrl = uploadedUrl;
-                if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
-              }
-            } catch (err) {
-              console.warn("Delegation proof background upload notice:", err);
-            }
-          }
-        });
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      delete input.dataset.uploadedUrl;
+      if (wrapper) wrapper.classList.add("has-file");
+      if (fn) {
+        fn.innerHTML = `<span style="color:#fbbf24;font-weight:700;">Uploading proof (${sizeMb} MB)...</span>`;
       }
 
-      // OC Payment Screenshot (ocDriveLink)
-      const ocProofInput = document.getElementById("ocDriveLink");
-      if (ocProofInput && !ocProofInput.__bound) {
-        ocProofInput.__bound = true;
-        ocProofInput.addEventListener("change", async (e) => {
-          const file = e.target.files?.[0];
-          const wrapper = ocProofInput.closest(".file-upload-wrapper");
-          const fn = wrapper?.querySelector(".file-name");
-          if (file) {
-            const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-            if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">Uploading payment proof (${sizeMb} MB)...</span>`;
-            if (wrapper) wrapper.classList.add("has-file");
-            try {
-              const uploadedUrl = await uploadFileToSupabase(file, "oc-payments", "OC_PAY");
-              if (uploadedUrl) {
-                ocProofInput.dataset.uploadedUrl = uploadedUrl;
-                if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
-              }
-            } catch (err) {
-              console.warn("OC proof background upload notice:", err);
-            }
-          }
-        });
-      }
-
-      // Socials Payment Screenshot (socialsDriveLink)
-      const socialsProofInput = document.getElementById("socialsDriveLink");
-      if (socialsProofInput && !socialsProofInput.__bound) {
-        socialsProofInput.__bound = true;
-        socialsProofInput.addEventListener("change", async (e) => {
-          const file = e.target.files?.[0];
-          const wrapper = socialsProofInput.closest(".file-upload-wrapper");
-          const fn = wrapper?.querySelector(".file-name");
-          if (file) {
-            const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-            if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">Uploading payment proof (${sizeMb} MB)...</span>`;
-            if (wrapper) wrapper.classList.add("has-file");
-            try {
-              const uploadedUrl = await uploadFileToSupabase(file, "payment-screenshots", "SOC_PAY");
-              if (uploadedUrl) {
-                socialsProofInput.dataset.uploadedUrl = uploadedUrl;
-                if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
-              } else if (fn) {
-                fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
-              }
-            } catch (err) {
-              console.warn("Socials proof background upload notice:", err);
-              if (fn) fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
-            }
-          }
-        });
+      try {
+        const uploadedUrl = await uploadFileToSupabase(file, cfg.folder, cfg.prefix);
+        if (uploadedUrl && /^https?:\/\//i.test(uploadedUrl)) {
+          input.dataset.uploadedUrl = uploadedUrl;
+        }
+      } catch (err) {
+        console.warn(`${input.id} background upload notice:`, err);
+      } finally {
+        if (input.files?.[0] === file && fn) {
+          fn.innerHTML = `<span style="color:#34d399;font-weight:700;">✓ ${file.name}</span> <span style="opacity:0.7;">(${sizeMb} MB)</span>`;
+        }
       }
     };
-    bindCustomForms();
-    const bindTimer = setTimeout(bindCustomForms, 300);
+    document.addEventListener("change", handleDelegatedFileUpload);
 
     return () => {
-      clearTimeout(bindTimer);
+      document.removeEventListener("change", handleDelegatedFileUpload);
       document.removeEventListener("submit", handleDelegatedModalSubmit);
       unsubscribe();
     };
@@ -942,6 +902,7 @@ export default function Home() {
 
     // Instant Countdown Initialization (Zero-reflow cached DOM references & diff-only updates)
     let cdInterval = null;
+    let handleCommitteeChange = null;
     try {
       const startDateMs = new Date("2026-12-26T08:30:00").getTime();
       const endDateMs = new Date("2026-12-27T18:30:00").getTime();
@@ -1144,6 +1105,7 @@ export default function Home() {
         if (!phoneStr) return false;
         let d = phoneStr.replace(/[^0-9]/g, '');
         if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+        if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
         return d.length === 10 && /^[6-9]\d{9}$/.test(d);
       }
 
@@ -1424,12 +1386,12 @@ export default function Home() {
         if (badgeDelg) {
           badgeDelg.innerText =
             settings.delegationOpen !== false && settings.registrationsOpen !== false
-              ? "MIN 15 · CUSTOM QUOTE"
+              ? "MIN 8 · CUSTOM QUOTE"
               : "CLOSED";
         }
         const perDelNote = document.getElementById("delPerDelegateNote");
         if (perDelNote) {
-          perDelNote.innerText = "Delegation pricing is custom-quoted by the Secretariat based on your contingent size (Minimum 15 delegates).";
+          perDelNote.innerText = "Delegation pricing is custom-quoted by the Secretariat based on your team size (Minimum 8 delegates).";
         }
 
         // Grey out any closed pathway cards in #selectionModal
@@ -1665,6 +1627,10 @@ export default function Home() {
             if (window.showCustomAlert) {
               window.showCustomAlert("Please complete all required fields including Date of Birth and Parent / Guardian details.", "warning");
             }
+            return;
+          }
+          if (Number(String(dob).split("-")[0]) > 2016) {
+            window.showCustomAlert?.("Please select your actual birth year in Date of Birth.", "warning");
             return;
           }
           if (!checkIndianPhoneValid(phone)) {
@@ -2807,6 +2773,82 @@ export default function Home() {
         } catch (_) { }
       };
 
+      window.updatePortfolioOptions = function (prefNum) {
+        const selectEl = document.getElementById(`pref${prefNum}_committee`);
+        const container = document.getElementById(`pref${prefNum}_container`);
+        const portfolioDiv = document.getElementById(`pref${prefNum}_portfolios`);
+        const roleSelect = document.getElementById(`pref${prefNum}_role`);
+        if (!selectEl) return;
+
+        const committee = selectEl.value;
+        if (container) container.style.display = committee ? "block" : "none";
+
+        if (committee === "IP") {
+          if (portfolioDiv) {
+            portfolioDiv.style.display = "none";
+            portfolioDiv.querySelectorAll("input").forEach((inp) => {
+              inp.required = false;
+            });
+          }
+          if (roleSelect) {
+            roleSelect.style.display = "block";
+            roleSelect.required = true;
+          }
+        } else if (committee) {
+          if (portfolioDiv) {
+            portfolioDiv.style.display = "grid";
+            portfolioDiv.querySelectorAll("input").forEach((inp) => {
+              inp.required = true;
+              const isFirst = inp.id.includes("port1");
+              if (committee === "IFI") {
+                inp.placeholder = isFirst ? "Film Personality / Role 1" : "Film Personality / Role 2";
+              } else if (committee === "Marvel") {
+                inp.placeholder = isFirst ? "Character Preference 1" : "Character Preference 2";
+              } else if (committee === "Lok Sabha") {
+                inp.placeholder = isFirst ? "MP / Portfolio Preference 1" : "MP / Portfolio Preference 2";
+              } else {
+                inp.placeholder = isFirst ? "Country Preference 1" : "Country Preference 2";
+              }
+            });
+          }
+          if (roleSelect) {
+            roleSelect.style.display = "none";
+            roleSelect.required = false;
+          }
+        }
+
+        const allSelects = [
+          document.getElementById("pref1_committee"),
+          document.getElementById("pref2_committee"),
+          document.getElementById("pref3_committee"),
+        ].filter(Boolean);
+        const selectedValues = allSelects.map((s) => s.value).filter((v) => v !== "");
+        allSelects.forEach((sel) => {
+          const currentVal = sel.value;
+          Array.from(sel.options).forEach((opt) => {
+            if (opt.value === "" || opt.value === currentVal) {
+              opt.disabled = false;
+              opt.style.display = "block";
+            } else if (selectedValues.includes(opt.value)) {
+              opt.disabled = true;
+              opt.style.display = "none";
+            } else {
+              opt.disabled = false;
+              opt.style.display = "block";
+            }
+          });
+        });
+      };
+
+      handleCommitteeChange = (e) => {
+        const id = e?.target?.id || "";
+        const m = id.match(/^pref([123])_committee$/);
+        if (m && typeof window.updatePortfolioOptions === "function") {
+          window.updatePortfolioOptions(Number(m[1]));
+        }
+      };
+      document.addEventListener("change", handleCommitteeChange);
+
       const restoreModalDraft = (modalId) => {
         const cfg = MODAL_STORAGE_CONFIG[modalId];
         if (!cfg || typeof window === "undefined") return;
@@ -2826,6 +2868,19 @@ export default function Home() {
                 }
               }
             });
+            if (modalId === "regModal") {
+              [1, 2, 3].forEach((n) => {
+                if (saved[`pref${n}_committee`] && typeof window.updatePortfolioOptions === "function") {
+                  window.updatePortfolioOptions(n);
+                  const p1 = document.getElementById(`pref${n}_port1`);
+                  const p2 = document.getElementById(`pref${n}_port2`);
+                  const rl = document.getElementById(`pref${n}_role`);
+                  if (p1 && saved[`pref${n}_port1`]) p1.value = saved[`pref${n}_port1`];
+                  if (p2 && saved[`pref${n}_port2`]) p2.value = saved[`pref${n}_port2`];
+                  if (rl && saved[`pref${n}_role`]) rl.value = saved[`pref${n}_role`];
+                }
+              });
+            }
             if (saved._activeStep && saved._activeStep >= 1) {
               const modal = document.getElementById(modalId);
               if (modal) {
@@ -3081,6 +3136,7 @@ export default function Home() {
 
     return () => {
       if (cdInterval) clearInterval(cdInterval);
+      if (handleCommitteeChange) document.removeEventListener("change", handleCommitteeChange);
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(loaderTimer);
@@ -3192,8 +3248,10 @@ export default function Home() {
               btn.disabled = true;
               return;
             }
-            btn.disabled = !allValid;
-            btn.setAttribute("aria-disabled", String(!allValid));
+            btn.disabled = false;
+            btn.removeAttribute("aria-disabled");
+            btn.style.opacity = allValid ? "1" : "0.88";
+            btn.style.cursor = "pointer";
           });
         });
       });

@@ -2135,8 +2135,8 @@ export const homeHtml = `
 
         <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div>
-            <label for="delSize">Number of Delegates (Min 15) <span style="color:#f87171;">*</span></label>
-            <input type="number" id="delSize" name="size" min="15" max="100" value="15" required data-required="true" oninput="updateDelPrice(); updateDelegateFields();">
+            <label for="delSize">Number of Delegates (Min 8) <span style="color:#f87171;">*</span></label>
+            <input type="number" id="delSize" name="size" min="8" max="100" value="8" required data-required="true" oninput="updateDelPrice(); updateDelegateFields();">
           </div>
           <div>
             <label for="delReferral">Referral Code (Optional)</label>
@@ -2145,7 +2145,7 @@ export const homeHtml = `
         </div>
 
         <button type="button" class="btn-next btn-full-width" onclick="nextDelStep(2)">
-          Next: Delegation Roster (15+ Delegates)
+          Next: Delegation List (8+ Delegates)
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </button>
       </div>

@@ -126,8 +126,10 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [receiveUpdates, setReceiveUpdates] = useState(false);
-  const [agreeTerms, setAgreeTerms] = useState(false);
-  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [agreePrivacy, setAgreePrivacy] = useState(true);
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
+  const [copiedPageUrl, setCopiedPageUrl] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState(false);
@@ -140,6 +142,10 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth <= 768);
     check();
+    try {
+      const ua = navigator.userAgent || "";
+      setIsInAppBrowser(/Instagram|FBAN|FBAV|Snapchat|Line\/|LinkedInApp/i.test(ua));
+    } catch (_) {}
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, []);
@@ -442,6 +448,31 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
       }
     } catch (err) {
       let msg = err.message || "Authentication failed.";
+      if (
+        mode === "signup" &&
+        (err.code === "auth/email-already-in-use" || err.message?.includes("email-already-in-use"))
+      ) {
+        try {
+          const existingUser = await signInWithEmail(email.trim(), password);
+          if (typeof window !== "undefined" && existingUser) {
+            const name = existingUser.displayName || `${firstName} ${lastName}`.trim() || existingUser.email?.split("@")[0] || "Delegate";
+            localStorage.setItem("resolve_user_name", name);
+            localStorage.setItem("resolve_user_email", existingUser.email || email.trim());
+            localStorage.setItem("resolve_user_photo", existingUser.photoURL || "");
+            localStorage.setItem("resolve_user_verified", "true");
+            if (window.autofillAllKnownFields) window.autofillAllKnownFields(existingUser);
+          }
+          setSuccess("Welcome back! Signed in successfully.");
+          setTimeout(() => {
+            completeAuthFlow();
+          }, 300);
+          return;
+        } catch (_) {
+          setMode("signin");
+          setError("An account with this email already exists — enter your password to sign in (or tap 'Forgot password?').");
+          return;
+        }
+      }
       if (err.code === "auth/invalid-credential" || err.message?.includes("invalid-credential")) {
         msg = "Invalid email or password. Please check your credentials.";
       } else if (err.code === "auth/email-already-in-use" || err.message?.includes("email-already-in-use")) {
@@ -460,15 +491,16 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
   const handleSocialAuth = async () => {
     setError("");
     setSuccess("");
-
-    if (mode === "signup" && (!agreeTerms || !agreePrivacy)) {
-      setError("Please check both the Terms and Conditions and Privacy Policy boxes before registering with Google.");
-      return;
-    }
+    setAgreeTerms(true);
+    setAgreePrivacy(true);
 
     setSocialLoading(true);
     try {
       const u = await signInWithGoogle();
+      if (!u) {
+        // Redirect flow started
+        return;
+      }
       if (typeof window !== "undefined" && u) {
         const name = u.displayName || u.email?.split("@")[0] || "Delegate";
         localStorage.setItem("resolve_user_name", name);
@@ -998,17 +1030,36 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
                   </div>
                 </div>
 
-                {/* Google Button with requirement enforcement */}
+                {/* Instagram / In-App Browser Guidance */}
+                {isInAppBrowser && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-amber-100 text-[11px] leading-relaxed space-y-2">
+                    <p className="m-0">
+                      Opening from Instagram? Google blocks sign-in inside in-app browsers. Either sign up with <strong>Email &amp; Password</strong> below (instant) or tap <strong>••• → Open in Safari / Chrome</strong>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          navigator.clipboard?.writeText(window.location.href);
+                          setCopiedPageUrl(true);
+                          setTimeout(() => setCopiedPageUrl(false), 2000);
+                        } catch (_) {}
+                      }}
+                      className="px-2.5 py-1 rounded-md border border-amber-300/40 bg-black/50 text-amber-100 text-[10px] font-mono uppercase tracking-wider cursor-pointer hover:bg-amber-400/20 transition-colors"
+                    >
+                      {copiedPageUrl ? "✓ Link Copied" : "Copy Link"}
+                    </button>
+                  </div>
+                )}
+
+                {/* Google Button (never disabled by checkboxes) */}
                 <div>
                   <button
                     type="button"
                     onClick={handleSocialAuth}
-                    disabled={socialLoading || loading || (mode === "signup" && (!agreeTerms || !agreePrivacy))}
+                    disabled={socialLoading || loading}
                     className={cn(
-                      "w-full h-11 flex items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-[#0a0a0a] hover:bg-white hover:text-black hover:border-white active:scale-[0.99] text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-sm",
-                      mode === "signup" && (!agreeTerms || !agreePrivacy)
-                        ? "opacity-40 cursor-not-allowed"
-                        : "cursor-pointer disabled:opacity-60"
+                      "w-full h-11 flex items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-[#0a0a0a] hover:bg-white hover:text-black hover:border-white active:scale-[0.99] text-xs sm:text-sm font-semibold text-white transition-all duration-200 shadow-sm cursor-pointer disabled:opacity-60"
                     )}
                   >
                     <GoogleIcon />
@@ -1020,9 +1071,9 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
                         : "Sign in with Google"}
                     </span>
                   </button>
-                  {mode === "signup" && (!agreeTerms || !agreePrivacy) && (
+                  {mode === "signup" && (
                     <p className="text-[10px] text-white/45 text-center mt-1.5 font-sans">
-                      * Check both agreements below to enable Google registration
+                      By continuing with Google, you agree to our Terms &amp; Conditions and Privacy Policy.
                     </p>
                   )}
                 </div>

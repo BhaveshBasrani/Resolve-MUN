@@ -57,6 +57,7 @@ function CalendarDropdown(props) {
 
 const today = new Date();
 today.setHours(0, 0, 0, 0);
+const maxDob = new Date(2016, 11, 31);
 
 function calcAge(dob) {
   const diff = today.getTime() - dob.getTime();
@@ -105,6 +106,11 @@ export function Particle({ inputId }) {
         return;
       }
       const parsed = parseYyyyMmDd(inputEl.value);
+      if (parsed && parsed.getFullYear() > 2016) {
+        inputEl.value = "";
+        setDate(undefined);
+        return;
+      }
       if (parsed) {
         setDate((prev) =>
           prev && formatYyyyMmDd(prev) === formatYyyyMmDd(parsed) ? prev : parsed
@@ -147,8 +153,8 @@ export function Particle({ inputId }) {
         <input
           type="date"
           value={strVal}
-          max={formatYyyyMmDd(today)}
-          min="1950-01-01"
+          max="2016-12-31"
+          min="1960-01-01"
           onChange={(e) => {
             const val = e.target.value;
             const parsed = parseYyyyMmDd(val);
@@ -172,13 +178,13 @@ export function Particle({ inputId }) {
       <Calendar
         captionLayout="dropdown"
         components={{ Dropdown: CalendarDropdown }}
-        defaultMonth={new Date(1990, 0)}
-        disabled={{ after: today }}
-        endMonth={today}
+        defaultMonth={new Date(2008, 0)}
+        disabled={{ after: maxDob }}
+        endMonth={maxDob}
         mode="single"
         onSelect={handleSelectDate}
         selected={date}
-        startMonth={new Date(1900, 0)}
+        startMonth={new Date(1960, 0)}
       />
       <div className="rounded-xl border border-white/20 bg-[#0a0a0a] px-4 py-2.5 text-sm text-white">
         {date && age !== null ? (

@@ -283,7 +283,7 @@ export default function RootLayout({ children }) {
         <DynamicIslandAlert />
         <SmoothScroll />
         {children}
-        <Script src="/archive-script.js" strategy="afterInteractive" />
+        <Script src="/archive-script.js?v=20261215-v5" strategy="afterInteractive" />
         <Script id="resolve-console-banner" strategy="afterInteractive">
           {`(function(){
             if (window.__resolveConsoleGreeted) return;

@@ -429,6 +429,13 @@
         }
       }
 
+      if (/dob$/i.test(input.id) && Number(val.split('-')[0]) > 2016) {
+        showError(input, 'Please select your actual birth year in Date of Birth.');
+        valid = false;
+        if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-01', msg: 'Please select your actual birth year in Date of Birth.' };
+        return;
+      }
+
       if (/utr/i.test(input.id) || /utr/i.test(input.name) || (/txn|transaction/i.test(input.id) && /utr/i.test(input.placeholder || ''))) {
         const cleaned = val.replace(/[^a-zA-Z0-9]/g, '');
         const isJunk = /^(na|none|nil|null|test|pending|paid|done|upi|utr|0+)$/i.test(cleaned);
@@ -710,8 +717,11 @@
     }
 
     /* ILLUMINATI BYPASS - Now accessible via standard modal logic */
-    document.getElementById('commModal').classList.add('active');
-    document.body.style.overflow = 'hidden';
+    const liveCommModal = document.getElementById('commModal');
+    if (liveCommModal) {
+      liveCommModal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
   }
 
   function switchTermsTab(type, btn) {
@@ -1147,35 +1157,40 @@
   }
 
   // Modern File Upload Handler
-  document.querySelectorAll('.file-upload-input').forEach(input => {
-    input.addEventListener('change', function () {
-      const wrapper = this.closest('.file-upload-wrapper');
-      if (!wrapper) return;
-      const fileNameSpan = wrapper.querySelector('.file-name');
-      if (!fileNameSpan) return;
+  // Document-level file upload validation & preview fallback (works after client-side navigation)
+  const PAGE_JSX_FILE_IDS = new Set(['regDriveLink', 'delDriveLink', 'ocDriveLink', 'socialsDriveLink', 'ebCv']);
+  document.addEventListener('change', function (ev) {
+    const input = ev && ev.target;
+    if (!input || !input.classList || !input.classList.contains('file-upload-input')) return;
+    const wrapper = input.closest('.file-upload-wrapper');
+    if (!wrapper) return;
+    const fileNameSpan = wrapper.querySelector('.file-name');
 
-      if (this.files && this.files.length > 0) {
-        const file = this.files[0];
-        const maxSize = 5 * 1024 * 1024; // 5MB
+    if (input.files && input.files.length > 0) {
+      const file = input.files[0];
+      const maxSize = 15 * 1024 * 1024; // 15MB (auto-compressed if needed)
 
-        if (file.size > maxSize) {
-          showCustomAlert(`⚠️ ERROR: "${file.name}" exceeds 5MB limit.`, "error");
-          this.value = ''; // Reset the input
-          fileNameSpan.textContent = "FILE TOO LARGE (MAX 5MB)";
+      if (file.size > maxSize) {
+        showCustomAlert(`⚠️ ERROR: "${file.name}" exceeds 15MB limit.`, "error");
+        input.value = '';
+        if (fileNameSpan) {
+          fileNameSpan.textContent = "FILE TOO LARGE (MAX 15MB)";
           fileNameSpan.style.color = "#ef4444";
-          wrapper.style.borderColor = "#ef4444";
-          return;
         }
+        wrapper.style.borderColor = "#ef4444";
+        return;
+      }
 
+      if (!PAGE_JSX_FILE_IDS.has(input.id) && fileNameSpan) {
         fileNameSpan.textContent = file.name;
         fileNameSpan.style.color = 'var(--gold-light)';
         wrapper.style.borderColor = 'var(--gold)';
-      } else {
-        fileNameSpan.textContent = "No file chosen";
-        fileNameSpan.style.color = 'var(--muted)';
-        wrapper.style.borderColor = 'rgba(255, 255, 255, 0.1)';
       }
-    });
+    } else if (fileNameSpan) {
+      fileNameSpan.textContent = "No file chosen";
+      fileNameSpan.style.color = 'var(--muted)';
+      wrapper.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+    }
   });
 
   const closeModal = document.getElementById('closeModal');
@@ -1254,20 +1269,16 @@
   // Restore on load
   document.addEventListener('DOMContentLoaded', restoreFormData);
 
-  // Save on every input/change
-  formFieldIds.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener('input', saveFormData);
-      el.addEventListener('change', saveFormData);
-    }
-  });
-
-  const regReferralInput = document.getElementById('regReferral');
-  if (regReferralInput) {
-    regReferralInput.addEventListener('input', updateDelegatePaymentUI);
-    regReferralInput.addEventListener('change', updateDelegatePaymentUI);
-  }
+  // Document-level draft persistence & referral listener (never lost across client-side navigation)
+  const formFieldIdSet = new Set(formFieldIds);
+  const handleRegFieldEvent = (ev) => {
+    const id = ev?.target?.id;
+    if (!id) return;
+    if (formFieldIdSet.has(id)) saveFormData();
+    if (id === 'regReferral') updateDelegatePaymentUI();
+  };
+  document.addEventListener('input', handleRegFieldEvent);
+  document.addEventListener('change', handleRegFieldEvent);
 
   function openRegistration() {
     if (typeof window.__resolveIsAuthenticated !== 'function' || !window.__resolveIsAuthenticated()) {
@@ -1307,9 +1318,11 @@
   }
 
   function copyUPI() {
-    const upi = document.getElementById('upiID').innerText;
+    const upi = document.getElementById('upiID')?.innerText;
+    if (!upi) return;
     navigator.clipboard.writeText(upi).then(() => {
       const btn = document.querySelector('#regModal .copy-btn');
+      if (!btn) return;
       const original = btn.innerHTML;
       btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
       setTimeout(() => btn.innerHTML = original, 2000);
@@ -1323,6 +1336,11 @@
     const currentStepNum = currentActiveStep ? (parseInt(currentActiveStep.id.replace('step', ''), 10) || 1) : 1;
 
     if (stepNum > currentStepNum && currentActiveStep) {
+      if (currentStepNum === 2) {
+        updatePortfolioOptions(1);
+        updatePortfolioOptions(2);
+        updatePortfolioOptions(3);
+      }
       const inputs = currentActiveStep.querySelectorAll('input[required], select[required], textarea[required]');
       let isValid = true;
       let firstInvalid = null;
@@ -1336,6 +1354,9 @@
 
         if (!input.value.trim()) {
           inputLineValid = false;
+        } else if (isDobField && Number(String(input.value).split('-')[0]) > 2016) {
+          inputLineValid = false;
+          errMsg = "Please select your actual birth year in Date of Birth.";
         } else if (input.id === 'regPhone' || input.id === 'regEmergencyPhone') {
           const digits = input.value.replace(/\D/g, '').slice(-10);
           const phoneRegex = /^[6-9][0-9]{9}$/;
@@ -1362,11 +1383,11 @@
 
       if (currentStepNum === 2) {
         for (let i = 1; i <= 3; i++) {
-          const comm = document.getElementById(`pref${i}_committee`).value;
+          const comm = document.getElementById(`pref${i}_committee`)?.value;
           if (comm && comm !== 'IP') {
             const p1 = document.getElementById(`pref${i}_port1`);
             const p2 = document.getElementById(`pref${i}_port2`);
-            if (p1.value.trim().toLowerCase() === p2.value.trim().toLowerCase() && p1.value.trim() !== "") {
+            if (p1 && p2 && p1.value.trim().toLowerCase() === p2.value.trim().toLowerCase() && p1.value.trim() !== "") {
               showError(p1, "Portfolios must be unique.");
               showError(p2, "Portfolios must be unique.");
               isValid = false;
@@ -1380,6 +1401,7 @@
         if (firstInvalid && firstInvalid.scrollIntoView) {
           firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
+        showCustomAlert("Please complete the highlighted required fields before continuing.", "warning", 5000);
         return;
       }
     }
@@ -1431,17 +1453,14 @@
   }
 
   function updatePortfolioOptions(prefNum) {
-    const committee = document.getElementById(`pref${prefNum}_committee`).value;
+    const selectEl = document.getElementById(`pref${prefNum}_committee`);
     const container = document.getElementById(`pref${prefNum}_container`);
     const portfolioDiv = document.getElementById(`pref${prefNum}_portfolios`);
     const roleSelect = document.getElementById(`pref${prefNum}_role`);
+    if (!selectEl) return;
 
-    // Show the container once a committee is selected
-    if (committee) {
-      container.style.display = 'block';
-    } else {
-      container.style.display = 'none';
-    }
+    const committee = selectEl.value;
+    if (container) container.style.display = committee ? 'block' : 'none';
 
     if (committee === 'IP') {
       if (portfolioDiv) {
@@ -1454,12 +1473,16 @@
         roleSelect.style.display = 'block';
         roleSelect.required = true;
       }
-    } else {
+    } else if (committee) {
       if (portfolioDiv) {
         portfolioDiv.style.display = 'grid';
         portfolioDiv.querySelectorAll('input').forEach(input => {
           input.required = true;
-          input.placeholder = input.id.includes('port1') ? "Country Preference 1" : "Country Preference 2";
+          const isFirst = input.id.includes('port1');
+          if (committee === 'IFI') input.placeholder = isFirst ? 'Film Personality / Role 1' : 'Film Personality / Role 2';
+          else if (committee === 'Marvel') input.placeholder = isFirst ? 'Character Preference 1' : 'Character Preference 2';
+          else if (committee === 'Lok Sabha') input.placeholder = isFirst ? 'MP / Portfolio Preference 1' : 'MP / Portfolio Preference 2';
+          else input.placeholder = isFirst ? 'Country Preference 1' : 'Country Preference 2';
         });
       }
       if (roleSelect) {
@@ -1473,7 +1496,7 @@
       document.getElementById('pref1_committee'),
       document.getElementById('pref2_committee'),
       document.getElementById('pref3_committee')
-    ];
+    ].filter(Boolean);
 
     const selectedValues = allSelects.map(s => s.value).filter(v => v !== "");
 
@@ -2039,10 +2062,10 @@
           input.style.borderBottomColor = '';
         }
 
-        // Phone specific validation
+        // Phone specific validation (allows +91 / 0 autofill)
         if (input.type === 'tel') {
-          const phoneVal = input.value.trim();
-          const phoneRegex = /^[1-9][0-9]{9}$/;
+          const phoneVal = normalizeTenDigitPhone(input.value);
+          const phoneRegex = /^[6-9][0-9]{9}$/;
           if (!phoneRegex.test(phoneVal)) {
             input.style.borderBottomColor = '#ff4444';
             isValid = false;
@@ -2050,17 +2073,21 @@
         }
       });
 
-      // Special check for Step 1: Minimum Size (15 delegates)
+      // Special check for Step 1: Minimum Size (8 delegates)
       if (currentStepNum === 1) {
-        const size = parseInt(document.getElementById('delSize').value);
-        if (isNaN(size) || size < 15) {
-          showCustomAlert('Minimum delegation size is 15 delegates.', 'warning');
-          document.getElementById('delSize').style.borderBottomColor = '#ff4444';
+        const size = parseInt(document.getElementById('delSize')?.value, 10);
+        if (isNaN(size) || size < 8) {
+          showCustomAlert('Minimum delegation size is 8 delegates.', 'warning');
+          const sizeEl = document.getElementById('delSize');
+          if (sizeEl) sizeEl.style.borderBottomColor = '#ff4444';
           isValid = false;
         }
       }
 
-      if (!isValid) return;
+      if (!isValid) {
+        showCustomAlert('Please complete all highlighted required fields before continuing.', 'warning', 5000);
+        return;
+      }
     }
 
     document.querySelectorAll('#delModal .form-step').forEach(step => step.classList.remove('active'));
@@ -2071,14 +2098,14 @@
     if (delSub) {
       const stepMap = {
         1: 'Step 1 of 3 · Institutional Details',
-        2: 'Step 2 of 3 · Delegation Roster',
+        2: 'Step 2 of 3 · Delegation List',
         3: 'Step 3 of 3 · Delegation Payment'
       };
       delSub.textContent = stepMap[stepNum] || `Step ${stepNum} of 3`;
     }
 
     if (stepNum === 3) {
-      const size = parseInt(document.getElementById('delSize').value) || 15;
+      const size = parseInt(document.getElementById('delSize')?.value, 10) || 8;
       const display = document.getElementById('delTotalPriceDisplay');
       if (display) display.innerText = `Custom Quote (${size} Delegates)`;
     }
@@ -2353,23 +2380,38 @@
 
   function nextOcStep(stepNum) {
     const currentStep = document.querySelector('#ocModal .form-step.active');
-    const currentStepNum = parseInt(currentStep.id.replace('ocStep', ''));
+    if (!currentStep) return;
+    const currentStepNum = parseInt(currentStep.id.replace('ocStep', ''), 10) || 1;
 
     if (stepNum > currentStepNum) {
       const inputs = currentStep.querySelectorAll('input[required], select[required], textarea[required]');
       let isValid = true;
+      let firstInvalid = null;
       inputs.forEach(input => {
+        const isDobField = input.id === 'ocDob';
         if (!input.value.trim()) {
           showError(input, "This field is required.");
           isValid = false;
-        } else if (input.id === 'ocPhone' && (input.value.length !== 10 || isNaN(input.value))) {
-          showError(input, "Phone number must be exactly 10 digits.");
+          if (!firstInvalid) firstInvalid = isDobField ? (document.getElementById('ocDobMount') || input) : input;
+        } else if (isDobField && Number(String(input.value).split('-')[0]) > 2016) {
+          showError(input, "Please select your actual birth year in Date of Birth.");
           isValid = false;
+          if (!firstInvalid) firstInvalid = document.getElementById('ocDobMount') || input;
+        } else if (input.id === 'ocPhone' && !/^[6-9][0-9]{9}$/.test(normalizeTenDigitPhone(input.value))) {
+          showError(input, "Enter a valid 10-digit Indian mobile number.");
+          isValid = false;
+          if (!firstInvalid) firstInvalid = input;
         } else {
           clearError(input);
         }
       });
-      if (!isValid) return;
+      if (!isValid) {
+        if (firstInvalid && firstInvalid.scrollIntoView) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        showCustomAlert("Please complete all highlighted required fields.", "warning", 5000);
+        return;
+      }
     }
 
     if (stepNum === 2) {
@@ -2417,9 +2459,11 @@
   }
 
   function copyOcUPI() {
-    const upiID = document.getElementById('ocUpiID').innerText;
+    const upiID = document.getElementById('ocUpiID')?.innerText;
+    if (!upiID) return;
     navigator.clipboard.writeText(upiID).then(() => {
       const btn = document.querySelector('#ocModal .copy-btn');
+      if (!btn) return;
       const original = btn.innerHTML;
       btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
       setTimeout(() => btn.innerHTML = original, 2000);
@@ -2498,7 +2542,7 @@
       }
 
       showCustomAlert('Application submitted successfully! We will review your application soon.', 'success', 6000);
-      ocRegForm.reset();
+      formEl.reset();
       clearOcFormData();
       closeOcRegistration();
     } catch (err) {
@@ -2514,7 +2558,8 @@
 
   // Handle outside click for OC Modal
   window.addEventListener('click', (e) => {
-    if (e.target === ocModal) closeOcRegistration();
+    const liveOc = document.getElementById('ocModal');
+    if (liveOc && e.target === liveOc) closeOcRegistration();
   });
 
   // NAV SCROLL
@@ -2993,7 +3038,7 @@
       }
       const ebTicketId = apiJson.appId || `RM-EB-${Math.floor(1000 + Math.random() * 9000)}`;
       clearEbFormData();
-      ebRegForm.reset();
+      formEl.reset();
       nextEbStep(1);
       closeEbRegistration();
       if (typeof window.showPaymentReceiptModal === 'function') {
@@ -3021,11 +3066,12 @@
     }
   });
 
-  // Handle outside click for EB Modal
+  // Handle outside click for EB / Socials Modal
   window.addEventListener('click', (e) => {
-    if (e.target === ebModal) closeEbRegistration();
+    const liveEb = document.getElementById('ebModal');
+    if (liveEb && e.target === liveEb) closeEbRegistration();
     const socialsModal = document.getElementById('socialsModal');
-    if (e.target === socialsModal) closeSocialsRegistration();
+    if (socialsModal && e.target === socialsModal) closeSocialsRegistration();
   });
 
   // --- SOCIALS PASS REGISTRATION LOGIC ---
@@ -3166,7 +3212,7 @@
 
         const socialsTicketId = apiJson.regId || `RM-SOC-${Math.floor(1000 + Math.random() * 9000)}`;
         clearSocialsFormData();
-        socialsRegForm.reset();
+        e.target.reset();
         nextSocialsStep(1);
         closeSocialsRegistration();
 
