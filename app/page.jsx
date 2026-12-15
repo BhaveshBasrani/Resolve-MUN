@@ -1310,6 +1310,12 @@ export default function Home() {
       window.autofillAllKnownFields = autofillAllKnownFields;
 
 
+      // Pre-seed window.__siteSettings with defaults immediately so direct links (?open=socials)
+      // never race against the async Supabase fetch and falsely read undefined as closed.
+      if (!window.__siteSettings) {
+        window.__siteSettings = { ...DEFAULT_SITE_SETTINGS };
+      }
+
       // Sync live siteSettings to window.__siteSettings and update modal UI & greyed-out cards
       const applyLiveSettingsToDOM = (settings) => {
         if (!settings) return;
@@ -1476,7 +1482,7 @@ export default function Home() {
           return;
         }
 
-        const s = window.__siteSettings || {};
+        const s = window.__siteSettings || DEFAULT_SITE_SETTINGS;
         if (s.registrationsOpen === false) {
           if (window.showCustomAlert) {
             window.showCustomAlert("Registrations for Resolve MUN 2.0 are currently paused.", "info");
@@ -1490,7 +1496,7 @@ export default function Home() {
           oc: s.ocOpen !== false,
           secretariat: s.secretariatOpen !== false,
           eb: Boolean(s.ebOpen),
-          socials: Boolean(s.socialsOpen),
+          socials: s.socialsOpen !== false,
         };
 
         if (openCheck[type] === false) {

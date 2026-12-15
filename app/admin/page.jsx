@@ -478,7 +478,7 @@ export default function SuperAdminPage() {
     delegationOpen: true,
     ocOpen: true,
     ebOpen: false,
-    socialsOpen: false,
+    socialsOpen: true,
     secretariatOpen: false,
     roundName: "Round 1",
     delegateFee: "2670",

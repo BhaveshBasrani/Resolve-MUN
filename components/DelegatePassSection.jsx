@@ -218,7 +218,7 @@ export default function DelegatePassSection() {
       case "eb":
         return Boolean(siteSettings.ebOpen);
       case "socials":
-        return Boolean(siteSettings.socialsOpen);
+        return siteSettings.socialsOpen !== false;
       case "secretariat":
         return siteSettings.secretariatOpen !== false;
       default:
