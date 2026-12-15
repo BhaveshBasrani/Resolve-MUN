@@ -159,7 +159,7 @@ export const homeHtml = `
         <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div>
             <label for="regPhone">Delegate Contact Number (WhatsApp) <span style="color:#f87171;">*</span></label>
-            <input type="tel" id="regPhone" name="phone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="10" pattern="[0-9]{10}" title="Please enter a valid 10-digit phone number">
+            <input type="tel" id="regPhone" name="phone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="16" title="Please enter a valid 10-digit phone number">
           </div>
           <div>
             <label for="regEmail">Email ID <span style="color:#f87171;">*</span></label>
@@ -174,7 +174,7 @@ export const homeHtml = `
           </div>
           <div>
             <label for="regEmergencyPhone">Parent / Emergency Number <span style="color:#f87171;">*</span></label>
-            <input type="tel" id="regEmergencyPhone" name="emergencyPhone" placeholder="Must differ from delegate number" required data-required="true" minlength="10" maxlength="10" pattern="[0-9]{10}" title="Enter a 10-digit parent/emergency phone number different from your own">
+            <input type="tel" id="regEmergencyPhone" name="emergencyPhone" placeholder="Must differ from delegate number" required data-required="true" minlength="10" maxlength="16" title="Enter a 10-digit parent/emergency phone number different from your own">
             <span id="regEmergencyPhoneError" style="display:none; color:#ef4444; font-size:11px; margin-top:4px; line-height:1.35;">Parent / Emergency number cannot be the same as the delegate&apos;s number.</span>
           </div>
         </div>
@@ -1562,7 +1562,7 @@ export const homeHtml = `
         <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div>
             <label for="ocPhone">Contact Number (WhatsApp) <span style="color:#f87171;">*</span></label>
-            <input type="tel" id="ocPhone" name="phone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="10" pattern="[0-9]{10}" title="Please enter a valid 10-digit phone number">
+            <input type="tel" id="ocPhone" name="phone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="16" title="Please enter a valid 10-digit phone number">
           </div>
           <div>
             <label for="ocEmail">Email ID <span style="color:#f87171;">*</span></label>
@@ -1785,7 +1785,7 @@ export const homeHtml = `
           </div>
           <div>
             <label for="secPhone">Contact Number <span style="color:#f87171;">*</span></label>
-            <input type="tel" id="secPhone" name="phone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="10">
+            <input type="tel" id="secPhone" name="phone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="16">
           </div>
         </div>
 
@@ -1947,7 +1947,7 @@ export const homeHtml = `
         <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div>
             <label for="ebPhone">Contact Number (WhatsApp) <span style="color:#f87171;">*</span></label>
-            <input type="tel" id="ebPhone" placeholder="10-digit mobile number" required data-required="true" autocomplete="tel" minlength="10" maxlength="10" title="Please enter a valid 10-digit phone number">
+            <input type="tel" id="ebPhone" placeholder="10-digit mobile number" required data-required="true" autocomplete="tel" minlength="10" maxlength="16" title="Please enter a valid 10-digit phone number">
           </div>
           <div>
             <label for="ebEmail">Email Address <span style="color:#f87171;">*</span></label>
@@ -2125,7 +2125,7 @@ export const homeHtml = `
         <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div>
             <label for="delAdviserPhone">Head Delegate / Adviser Phone <span style="color:#f87171;">*</span></label>
-            <input type="tel" id="delAdviserPhone" name="adviserPhone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="10" pattern="[0-9]{10}" title="Please enter a valid 10-digit phone number">
+            <input type="tel" id="delAdviserPhone" name="adviserPhone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="16" title="Please enter a valid 10-digit phone number">
           </div>
           <div>
             <label for="delAdviserEmail">Head Delegate / Adviser Email <span style="color:#f87171;">*</span></label>
@@ -2256,7 +2256,7 @@ export const homeHtml = `
         <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div>
             <label for="socialsPhone">Contact Number (WhatsApp) <span style="color:#f87171;">*</span></label>
-            <input type="tel" id="socialsPhone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="10">
+            <input type="tel" id="socialsPhone" placeholder="10-digit mobile number" required data-required="true" minlength="10" maxlength="16">
           </div>
           <div>
             <label for="socialsEmail">Email ID <span style="color:#f87171;">*</span></label>

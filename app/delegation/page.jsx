@@ -206,7 +206,7 @@ export default function DelegationCriteriaPage() {
                   Points Are NOT Averaged
                 </h2>
                 <p className="m-0 text-xs sm:text-sm text-zinc-400 mt-2 leading-relaxed">
-                  We just add up all your awards — we don&apos;t divide by team size. Whoever has the highest total wins Best Overall + ₹15,000, and the next best school / private team takes that category trophy.
+                  We just add up all your awards — we don&apos;t divide by team size. If you top the whole conference, you sweep both your category trophy (Institutional or Private) AND Best Overall Delegation + ₹15,000.
                 </p>
               </div>
 

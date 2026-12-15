@@ -249,14 +249,16 @@
     input.style.borderColor = '#ff3b30';
 
     let errorSpan = input.nextElementSibling;
-    if (!errorSpan || !errorSpan.classList.contains('error-message')) {
+    if (!errorSpan || !errorSpan.classList || !errorSpan.classList.contains('error-message')) {
       errorSpan = document.createElement('span');
       errorSpan.className = 'error-message';
       errorSpan.style.color = '#ff3b30';
       errorSpan.style.fontSize = '12px';
       errorSpan.style.display = 'block';
       errorSpan.style.marginTop = '5px';
-      input.parentNode.insertBefore(errorSpan, input.nextSibling);
+      if (input.parentNode) {
+        input.parentNode.insertBefore(errorSpan, input.nextSibling);
+      }
     }
     errorSpan.innerText = message;
   }
@@ -266,7 +268,7 @@
 
     input.style.borderColor = '';
     const errorSpan = input.nextElementSibling;
-    if (errorSpan && errorSpan.classList.contains('error-message')) {
+    if (errorSpan && errorSpan.classList && errorSpan.classList.contains('error-message')) {
       errorSpan.remove();
     }
   }
@@ -428,11 +430,12 @@
       }
 
       if (/utr/i.test(input.id) || /utr/i.test(input.name) || (/txn|transaction/i.test(input.id) && /utr/i.test(input.placeholder || ''))) {
-        const digits = val.replace(/\D/g, '');
-        if (digits.length !== 12) {
-          showError(input, 'Enter a valid 12-digit UPI UTR.');
+        const cleaned = val.replace(/[^a-zA-Z0-9]/g, '');
+        const isJunk = /^(na|none|nil|null|test|pending|paid|done|upi|utr|0+)$/i.test(cleaned);
+        if (cleaned.length < 6 || isJunk) {
+          showError(input, 'Enter a valid UPI UTR or Transaction ID (at least 6 characters).');
           valid = false;
-          if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-02', msg: `Enter a valid 12-digit UPI UTR in ${fieldLabel}.` };
+          if (!firstError) firstError = { input, step: parentStep, code: 'ERR-VAL-02', msg: `Enter a valid UPI UTR or Transaction ID in ${fieldLabel}.` };
           return;
         }
       }
@@ -749,7 +752,10 @@
     const termsModal = document.getElementById('termsModal');
     if (termsModal) {
       termsModal.classList.remove('active');
-      if (!regModal.classList.contains('active') && !selectionModal.classList.contains('active') && !document.getElementById('commModal').classList.contains('active')) {
+      const liveReg = document.getElementById('regModal');
+      const liveSel = document.getElementById('selectionModal');
+      const liveComm = document.getElementById('commModal');
+      if (!liveReg?.classList.contains('active') && !liveSel?.classList.contains('active') && !liveComm?.classList.contains('active')) {
         document.body.style.overflow = '';
       }
     }
@@ -775,7 +781,8 @@
       return;
     }
     */
-    selectionModal.classList.add('active');
+    const liveSel = document.getElementById('selectionModal');
+    if (liveSel) liveSel.classList.add('active');
     document.body.style.overflow = 'hidden';
   }
 
@@ -885,14 +892,18 @@
     });
 
   function closeCommModal() {
-    document.getElementById('commModal').classList.remove('active');
-    if (!regModal.classList.contains('active') && !selectionModal.classList.contains('active')) {
+    const liveComm = document.getElementById('commModal');
+    if (liveComm) liveComm.classList.remove('active');
+    const liveReg = document.getElementById('regModal');
+    const liveSel = document.getElementById('selectionModal');
+    if (!liveReg?.classList.contains('active') && !liveSel?.classList.contains('active')) {
       document.body.style.overflow = '';
     }
   }
 
   function closeSelection() {
-    selectionModal.classList.remove('active');
+    const liveSel = document.getElementById('selectionModal');
+    if (liveSel) liveSel.classList.remove('active');
     document.body.style.overflow = '';
   }
 
@@ -989,19 +1000,23 @@
   }
 
   window.addEventListener('click', (event) => {
-    if (event.target === selectionModal) closeSelection();
-    if (event.target === regModal) closeRegistration();
+    const liveSel = document.getElementById('selectionModal');
+    const liveReg = document.getElementById('regModal');
     const dModal = document.getElementById('delModal');
     const oModal = document.getElementById('ocModal');
     const eModal = document.getElementById('ebModal');
-    if (event.target === dModal) closeDelRegistration();
-    if (event.target === oModal) closeOcRegistration();
-    if (event.target === eModal) closeEbRegistration();
-    if (event.target === document.getElementById('commModal')) {
-      document.getElementById('commModal').classList.remove('active');
+    const cModal = document.getElementById('commModal');
+    const tModal = document.getElementById('termsModal');
+    if (liveSel && event.target === liveSel) closeSelection();
+    if (liveReg && event.target === liveReg) closeRegistration();
+    if (dModal && event.target === dModal) closeDelRegistration();
+    if (oModal && event.target === oModal) closeOcRegistration();
+    if (eModal && event.target === eModal) closeEbRegistration();
+    if (cModal && event.target === cModal) {
+      cModal.classList.remove('active');
       document.body.style.overflow = '';
     }
-    if (event.target === document.getElementById('termsModal')) {
+    if (tModal && event.target === tModal) {
       closeTermsModal();
     }
   });
@@ -1275,15 +1290,19 @@
       if (typeof window.__applyPendingReferral === 'function') window.__applyPendingReferral();
       updateDelegatePaymentUI();
     } catch (_) { }
-    const subtitle = regModal.querySelector('.modal-subtitle');
-    if (subtitle) subtitle.textContent = 'Step 1 of 3 · Personal Details';
-    regModal.classList.add('active');
-    document.body.style.overflow = 'hidden';
+    const liveRegModal = document.getElementById('regModal');
+    if (liveRegModal) {
+      const subtitle = liveRegModal.querySelector('.modal-subtitle');
+      if (subtitle) subtitle.textContent = 'Step 1 of 3 · Personal Details';
+      liveRegModal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
   }
 
   function closeRegistration() {
     saveFormData();
-    regModal.classList.remove('active');
+    const liveRegModal = document.getElementById('regModal');
+    if (liveRegModal) liveRegModal.classList.remove('active');
     document.body.style.overflow = '';
   }
 
@@ -1299,10 +1318,11 @@
 
   function nextStep(stepNum) {
     const modal = document.getElementById('regModal');
+    if (!modal) return;
     const currentActiveStep = modal.querySelector('.form-step.active');
-    const currentStepNum = parseInt(currentActiveStep.id.replace('step', ''));
+    const currentStepNum = currentActiveStep ? (parseInt(currentActiveStep.id.replace('step', ''), 10) || 1) : 1;
 
-    if (stepNum > currentStepNum) {
+    if (stepNum > currentStepNum && currentActiveStep) {
       const inputs = currentActiveStep.querySelectorAll('input[required], select[required], textarea[required]');
       let isValid = true;
       let firstInvalid = null;
@@ -1581,16 +1601,19 @@
         fileName: fileName,
 
         pref1_committee: document.getElementById("pref1_committee")?.value || "",
-        pref1_country: document.getElementById("pref1_role")?.value ||
-          ((document.getElementById("pref1_port1")?.value || "") + " / " + (document.getElementById("pref1_port2")?.value || "")) || "",
+        pref1_country: (document.getElementById("pref1_committee")?.value === "IP")
+          ? (document.getElementById("pref1_role")?.value || "")
+          : (((document.getElementById("pref1_port1")?.value || "") + " / " + (document.getElementById("pref1_port2")?.value || "")).replace(/^\s*\/\s*$/, "")),
 
         pref2_committee: document.getElementById("pref2_committee")?.value || "",
-        pref2_country: document.getElementById("pref2_role")?.value ||
-          ((document.getElementById("pref2_port1")?.value || "") + " / " + (document.getElementById("pref2_port2")?.value || "")) || "",
+        pref2_country: (document.getElementById("pref2_committee")?.value === "IP")
+          ? (document.getElementById("pref2_role")?.value || "")
+          : (((document.getElementById("pref2_port1")?.value || "") + " / " + (document.getElementById("pref2_port2")?.value || "")).replace(/^\s*\/\s*$/, "")),
 
         pref3_committee: document.getElementById("pref3_committee")?.value || "",
-        pref3_country: document.getElementById("pref3_role")?.value ||
-          ((document.getElementById("pref3_port1")?.value || "") + " / " + (document.getElementById("pref3_port2")?.value || "")) || "",
+        pref3_country: (document.getElementById("pref3_committee")?.value === "IP")
+          ? (document.getElementById("pref3_role")?.value || "")
+          : (((document.getElementById("pref3_port1")?.value || "") + " / " + (document.getElementById("pref3_port2")?.value || "")).replace(/^\s*\/\s*$/, "")),
 
         registration_fee: getDelegateFeeFromReferral(),
         emergency_name: document.getElementById("regEmergencyName")?.value || "",
@@ -2297,7 +2320,8 @@
 
   function closeOcRegistration() {
     saveOcFormData();
-    if (ocModal) ocModal.classList.remove('active');
+    const liveOc = document.getElementById('ocModal');
+    if (liveOc) liveOc.classList.remove('active');
     document.body.style.overflow = '';
   }
 
@@ -2863,16 +2887,18 @@
       return;
     }
     restoreEbFormData();
-    if (ebModal) {
-      ebModal.classList.add('active');
+    const liveEb = document.getElementById('ebModal');
+    if (liveEb) {
+      liveEb.classList.add('active');
       document.body.style.overflow = 'hidden';
     }
   }
 
   function closeEbRegistration() {
     saveEbFormData();
-    if (ebModal) {
-      ebModal.classList.remove('active');
+    const liveEb = document.getElementById('ebModal');
+    if (liveEb) {
+      liveEb.classList.remove('active');
       document.body.style.overflow = '';
     }
   }
@@ -3060,11 +3086,11 @@
         }
         return;
       }
-      s1.classList.remove('active');
-      s2.classList.add('active');
+      if (s1) s1.classList.remove('active');
+      if (s2) s2.classList.add('active');
     } else {
-      s2.classList.remove('active');
-      s1.classList.add('active');
+      if (s2) s2.classList.remove('active');
+      if (s1) s1.classList.add('active');
     }
   }
 
@@ -3078,8 +3104,9 @@
   });
 
   const socialsRegForm = document.getElementById('socialsRegForm');
-  if (socialsRegForm) {
+  if (socialsRegForm && typeof window.handleSocialsSubmit !== 'function') {
     socialsRegForm.addEventListener('submit', async function (e) {
+      if (typeof window.handleSocialsSubmit === 'function') return;
       e.preventDefault();
       const btn = e.target.querySelector('button[type="submit"]');
       const closeBtn = document.getElementById('closeSocialsModal');
