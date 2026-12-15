@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { supabase, resolveFlashSale } from '@/lib/supabase';
 import { getDelegateReferralCode, RES_POINTS_PER_REFERRAL } from '@/lib/referrals';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { sendTransactionalEmail, RESOLVE_CC_EMAIL } from '@/lib/mailer';
@@ -78,19 +78,29 @@ function parseCodesArray(raw) {
 }
 
 async function loadSiteSettingsRow() {
-  if (!supabase) return { baseFee: BASE_DELEGATE_FEE, maxDiscount: DEFAULT_MAX_DISCOUNT, referralCodes: [] };
+  if (!supabase) {
+    const fs = resolveFlashSale();
+    return {
+      baseFee: fs.active && fs.fee ? fs.fee : BASE_DELEGATE_FEE,
+      maxDiscount: DEFAULT_MAX_DISCOUNT,
+      referralCodes: [],
+      flashSale: fs,
+    };
+  }
   try {
     const { data: sysData } = await supabase
       .from('system_settings')
       .select('*')
       .eq('id', 'global')
       .maybeSingle();
-    const baseFee =
+    const flashSale = resolveFlashSale(sysData || {});
+    const regularBaseFee =
       Number(
         sysData?.delegate_fee ??
         sysData?.delegate_base_fee ??
         BASE_DELEGATE_FEE
       ) || BASE_DELEGATE_FEE;
+    const baseFee = flashSale.active && flashSale.fee ? flashSale.fee : regularBaseFee;
     const maxDiscount =
       sysData?.max_discount !== undefined && sysData?.max_discount !== null
         ? Math.max(0, Number(sysData.max_discount))
@@ -101,9 +111,10 @@ async function loadSiteSettingsRow() {
       const k = normalizeCode(c?.code);
       if (k) map.set(k, { ...c, code: k });
     }
-    return { row: sysData || { id: 'global' }, baseFee, maxDiscount, referralCodes: Array.from(map.values()) };
+    return { row: sysData || { id: 'global' }, baseFee, regularBaseFee, maxDiscount, flashSale, referralCodes: Array.from(map.values()) };
   } catch (_) {
-    return { baseFee: BASE_DELEGATE_FEE, maxDiscount: DEFAULT_MAX_DISCOUNT, referralCodes: [] };
+    const fs = resolveFlashSale();
+    return { baseFee: fs.active && fs.fee ? fs.fee : BASE_DELEGATE_FEE, maxDiscount: DEFAULT_MAX_DISCOUNT, flashSale: fs, referralCodes: [] };
   }
 }
 
@@ -547,12 +558,28 @@ export async function GET(request) {
       );
     }
 
-    const { baseFee, maxDiscount, referralCodes: dbCodes } = await loadSiteSettingsRow();
+    const { baseFee, maxDiscount, flashSale, referralCodes: dbCodes } = await loadSiteSettingsRow();
     const allCodes = mergeCodesWithMemory(dbCodes);
 
     // MODE 1: Live Referral Code Validation (?code=RES-0813 or ?code=SEC-BHAVESH or ?code=IRIDAINVITE&track=socials)
     const track = (searchParams.get('track') || '').trim().toLowerCase();
     if (rawCode) {
+      // 24-Hr Flash Sale: disable referral codes for Delegate track only (keep Socials track active)
+      if (track !== 'socials' && flashSale?.disableDelegateReferrals) {
+        return NextResponse.json(
+          {
+            valid: false,
+            disabled: true,
+            flashSaleActive: true,
+            flashSaleEndsAt: flashSale.endsAt,
+            baseFee,
+            maxDiscount: 0,
+            finalFee: baseFee,
+            message: `24-Hr Flash Sale active (₹${baseFee.toLocaleString('en-IN')} flat) — referral codes are paused for Delegate passes.`,
+          },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
       const code = normalizeCode(rawCode);
       if (!code || code.length < 3) {
         return NextResponse.json({ valid: false, message: 'Referral code not recognized', baseFee, maxDiscount, finalFee: track === 'socials' ? 499 : baseFee });

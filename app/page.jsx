@@ -89,6 +89,7 @@ export default function Home() {
           const savedRef = urlRef || refParam || localStorage.getItem('resolve_pending_ref') || '';
           if (!savedRef) return;
           ['regReferral', 'ocReferral', 'socialsReferral'].forEach((id) => {
+            if (id === 'regReferral' && window.__siteSettings?.delegateReferralsDisabled) return;
             const el = document.getElementById(id);
             if (!el) return;
             // Always apply explicit URL ?ref= even over an old draft; otherwise fill if empty
@@ -1377,12 +1378,39 @@ export default function Home() {
           else alert("Venue address copied to clipboard!");
         };
 
+        const flashSaleActive = Boolean(settings.flashSaleActive);
+        const delegateRefsDisabled = Boolean(settings.delegateReferralsDisabled);
+        const regularFee = Number(settings.regularDelegateFee || 2670);
+
+        const regRefInput = document.getElementById("regReferral");
+        const regRefFeedback = document.getElementById("referralFeedback");
+        if (regRefInput) {
+          if (delegateRefsDisabled) {
+            regRefInput.value = "";
+            regRefInput.disabled = true;
+            regRefInput.placeholder = `Paused during 24-Hr Flash Sale (₹${delFee.toLocaleString("en-IN")} flat)`;
+            regRefInput.style.opacity = "0.55";
+            regRefInput.style.cursor = "not-allowed";
+            if (regRefFeedback) {
+              regRefFeedback.innerText = `⚡ 24-Hr Flash Sale active — flat ₹${delFee.toLocaleString("en-IN")} (was ₹${regularFee.toLocaleString("en-IN")}). Referral codes are paused for Delegate passes for 24 hrs.`;
+              regRefFeedback.style.color = "#fbbf24";
+            }
+          } else {
+            regRefInput.disabled = false;
+            regRefInput.placeholder = "e.g. RES-123";
+            regRefInput.style.opacity = "";
+            regRefInput.style.cursor = "";
+          }
+        }
+
         const regFeeEl = document.getElementById("regFeeDisplay");
-        if (regFeeEl && !document.getElementById("regReferral")?.value?.trim()) {
-          regFeeEl.innerText = `Registration Fee: ₹${delFee.toLocaleString("en-IN")}`;
+        if (regFeeEl && (delegateRefsDisabled || !document.getElementById("regReferral")?.value?.trim())) {
+          regFeeEl.innerText = flashSaleActive
+            ? `Registration Fee: ₹${delFee.toLocaleString("en-IN")} (24-Hr Flash Sale · was ₹${regularFee.toLocaleString("en-IN")})`
+            : `Registration Fee: ₹${delFee.toLocaleString("en-IN")}`;
         }
         const scanLbl = document.getElementById("paymentQRScanLabel");
-        if (scanLbl && !document.getElementById("regReferral")?.value?.trim()) {
+        if (scanLbl && (delegateRefsDisabled || !document.getElementById("regReferral")?.value?.trim())) {
           scanLbl.innerText = `SCAN & PAY ₹${delFee.toLocaleString("en-IN")}`;
         }
         const badgeDel = document.getElementById("pathwayBadgeDelegate");
@@ -2084,8 +2112,9 @@ export default function Home() {
       let referralLookupTimer = null;
 
       window.__resolveGetDelegateFee = function () {
-        const val = normalizeReferral(document.getElementById("regReferral")?.value);
         const baseFee = Number(window.__siteSettings?.delegateFee || 2670);
+        if (window.__siteSettings?.delegateReferralsDisabled) return baseFee;
+        const val = normalizeReferral(document.getElementById("regReferral")?.value);
         const maxDiscount =
           window.__siteSettings?.maxDiscount !== undefined && window.__siteSettings?.maxDiscount !== null
             ? Math.max(0, Number(window.__siteSettings.maxDiscount))
@@ -2142,13 +2171,29 @@ export default function Home() {
 
       window.__resolveUpdateDelegatePaymentUI = function () {
         const baseFee = Number(window.__siteSettings?.delegateFee || 2670);
+        const regularFee = Number(window.__siteSettings?.regularDelegateFee || 2670);
         const maxDiscount =
           window.__siteSettings?.maxDiscount !== undefined && window.__siteSettings?.maxDiscount !== null
             ? Math.max(0, Number(window.__siteSettings.maxDiscount))
             : 300;
         const minAllowedFee = Math.max(0, baseFee - maxDiscount);
-        const referralVal = normalizeReferral(document.getElementById("regReferral")?.value);
+        const refInput = document.getElementById("regReferral");
         const feedbackEl = document.getElementById("referralFeedback");
+
+        if (window.__siteSettings?.delegateReferralsDisabled) {
+          if (refInput) {
+            refInput.value = "";
+            refInput.disabled = true;
+          }
+          applyFeeToPaymentControls(baseFee, `24-Hr Flash Sale · was ₹${regularFee.toLocaleString("en-IN")}`);
+          if (feedbackEl) {
+            feedbackEl.innerText = `⚡ 24-Hr Flash Sale active — flat ₹${baseFee.toLocaleString("en-IN")} (was ₹${regularFee.toLocaleString("en-IN")}). Referral codes are paused for Delegate passes for 24 hrs.`;
+            feedbackEl.style.color = "#fbbf24";
+          }
+          return;
+        }
+
+        const referralVal = normalizeReferral(refInput?.value);
 
         if (!referralVal) {
           applyFeeToPaymentControls(baseFee);

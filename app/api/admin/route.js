@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase, DEFAULT_SITE_SETTINGS, DEFAULT_COMMITTEE_CAPACITIES, normalizeSettings } from '@/lib/supabase';
+import { supabase, DEFAULT_SITE_SETTINGS, DEFAULT_COMMITTEE_CAPACITIES, normalizeSettings, resolveFlashSale } from '@/lib/supabase';
 import { buildResolveEmailHtml } from '@/lib/emailTemplates';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { sendTransactionalEmail, notifyReferralCodeUsed, getEmailQuotaStats, RESOLVE_CC_EMAIL } from '@/lib/mailer';
@@ -884,12 +884,13 @@ export async function POST(request) {
 
     // 0c. PUBLIC REGISTRATION SUBMISSION: SUBMIT_DELEGATE
     if (action === 'SUBMIT_DELEGATE' || action === 'DELEGATE_REGISTRATION') {
-      // Server-side registration gate: block submissions if registrations or delegate track are closed
+      // Server-side registration gate + 24-Hr Flash Sale enforcement
+      let liveFlashSale = resolveFlashSale();
       if (supabase && !body.adminOverride) {
         try {
           const { data: liveCfg } = await supabase
             .from('system_settings')
-            .select('registrations_open, delegate_open')
+            .select('registrations_open, delegate_open, flash_sale, committee_documents')
             .eq('id', 'global')
             .maybeSingle();
           if (liveCfg && (liveCfg.registrations_open === false || liveCfg.delegate_open === false)) {
@@ -898,6 +899,7 @@ export async function POST(request) {
               { status: 403 }
             );
           }
+          if (liveCfg) liveFlashSale = resolveFlashSale(liveCfg);
         } catch (_) {}
       }
 
@@ -920,7 +922,14 @@ export async function POST(request) {
       const grade = body.grade || '11';
       const utr = (body.payment_utr || body.paymentUTR || body.txnID || 'PENDING').trim();
       const screenshot = (body.payment_screenshot_url || body.payment_screenshot_link || body.paymentScreenshotBase64 || body.screenshotBase64 || '').trim();
-      const fee = parseFloat(body.registration_fee) || 2670;
+      const flashSaleEnforced = !body.adminOverride && liveFlashSale?.active;
+      const fee = flashSaleEnforced && liveFlashSale.fee
+        ? Number(liveFlashSale.fee)
+        : (parseFloat(body.registration_fee) || 2670);
+      const resolvedDelegateReferral =
+        flashSaleEnforced && liveFlashSale.disableDelegateReferrals
+          ? ''
+          : String(body.referral || body.referralCode || '').trim().toUpperCase();
       const qrToken = `RESOLVE26:DELEGATE:${generatedId}:${cleanEmail}`;
 
       let finalScreenshotUrl = screenshot.startsWith('http') ? screenshot : '';
@@ -1028,7 +1037,7 @@ export async function POST(request) {
             transport: body.transport || 'No',
             experience: body.experience || '',
             dob: resolvedDob,
-            referral: String(body.referral || body.referralCode || '').trim().toUpperCase(),
+            referral: resolvedDelegateReferral,
             emergency_name: emergencyName,
             emergency_phone: emergencyPhone,
             updated_at: new Date().toISOString(),

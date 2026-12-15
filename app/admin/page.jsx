@@ -1504,38 +1504,63 @@ export default function SuperAdminPage() {
     [registrations, socialsPasses, delegations, abandonedLeads, ocApplications, secApplications, ebApplications, transferRequests, secretariatRoster, siteUsers]
   );
 
-  // Real Daily Registration & Verification Intake Chart (grouped by actual submission dates)
+  // Real Daily Delegates Intake Chart (actual delegates per IST calendar day, last 14 days)
+  const dailyDelsChartConfig = useMemo(
+    () => ({
+      dels: { label: "Delegates / Day", color: "#ffffff" },
+      verified: { label: "Verified / Day", color: "rgba(255, 255, 255, 0.45)" },
+    }),
+    []
+  );
+
   const dynamicChartData = useMemo(() => {
-    const allEntries = [...registrations, ...socialsPasses];
-    if (!allEntries.length) {
-      return [{ week: "Today", opened: 0, completed: 0 }];
-    }
+    const resolveDels = registrations.filter((d) => !isLumenDelegate(d));
+    const toIstDayKey = (ms) => {
+      const dt = new Date(ms);
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(dt);
+      const y = parts.find((p) => p.type === "year")?.value || "2026";
+      const m = parts.find((p) => p.type === "month")?.value || "12";
+      const d = parts.find((p) => p.type === "day")?.value || "01";
+      return `${y}-${m}-${d}`;
+    };
+
     const dayMap = new Map();
-    allEntries.forEach((r) => {
+    resolveDels.forEach((r) => {
       const ms = parseDateMs(r.timestamp);
-      const dt = ms ? new Date(ms) : new Date();
-      const isoDay = dt.toISOString().slice(0, 10);
+      const isoDay = toIstDayKey(ms || Date.now());
       if (!dayMap.has(isoDay)) {
-        dayMap.set(isoDay, { isoDay, total: 0, verified: 0 });
+        dayMap.set(isoDay, { dels: 0, verified: 0 });
       }
       const bucket = dayMap.get(isoDay);
-      bucket.total += 1;
+      bucket.dels += 1;
       if (r.paymentStatus === "VERIFIED") bucket.verified += 1;
     });
-    const sortedDays = Array.from(dayMap.values()).sort((a, b) => a.isoDay.localeCompare(b.isoDay));
-    let cumTotal = 0;
-    let cumVerified = 0;
-    const series = sortedDays.map((d) => {
-      cumTotal += d.total;
-      cumVerified += d.verified;
-      const label = new Date(`${d.isoDay}T00:00:00Z`).toLocaleDateString("en-IN", {
+
+    // Build continuous last 14 IST calendar days (including 0-delegate days so dips are visible)
+    const now = Date.now();
+    const series = [];
+    for (let offset = 13; offset >= 0; offset--) {
+      const dayMs = now - offset * 24 * 60 * 60 * 1000;
+      const isoDay = toIstDayKey(dayMs);
+      const bucket = dayMap.get(isoDay) || { dels: 0, verified: 0 };
+      const label = new Date(`${isoDay}T12:00:00+05:30`).toLocaleDateString("en-IN", {
         day: "numeric",
         month: "short",
       });
-      return { week: label, opened: cumTotal, completed: cumVerified };
-    });
-    return series.slice(-14);
-  }, [registrations, socialsPasses]);
+      series.push({
+        day: label,
+        isoDay,
+        dels: bucket.dels,
+        verified: bucket.verified,
+      });
+    }
+    return series;
+  }, [registrations]);
 
   // Overview Command Metrics (100% Real Live Financials, Headcount, Demand & Transport)
   const overviewMetrics = useMemo(() => {
@@ -2234,16 +2259,22 @@ export default function SuperAdminPage() {
                 );
               })()}
 
-              {/* Real Daily Cumulative Intake Chart */}
+              {/* Real Daily Delegates Intake Chart (Per-Day Velocity, Last 14 Days IST) */}
               <Card>
                 <CardHeader>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <CardTitle className="text-base font-semibold">
-                        Daily Registration &amp; Verification Growth
+                        Daily Delegate Registrations
                       </CardTitle>
                       <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                        Actual cumulative registrations vs verified passes by date (last 14 active days)
+                        {(() => {
+                          const todayCount = dynamicChartData[dynamicChartData.length - 1]?.dels || 0;
+                          const last7 = dynamicChartData.slice(-7);
+                          const avg7 = (last7.reduce((a, b) => a + b.dels, 0) / Math.max(1, last7.length)).toFixed(1);
+                          const peak = Math.max(0, ...dynamicChartData.map((d) => d.dels));
+                          return `Resolve delegates per day (last 14 days IST) · Today: ${todayCount} · 7-day avg: ${avg7}/day · Peak: ${peak}`;
+                        })()}
                       </CardDescription>
                     </div>
                     <Button
@@ -2258,7 +2289,7 @@ export default function SuperAdminPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <ChartContainer config={app1ChartConfig} className="h-64 w-full">
+                  <ChartContainer config={dailyDelsChartConfig} className="h-64 w-full">
                     <AreaChart
                       data={dynamicChartData}
                       margin={{ left: 4, right: 4, top: 8 }}
@@ -2266,34 +2297,36 @@ export default function SuperAdminPage() {
                     >
                       <defs>
                         <linearGradient id="app1Completed" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#ffffff" stopOpacity={0.25} />
+                          <stop offset="0%" stopColor="#ffffff" stopOpacity={0.28} />
                           <stop offset="100%" stopColor="#ffffff" stopOpacity={0.01} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid vertical={false} strokeDasharray="3 3" />
                       <XAxis
-                        dataKey="week"
+                        dataKey="day"
                         tickLine={false}
                         axisLine={false}
                         tickMargin={8}
                       />
-                      <YAxis tickLine={false} axisLine={false} width={32} />
+                      <YAxis tickLine={false} axisLine={false} width={32} allowDecimals={false} />
                       <ChartTooltip content={<ChartTooltipContent />} />
                       <ChartLegend content={<ChartLegendContent />} />
                       <Area
-                        dataKey="opened"
-                        type="monotone"
-                        stroke="rgba(255, 255, 255, 0.4)"
-                        strokeDasharray="4 4"
-                        fill="none"
-                        strokeWidth={2}
-                      />
-                      <Area
-                        dataKey="completed"
+                        dataKey="dels"
                         type="monotone"
                         stroke="#ffffff"
                         fill="url(#app1Completed)"
                         strokeWidth={2}
+                        dot={{ r: 3, fill: "#ffffff", strokeWidth: 0 }}
+                        activeDot={{ r: 5, fill: "#ffffff" }}
+                      />
+                      <Area
+                        dataKey="verified"
+                        type="monotone"
+                        stroke="rgba(255, 255, 255, 0.45)"
+                        strokeDasharray="4 4"
+                        fill="none"
+                        strokeWidth={1.5}
                       />
                     </AreaChart>
                   </ChartContainer>

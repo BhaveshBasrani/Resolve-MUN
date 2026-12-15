@@ -1264,8 +1264,13 @@
       const urlRef = (new URLSearchParams(window.location.search).get('ref') || new URLSearchParams(window.location.search).get('referral') || '').trim().toUpperCase();
       const pendingRef = urlRef || (localStorage.getItem('resolve_pending_ref') || '').trim().toUpperCase();
       const refEl = document.getElementById('regReferral');
-      if (refEl && pendingRef && (urlRef || !refEl.value)) {
-        refEl.value = pendingRef;
+      if (refEl) {
+        if (window.__siteSettings && window.__siteSettings.delegateReferralsDisabled) {
+          refEl.value = '';
+          refEl.disabled = true;
+        } else if (pendingRef && (urlRef || !refEl.value)) {
+          refEl.value = pendingRef;
+        }
       }
       if (typeof window.__applyPendingReferral === 'function') window.__applyPendingReferral();
       updateDelegatePaymentUI();
@@ -1590,7 +1595,7 @@
         registration_fee: getDelegateFeeFromReferral(),
         emergency_name: document.getElementById("regEmergencyName")?.value || "",
         emergency_phone: document.getElementById("regEmergencyPhone")?.value || "",
-        referral: document.getElementById("regReferral")?.value || ""
+        referral: (window.__siteSettings && window.__siteSettings.delegateReferralsDisabled) ? "" : (document.getElementById("regReferral")?.value || "")
       };
 
       let submitRes = null;
