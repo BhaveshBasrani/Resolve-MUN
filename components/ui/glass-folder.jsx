@@ -128,7 +128,7 @@ function makeFbm(seed) {
 export function createArtJob(width, height, recipe, seed) {
   const w = Math.max(1, Math.round(width));
   const h = Math.max(1, Math.round(height));
-  const colors = recipe.colors && recipe.colors.length >= 2 ? recipe.colors : ["#111111", "#eeeeee"];
+  const colors = recipe.colors.length >= 2 ? recipe.colors : ["#111111", "#eeeeee"];
   const stops = colors.map((c, i) => ({ t: i / (colors.length - 1), c: hexToRgb(c) }));
   const scale = recipe.scale ?? 0.7;
   const warp = recipe.warp ?? 3;
@@ -143,7 +143,6 @@ export function createArtJob(width, height, recipe, seed) {
   const ca = Math.cos(angle);
   const sa = Math.sin(angle);
   const m = Math.min(w, h);
-
   const gw = Math.ceil(w / 2) + 3;
   const gh = Math.ceil(h / 2) + 3;
   const G = new Float32Array(gw * gh);
@@ -178,10 +177,10 @@ export function createArtJob(width, height, recipe, seed) {
     const cr = (a, b, c, d) => (-a + 9 * b + 9 * c - d) / 16;
     const T = new Float32Array(w * gh);
     for (let gy = 0; gy < gh; gy++) {
-      const r = gy * gw;
+      const rIdx = gy * gw;
       for (let x = 0; x < w; x++) {
         const c = (x >> 1) + 1;
-        T[gy * w + x] = x & 1 ? cr(G[r + c - 1], G[r + c], G[r + c + 1], G[r + c + 2]) : G[r + c];
+        T[gy * w + x] = x & 1 ? cr(G[rIdx + c - 1], G[rIdx + c], G[rIdx + c + 1], G[rIdx + c + 2]) : G[rIdx + c];
       }
     }
     for (let y = 0; y < h; y++) {
@@ -203,8 +202,8 @@ export function createArtJob(width, height, recipe, seed) {
     const stride = Math.max(1, Math.floor(F.length / 4096));
     for (let i = 0; i < F.length; i += stride) sample.push(F[i]);
     sample.sort((a, b) => a - b);
-    const lo = sample[Math.floor(sample.length * 0.02)] || 0;
-    const hi = sample[Math.floor(sample.length * 0.98)] || 1;
+    const lo = sample[Math.floor(sample.length * 0.02)];
+    const hi = sample[Math.floor(sample.length * 0.98)];
     const k = 1 / (hi - lo || 1);
     const lx = -0.55;
     const ly = -0.65;
@@ -254,7 +253,7 @@ export function fanSlot(index, count) {
   return count <= 1 ? 0 : (index / (count - 1)) * 2 - 1;
 }
 
-const recipeOf = (art) => (typeof art === "string" ? ART_PRESETS[art] || ART_PRESETS.aurora : art);
+const recipeOf = (art) => (typeof art === "string" ? ART_PRESETS[art] : art);
 
 const artCache = new Map();
 const queue = [];
@@ -264,10 +263,10 @@ function pump() {
   if (pumping) return;
   pumping = true;
   const tick = () => {
-    const until = performance.now() + 7;
+    const until = performance.now() + 3.5;
     while (queue.length && performance.now() < until) {
       const head = queue[0];
-      if (head.job.step(4)) {
+      if (head.job.step(3)) {
         queue.shift();
         const c = document.createElement("canvas");
         c.width = head.job.width;
@@ -302,22 +301,42 @@ function ArtCanvas({ art, seed, w, h, density, priority, className }) {
   const [ready, setReady] = React.useState(false);
   const recipe = recipeOf(art);
   const key = JSON.stringify(recipe);
-  const pw = Math.round(w * density);
-  const ph = Math.round(h * density);
+  // Render procedural noise at 0.65x scale (visually identical behind frosted glass, 2.4x faster & zero scroll stutter)
+  const scaleFactor = 0.65;
+  const pw = Math.max(32, Math.round(w * density * scaleFactor));
+  const ph = Math.max(32, Math.round(h * density * scaleFactor));
 
   React.useEffect(() => {
     let live = true;
+    let idleId = 0;
+    let timerId = 0;
     setReady(false);
-    paint(JSON.parse(key), seed, pw, ph, priority).then((src) => {
-      const c = ref.current;
-      if (!live || !c) return;
-      c.width = src.width;
-      c.height = src.height;
-      c.getContext("2d")?.drawImage(src, 0, 0);
-      setReady(true);
-    });
+    const startPaint = () => {
+      if (!live) return;
+      paint(JSON.parse(key), seed, pw, ph, priority).then((src) => {
+        const c = ref.current;
+        if (!live || !c) return;
+        c.width = src.width;
+        c.height = src.height;
+        c.getContext("2d")?.drawImage(src, 0, 0);
+        setReady(true);
+      });
+    };
+    if (priority > 0 && typeof window !== "undefined") {
+      if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(startPaint, { timeout: 600 });
+      } else {
+        timerId = window.setTimeout(startPaint, 220);
+      }
+    } else {
+      startPaint();
+    }
     return () => {
       live = false;
+      if (idleId && typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId) window.clearTimeout(timerId);
     };
   }, [key, seed, pw, ph, priority]);
 
@@ -356,9 +375,10 @@ const FRONT_PATH =
 const MAX_VISIBLE = 4;
 
 const SAMPLE_FILES = [
-  { name: "Mandate & Protocol.pdf", meta: "Dossier · 4.8 MB", art: "ember" },
-  { name: "Background Guide", meta: "Research Paper", art: "dusk" },
-  { name: "Country Matrix.pdf", meta: "Allocations" },
+  { name: "Background Guide", meta: "PDF · Coming Soon" },
+  { name: "EB Information", meta: "Coming Soon" },
+  { name: "Allocation Matrix", meta: "Coming Soon" },
+  { name: "Agenda", meta: "Tap to Open", art: "ember" },
 ];
 
 export default function GlassFolder({
@@ -378,7 +398,7 @@ export default function GlassFolder({
   defaultOpen = false,
   onOpenChange,
   onFileSelect,
-  width = 320,
+  width = 340,
   appear = true,
   appearDelay = 0,
   className,
@@ -410,10 +430,27 @@ export default function GlassFolder({
   const [entered, setEntered] = React.useState(!appear);
 
   const k = width / W;
-  const density = Math.min(1.5, Math.max(1, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1)) * k;
+  const density =
+    Math.min(1.5, Math.max(1, typeof window === "undefined" ? 1 : window.devicePixelRatio || 1)) * k;
 
   React.useEffect(() => {
-    if (!appear) return;
+    if (typeof document === "undefined") return;
+    let styleEl = document.getElementById("resolve-gf-styles");
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "resolve-gf-styles";
+      document.head.appendChild(styleEl);
+    }
+    if (styleEl.textContent !== GF_CSS) {
+      styleEl.textContent = GF_CSS;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!appear) {
+      setEntered(true);
+      return;
+    }
     const el = rootRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       setEntered(true);
@@ -426,12 +463,15 @@ export default function GlassFolder({
         io.disconnect();
         t = window.setTimeout(() => setEntered(true), appearDelay);
       },
-      { threshold: 0.25 }
+      { threshold: 0.05 }
     );
     io.observe(el);
+    // Safety fallback so folders can never remain invisible on any mobile browser
+    const safety = window.setTimeout(() => setEntered(true), Math.max(900, appearDelay + 500));
     return () => {
       io.disconnect();
       window.clearTimeout(t);
+      window.clearTimeout(safety);
     };
   }, [appear, appearDelay]);
 
@@ -502,7 +542,7 @@ export default function GlassFolder({
 
   const addFile = () => {
     const made = onAdd?.(files);
-    const file = made || { name: "Addendum " + (files.length + 1), meta: "Just now" };
+    const file = made || { name: "Untitled " + (files.length + 1), meta: "Just now" };
     const next = [...files, file];
     const id = nextId.current++;
     ids.current = [...ids.current, id];
@@ -513,7 +553,7 @@ export default function GlassFolder({
   };
 
   const menuItems = [
-    { label: open ? "Close dossier" : "Open dossier", onSelect: () => setOpen(!open) },
+    { label: open ? "Close folder" : "Open folder", onSelect: () => setOpen(!open) },
     ...menu,
   ];
 
@@ -534,7 +574,10 @@ export default function GlassFolder({
   const start = Math.max(0, files.length - MAX_VISIBLE);
   const visible = files.slice(start);
   const count = files.length;
-  const metaLine = meta ?? count + (count === 1 ? " file" : " files");
+  const metaLine = meta ?? count + (count === 1 ? " item" : " items");
+
+  const backClipId = "gf-back-clip-" + uid;
+  const frontClipId = "gf-front-clip-" + uid;
 
   return (
     <div
@@ -546,13 +589,30 @@ export default function GlassFolder({
       data-place={labelPlacement}
       style={{ width, height: (H + HEADROOM) * k, ...style }}
     >
-      <style>{GF_CSS}</style>
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        style={{ position: "absolute", width: 0, height: 0, overflow: "hidden", pointerEvents: "none" }}
+      >
+        <defs>
+          <clipPath id={backClipId} clipPathUnits="userSpaceOnUse">
+            <path d={BACK_PATH} />
+          </clipPath>
+          <clipPath id={frontClipId} clipPathUnits="userSpaceOnUse">
+            <path d={FRONT_PATH} />
+          </clipPath>
+        </defs>
+      </svg>
       <div className="gf-stage" style={{ transform: "translateY(" + HEADROOM * k + "px) scale(" + k + ")" }}>
         <div className="gf-tilt">
           <div className="gf-shadow" aria-hidden="true" />
 
-          {/* back panel and its artwork */}
-          <div className="gf-back" style={{ clipPath: "path('" + BACK_PATH + "')" }} aria-hidden="true">
+          <div
+            className="gf-back"
+            style={{ clipPath: "url(#" + backClipId + ")", WebkitClipPath: "url(#" + backClipId + ")" }}
+            aria-hidden="true"
+          >
             {image ? (
               <img className="gf-art" src={image} alt="" width={W + 24} height={H + 24} draggable={false} />
             ) : art !== "none" ? (
@@ -564,11 +624,10 @@ export default function GlassFolder({
             <path d={BACK_PATH} />
           </svg>
 
-          {/* the frosted front panel, hinged on its bottom edge */}
           <div
             key={bump}
             className={"gf-front" + (bump ? " gf-front--bump" : "")}
-            style={{ clipPath: "path('" + FRONT_PATH + "')" }}
+            style={{ clipPath: "url(#" + frontClipId + ")", WebkitClipPath: "url(#" + frontClipId + ")" }}
           >
             <div className="gf-tint" aria-hidden="true" />
             <div className="gf-spec" aria-hidden="true" />
@@ -587,7 +646,7 @@ export default function GlassFolder({
               type="button"
               className="gf-hit"
               aria-expanded={open}
-              aria-label={(open ? "Close " : "Open ") + label + ", " + count + (count === 1 ? " file" : " files")}
+              aria-label={(open ? "Close " : "Open ") + label + ", " + count + (count === 1 ? " item" : " items")}
               onClick={() => {
                 setMenuOpen(false);
                 setOpen(!open);
@@ -601,10 +660,9 @@ export default function GlassFolder({
             </div>
           </div>
 
-          {/* the contents */}
           <div ref={filesRef} className="gf-files" role="list" aria-label={label + " contents"}>
             {visible.map((file, v) => {
-              const id = ids.current[start + v];
+              const id = ids.current[start + v] ?? v;
               const slot = fanSlot(v, visible.length);
               const jitter = rng(hashString(file.name) + id);
               const picture = !!(file.art || file.image);
@@ -750,7 +808,7 @@ const GF_CSS = `
 }
 .gf-root[data-tone="dark"] { --gf-ink: #f5f5f7; --gf-ink-soft: rgba(245, 245, 247, .58); }
 .gf-root:hover, .gf-root:focus-within { --gf-hinge: -11deg; --gf-lift: -34px; --gf-spread: 8px; --gf-fan: 1.4deg; --gf-stack: 10px; }
-.gf-root[data-open] { --gf-hinge: -24deg; --gf-lift: -96px; --gf-spread: 40px; --gf-fan: 5deg; --gf-stack: 30px; }
+.gf-root[data-open] { z-index: 40; --gf-hinge: -24deg; --gf-lift: -96px; --gf-spread: 40px; --gf-fan: 5deg; --gf-stack: 30px; }
 
 .gf-stage {
   position: absolute;
@@ -765,9 +823,6 @@ const GF_CSS = `
   inset: 0;
   transform: perspective(1400px) rotateX(calc(var(--gf-py) * -3deg)) rotateY(calc(var(--gf-px) * 4deg));
   transition: transform .9s var(--gf-ease);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  transform-style: preserve-3d;
 }
 
 .gf-shadow {
@@ -824,7 +879,6 @@ canvas.gf-art[data-ready] { opacity: 1; filter: none; }
 .gf-back-rim path { stroke: rgba(255, 255, 255, .45); stroke-width: 1; }
 .gf-root[data-tone="dark"] .gf-back-rim path { stroke: rgba(255, 255, 255, .16); }
 
-/* ---- files ---------------------------------------------------------------- */
 .gf-files {
   position: absolute;
   inset: 0;
@@ -845,6 +899,8 @@ canvas.gf-art[data-ready] { opacity: 1; filter: none; }
   overflow: hidden;
   cursor: pointer;
   pointer-events: auto;
+  touch-action: manipulation;
+  will-change: transform;
   background: linear-gradient(180deg, #ffffff 0%, #f2f2f0 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .9),
@@ -852,13 +908,17 @@ canvas.gf-art[data-ready] { opacity: 1; filter: none; }
     0 10px 26px -8px rgba(10, 12, 20, .28);
   transform-origin: 50% 100%;
   transform:
-    translate(calc(var(--gf-jx) + var(--gf-slot) * var(--gf-spread)), calc(var(--gf-lift) + var(--gf-depth) * var(--gf-stack) * -1))
+    translate3d(calc(var(--gf-jx) + var(--gf-slot) * var(--gf-spread)), calc(var(--gf-lift) + var(--gf-depth) * var(--gf-stack) * -1), 0)
     rotate(calc(var(--gf-jr) + var(--gf-slot) * var(--gf-fan)));
   transition:
     transform .75s var(--gf-spring) calc(var(--gf-depth) * 40ms),
     box-shadow .4s var(--gf-ease),
-    translate .9s var(--gf-ease),
-    opacity .9s var(--gf-ease);
+    opacity .6s var(--gf-ease);
+}
+.gf-root[data-open] .gf-sheet {
+  transform:
+    translate3d(calc(var(--gf-jx) + var(--gf-slot) * 40px), calc(-96px + var(--gf-depth) * -30px), 0)
+    rotate(calc(var(--gf-jr) + var(--gf-slot) * 5deg));
 }
 .gf-root[data-tone="dark"] .gf-sheet { background: linear-gradient(180deg, #2c2c30 0%, #1c1c1f 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 .5px rgba(255, 255, 255, .08), 0 12px 28px -8px rgba(0, 0, 0, .7); }
 .gf-sheet--art { background: #1a1a1d; }
@@ -870,7 +930,7 @@ canvas.gf-art[data-ready] { opacity: 1; filter: none; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 .5px rgba(0, 0, 0, .1), 0 22px 40px -12px rgba(10, 12, 20, .42);
   transition-delay: 0s;
 }
-.gf-sheet:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.gf-sheet:focus-visible { outline: 2px solid #4c8dff; outline-offset: 2px; }
 .gf-sheet-art {
   position: absolute;
   left: 0;
@@ -888,7 +948,7 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .42) 0%, rgba(0, 0, 0, 0) 34%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, .48) 0%, rgba(0, 0, 0, 0) 38%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
   pointer-events: none;
 }
@@ -916,11 +976,11 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   flex: none;
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
-  letter-spacing: .02em;
+  letter-spacing: .03em;
   color: rgba(24, 24, 27, .5);
 }
 .gf-root[data-tone="dark"] .gf-sheet-name, .gf-sheet--art .gf-sheet-name { color: #fafafa; }
-.gf-root[data-tone="dark"] .gf-sheet-meta, .gf-sheet--art .gf-sheet-meta { color: rgba(250, 250, 250, .66); }
+.gf-root[data-tone="dark"] .gf-sheet-meta, .gf-sheet--art .gf-sheet-meta { color: rgba(250, 250, 250, .72); }
 .gf-lines {
   position: absolute;
   left: 14px;
@@ -948,7 +1008,6 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   100% { translate: 0 0; rotate: 0deg; opacity: 1; }
 }
 
-/* ---- front glass ----------------------------------------------------------- */
 .gf-front {
   position: absolute;
   left: 0;
@@ -956,14 +1015,15 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   width: 340px;
   height: 198px;
   z-index: 10;
+  will-change: transform;
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
   backdrop-filter: blur(22px) saturate(1.5);
   transform-origin: 50% 100%;
   transform: perspective(760px) rotateX(var(--gf-hinge));
-  transition: transform .8s var(--gf-spring), translate 1s var(--gf-ease), opacity 1s var(--gf-ease);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  isolation: isolate;
+  transition: transform .8s var(--gf-spring), opacity .6s var(--gf-ease);
+}
+.gf-root[data-open] .gf-front {
+  transform: perspective(760px) rotateX(-24deg);
 }
 .gf-front--bump { animation: gf-bump .7s var(--gf-ease) .38s both; }
 @keyframes gf-bump {
@@ -979,7 +1039,7 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
     linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .5) 42%, rgba(252, 252, 252, .93) 100%);
 }
 .gf-root[data-tone="dark"] .gf-tint {
-  background: linear-gradient(180deg, rgba(18, 18, 20, .24) 0%, rgba(14, 14, 16, .72) 46%, rgba(8, 8, 10, .96) 100%);
+  background: linear-gradient(180deg, rgba(18, 18, 20, .18) 0%, rgba(14, 14, 16, .62) 46%, rgba(8, 8, 10, .94) 100%);
 }
 .gf-spec {
   position: absolute;
@@ -990,10 +1050,10 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   transition: background-position .6s var(--gf-ease);
   pointer-events: none;
 }
-.gf-root[data-tone="dark"] .gf-spec { mix-blend-mode: screen; opacity: .2; }
+.gf-root[data-tone="dark"] .gf-spec { mix-blend-mode: screen; opacity: .16; }
 .gf-front-rim { width: 340px; height: 198px; }
 .gf-front-rim path { stroke-width: 2.4; transition: stroke-width .3s var(--gf-ease); }
-.gf-root[data-tone="dark"] .gf-front-rim { opacity: .6; }
+.gf-root[data-tone="dark"] .gf-front-rim { opacity: .55; }
 
 .gf-hit {
   all: unset;
@@ -1001,40 +1061,49 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   inset: 0;
   z-index: 1;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .gf-hit:focus-visible ~ .gf-label .gf-title { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-.gf-front:has(.gf-hit:focus-visible) .gf-front-rim path { stroke-width: 4; stroke: #ffffff; }
+.gf-front:has(.gf-hit:focus-visible) .gf-front-rim path { stroke-width: 5; }
 
 .gf-label {
   position: absolute;
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-width: 210px;
+  align-items: flex-start;
+  text-align: left;
+  gap: 5px;
+  max-width: 222px;
   pointer-events: none;
   color: var(--gf-ink);
 }
-.gf-root[data-place="bottom-left"] .gf-label { left: 24px; bottom: 26px; }
-.gf-root[data-place="top-left"] .gf-label { left: 24px; top: 30px; }
-.gf-root[data-place="top-right"] .gf-label { right: 28px; top: 48px; align-items: flex-start; }
+.gf-root[data-place="bottom-left"] .gf-label { left: 26px; bottom: 26px; }
+.gf-root[data-place="top-left"] .gf-label { left: 26px; top: 34px; }
+.gf-root[data-place="top-right"] .gf-label { right: 32px; top: 52px; align-items: flex-start; }
 .gf-title {
-  font-family: 'Oswald', sans-serif;
-  font-size: 19px;
+  font-family: 'Oswald', ui-sans-serif, system-ui, sans-serif;
+  font-size: 25px;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: .02em;
+  line-height: 1.02;
+  letter-spacing: .04em;
   text-transform: uppercase;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .45);
 }
 .gf-meta {
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  letter-spacing: .03em;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .12em;
+  text-transform: uppercase;
   color: var(--gf-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 100%;
   animation: gf-roll .5s var(--gf-ease) both;
 }
 @keyframes gf-roll {
@@ -1042,17 +1111,16 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   to { opacity: 1; translate: 0 0; filter: blur(0); }
 }
 
-/* ---- the key: + or ··· ------------------------------------------------------ */
 .gf-key {
   all: unset;
   box-sizing: border-box;
   position: absolute;
-  right: 18px;
-  bottom: 18px;
+  right: 22px;
+  bottom: 22px;
   z-index: 12;
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -1060,7 +1128,7 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
 }
 .gf-key:hover { transform: translateY(-2px); }
 .gf-key:active { transform: translateY(0) scale(.93); transition-duration: .12s; }
-.gf-key:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
+.gf-key:focus-visible { outline: 2px solid #4c8dff; outline-offset: 3px; }
 .gf-key--add {
   color: #fff;
   background: radial-gradient(120% 90% at 50% 0%, #3a3a3f 0%, #121214 55%, #050506 100%);
@@ -1094,26 +1162,24 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
 }
 .gf-key--more[aria-expanded="true"] { transform: scale(.96); }
 .gf-glyph { display: block; max-width: none; fill: none; stroke: currentColor; stroke-linecap: round; }
-.gf-glyph--plus { width: 24px; height: 24px; stroke-width: 1.6; animation: gf-turn .6s var(--gf-spring); }
-.gf-glyph--more { width: 28px; height: 11px; stroke-width: 1.7; }
+.gf-glyph--plus { width: 26px; height: 26px; stroke-width: 1.6; animation: gf-turn .6s var(--gf-spring); }
+.gf-glyph--more { width: 30px; height: 12px; stroke-width: 1.7; }
 @keyframes gf-turn { from { rotate: -90deg; } to { rotate: 0deg; } }
 
-/* ---- menu ------------------------------------------------------------------- */
 .gf-menu {
   position: absolute;
-  right: 18px;
-  bottom: 80px;
+  right: 22px;
+  bottom: 90px;
   z-index: 20;
   min-width: 176px;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
-  background: rgba(18, 18, 22, .9);
+  background: rgba(252, 252, 253, .72);
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
   backdrop-filter: blur(24px) saturate(1.6);
-  border: 1px solid rgba(255, 255, 255, .14);
-  box-shadow: 0 24px 48px -16px rgba(0, 0, 0, .9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 .5px rgba(0, 0, 0, .14), 0 24px 48px -16px rgba(10, 12, 20, .4);
   transform-origin: 100% 100%;
   opacity: 0;
   visibility: hidden;
@@ -1121,21 +1187,23 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   transition: opacity .2s var(--gf-ease), transform .32s var(--gf-spring), visibility 0s .32s;
 }
 .gf-menu[data-open] { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.gf-root[data-tone="dark"] .gf-menu { background: rgba(30, 30, 34, .72); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 .5px rgba(255, 255, 255, .1), 0 24px 48px -16px rgba(0, 0, 0, .8); }
 .gf-menu-item {
   all: unset;
   box-sizing: border-box;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #f4f4f5;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 450;
+  color: #18181b;
   cursor: pointer;
-  transition: background 0.15s ease;
 }
-.gf-menu-item:hover, .gf-menu-item:focus-visible { background: rgba(255, 255, 255, .12); }
-.gf-menu-item--danger { color: #f87171; }
+.gf-root[data-tone="dark"] .gf-menu-item { color: #f4f4f5; }
+.gf-menu-item:hover, .gf-menu-item:focus-visible { background: rgba(24, 24, 27, .07); }
+.gf-root[data-tone="dark"] .gf-menu-item:hover, .gf-root[data-tone="dark"] .gf-menu-item:focus-visible { background: rgba(255, 255, 255, .09); }
+.gf-menu-item--danger { color: #d92d20; }
+.gf-root[data-tone="dark"] .gf-menu-item--danger { color: #ff6b5e; }
 
-/* ---- entrance: the folder assembles itself ---------------------------------- */
 .gf-root:not([data-entered]) .gf-back,
 .gf-root:not([data-entered]) .gf-back-rim { translate: 0 22px; opacity: 0; }
 .gf-root:not([data-entered]) .gf-sheet { translate: 0 -120px; opacity: 0; }
@@ -1147,15 +1215,17 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
 .gf-root[data-entered] .gf-front { transition-delay: 0s, .42s, .42s; }
 .gf-key { transition: transform .35s var(--gf-spring), box-shadow .35s var(--gf-ease), opacity .6s var(--gf-ease) .7s, scale .7s var(--gf-spring) .7s; }
 
-@media (max-width: 640px) {
-  .gf-root[data-place="bottom-left"] .gf-label { left: 12px; bottom: 12px; max-width: 105px; gap: 2px; }
-  .gf-title { font-size: 14px; letter-spacing: 0.02em; line-height: 1.1; font-weight: 700; }
-  .gf-meta { font-size: 9px; letter-spacing: 0.01em; opacity: 0.7; }
-  .gf-key { right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 8px; }
-  .gf-glyph--more { width: 16px; height: 7px; }
-  .gf-glyph--plus { width: 14px; height: 14px; }
+@media (hover: none), (pointer: coarse) {
+  .gf-root:hover, .gf-root:focus-within { --gf-hinge: 0deg; --gf-lift: 42px; --gf-spread: 0px; --gf-fan: 0deg; --gf-stack: 15px; }
+  .gf-root[data-open], .gf-root[data-open]:hover, .gf-root[data-open]:focus-within {
+    z-index: 40;
+    --gf-hinge: -24deg;
+    --gf-lift: -96px;
+    --gf-spread: 40px;
+    --gf-fan: 5deg;
+    --gf-stack: 30px;
+  }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .gf-root *, .gf-root *::before, .gf-root *::after {
     transition-duration: 0s !important;
@@ -1165,4 +1235,3 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   .gf-tilt { transform: none; }
 }
 `;
-

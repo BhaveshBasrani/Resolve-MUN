@@ -577,7 +577,7 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
 
   return (
     <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-xl overflow-y-auto md:overflow-hidden overscroll-none select-none font-sans"
+      className="fixed inset-0 z-[99999] flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-xl overflow-y-auto overscroll-contain select-none font-sans"
       role="dialog"
       aria-modal="true"
     >
@@ -585,7 +585,7 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
       {/* Main Two-Column Container */}
-      <div className="relative z-10 w-full max-w-[780px] h-auto max-h-[92vh] rounded-2xl border border-white/25 bg-[#050505] shadow-[0_30px_90px_rgba(0,0,0,0.95),0_0_0_1px_rgba(255,255,255,0.08)] overflow-y-auto md:overflow-hidden grid md:grid-cols-[1.14fr_0.86fr] transition-all duration-300 ease-out">
+      <div className="relative z-10 my-auto w-full max-w-[780px] h-auto max-h-[88dvh] sm:max-h-[92vh] rounded-2xl border border-white/25 bg-[#050505] shadow-[0_30px_90px_rgba(0,0,0,0.95),0_0_0_1px_rgba(255,255,255,0.08)] overflow-y-auto md:overflow-hidden grid md:grid-cols-[1.14fr_0.86fr] transition-all duration-300 ease-out">
         
         {/* Rounded-Edge Square High-Visibility Close Button */}
         <button
@@ -1072,9 +1072,12 @@ export function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
                     </span>
                   </button>
                   {mode === "signup" && (
-                    <p className="text-[10px] text-white/45 text-center mt-1.5 font-sans">
+                    <div
+                      className="text-white/50 text-center mt-2 font-sans"
+                      style={{ fontSize: "11px", lineHeight: "1.45" }}
+                    >
                       By continuing with Google, you agree to our Terms &amp; Conditions and Privacy Policy.
-                    </p>
+                    </div>
                   )}
                 </div>
 

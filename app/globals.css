@@ -192,41 +192,27 @@
     font-feature-settings: "liga" 1, "kern" 1;
   }
 
-  /* Improve body text readability */
-  p, ul, ol, li {
-    color: rgba(255,255,255,0.92);
+  @layer base {
+    /* Base text defaults — live in @layer base so Tailwind utility classes (text-xs, text-sm, font-sans, m-0, etc.) ALWAYS win */
+    p, ul, ol, li {
+      color: rgba(255,255,255,0.92);
+      hyphens: none;
+      -webkit-hyphens: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+      color: #ffffff;
+      font-weight: 700;
+      text-rendering: optimizeLegibility;
+    }
+  }
+
+  .section-body p, .comm-modal-text p {
     font-size: 1rem;
-    line-height: 1.85;
-    hyphens: none;
-    -webkit-hyphens: none;
-    -webkit-font-smoothing: antialiased;
+    line-height: 1.75;
+    margin-bottom: 1.1rem;
   }
-
-  p {
-    margin-bottom: 1.35rem;
-    max-width: 72ch;
-  }
-
-  .section-body p, .modal-content p, .comm-modal-text p {
-    font-size: 1.0625rem; /* ~17px for better reading in sections/modals */
-  }
-
-  /* Headings: serif for a premium tone */
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Crimson Pro', 'Times New Roman', Georgia, serif;
-    color: #ffffff;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    line-height: 1.08;
-    text-rendering: optimizeLegibility;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.25);
-  }
-
-  /* Titles only: increase sizes for readability (affects headings and card titles only) */
-  h1 { font-size: clamp(2.2rem, 1.9rem + 2.8vw, 4.2rem); }
-  h2 { font-size: clamp(1.6rem, 1.4rem + 2.0vw, 3rem); }
-  h3 { font-size: clamp(1.25rem, 1.12rem + 1.2vw, 1.95rem); }
-  h4 { font-size: clamp(1.05rem, 1rem + 0.6vw, 1.25rem); }
 
   /* Section and component titles */
   .section-title { font-size: clamp(1.4rem, 1.2rem + 1.6vw, 2rem); font-weight: 700; }
@@ -6687,9 +6673,9 @@ body.loaded .hero-actions { opacity: 1; transform: translateY(0); }
     width: 100% !important;
   }
 
-  /* 2. Mobile Typography & Hierarchy */
-  p, li, .section-body {
-    font-size: 1rem !important; /* 16px min body text */
+  /* 2. Mobile Typography & Hierarchy (scoped to .section-body so small captions/pills/clauses are never blown up) */
+  .section-body {
+    font-size: 0.94rem !important;
     line-height: 1.65 !important;
     letter-spacing: 0.01em !important;
   }
@@ -8690,12 +8676,9 @@ footer {
     padding: 3.75rem 1.25rem calc(4rem + env(safe-area-inset-bottom)) !important;
   }
 
-  #about p,
-  #letter p,
-  #committees p,
-  #venue p,
-  #secretariat p,
-  #register p {
+  #about .section-body,
+  #letter .letter-content p,
+  #venue .section-body {
     font-size: .925rem !important;
     line-height: 1.65 !important;
   }
@@ -11718,6 +11701,29 @@ select:-webkit-autofill {
   .sec-card,
   .letter-container {
     background-clip: padding-box !important;
+  }
+}
+
+/* Full-bleed edge-to-edge Secretariat Lanyard Rail & Clean Mobile Committees/Passes */
+#secretariat {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+#secretariat [data-slot="team-lanyard-rail"] {
+  padding: 0 !important;
+}
+#secretariat [data-slot="team-lanyard-rail"] p {
+  font-size: 0.85rem !important;
+  line-height: 1.45 !important;
+}
+@media (max-width: 768px) {
+  #committees {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  #delegate-pass {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
   }
 }
 

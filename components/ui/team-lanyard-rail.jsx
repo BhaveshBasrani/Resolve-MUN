@@ -311,7 +311,7 @@ function Silhouette() {
   );
 }
 
-const BadgeFaces = React.memo(function BadgeFaces({ item, toneColor }) {
+const BadgeFaces = React.memo(function BadgeFaces({ item, toneColor, eager = false }) {
   const seed = React.useMemo(() => hash(`${item.id}:${item.name}`), [item.id, item.name]);
   const bars = React.useMemo(() => barcode(seed), [seed]);
   const digits = String(seed % 1000000000).padStart(9, "0");
@@ -343,6 +343,7 @@ const BadgeFaces = React.memo(function BadgeFaces({ item, toneColor }) {
                 src={item.image}
                 alt=""
                 draggable={false}
+                loading={eager ? "eager" : "lazy"}
                 decoding="async"
                 onError={() => setFailed(true)}
                 className="pointer-events-none absolute inset-0 block size-full select-none object-cover object-top"
@@ -1327,8 +1328,10 @@ export function TeamLanyardRail({
   const line2 = person ? (showingBack ? labels.back : labels.flip) : "";
 
   return (
-    <section
+    <div
       {...rest}
+      role="region"
+      aria-label="Secretariat Team"
       data-slot="team-lanyard-rail"
       data-mode={size.carousel ? "carousel" : "rail"}
       data-active={active ?? ""}
@@ -1606,7 +1609,7 @@ export function TeamLanyardRail({
                       className="absolute inset-0 block [transform-style:preserve-3d]"
                       style={{ transform: `perspective(${PERSPECTIVE}px) rotateY(${REST_Y[i % REST_Y.length] ?? 0}deg)` }}
                     >
-                      <BadgeFaces item={item} toneColor={toneColor} />
+                      <BadgeFaces item={item} toneColor={toneColor} eager={i < 5} />
                     </span>
                   </button>
                   <span
@@ -1686,7 +1689,7 @@ export function TeamLanyardRail({
               data-rail-nav="prev"
               aria-label="Slide rail left"
               onClick={() => shiftCarousel(-1)}
-              className="hidden sm:flex absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-50 h-9 w-9 rounded-full border border-white/20 bg-black/80 hover:bg-white hover:text-black text-white items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
+              className="flex absolute left-2.5 sm:left-5 top-1/2 -translate-y-1/2 z-50 h-8 w-8 sm:h-9 sm:w-9 rounded-full border border-white/20 bg-black/80 hover:bg-white hover:text-black text-white items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M15 18l-6-6 6-6" />
@@ -1697,7 +1700,7 @@ export function TeamLanyardRail({
               data-rail-nav="next"
               aria-label="Slide rail right"
               onClick={() => shiftCarousel(1)}
-              className="hidden sm:flex absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-50 h-9 w-9 rounded-full border border-white/20 bg-black/80 hover:bg-white hover:text-black text-white items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
+              className="flex absolute right-2.5 sm:right-5 top-1/2 -translate-y-1/2 z-50 h-8 w-8 sm:h-9 sm:w-9 rounded-full border border-white/20 bg-black/80 hover:bg-white hover:text-black text-white items-center justify-center backdrop-blur-md transition-colors cursor-pointer"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 18l6-6-6-6" />
@@ -1736,7 +1739,7 @@ export function TeamLanyardRail({
         </div>
         {action}
       </div>
-    </section>
+    </div>
   );
 }
 

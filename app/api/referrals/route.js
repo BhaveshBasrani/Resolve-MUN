@@ -1160,8 +1160,20 @@ export async function POST(request) {
       const grade = String(body.grade || '').trim();
       const dob = String(body.dob || '').trim();
       const department = String(body.department || 'Organizing Committee').trim();
-      const feeTier = String(body.feeTier || body.payment_tier || '₹1,500 — Full Plan (Transport + T-Shirt + Meals)').trim();
-      const transport = String(body.transport || 'No').trim();
+      const feeTier = String(body.feeTier || body.payment_tier || '').trim();
+      const feeTierLower = feeTier.toLowerCase();
+      if (!feeTier || feeTierLower.includes('later') || feeTierLower.includes('exempt')) {
+        return NextResponse.json(
+          { success: false, message: 'Please choose an OC plan (₹1,500, ₹1,000, or ₹750) and complete UPI payment.' },
+          { status: 400 }
+        );
+      }
+      // Transport is ONLY available on the ₹1,500 Full Plan
+      const isFullPlanWithTransport =
+        (feeTierLower.includes('1500') || feeTierLower.includes('1,500')) &&
+        !feeTierLower.includes('excluded') &&
+        !feeTierLower.includes('no transport');
+      const transport = isFullPlanWithTransport ? 'Yes' : 'No';
       const address = String(body.address || '').trim();
       const instagram = String(body.instagram || '').trim();
       const emergencyName = String(body.emergencyName || '').trim();
@@ -1169,6 +1181,13 @@ export async function POST(request) {
       const paymentUtr = String(body.paymentUtr || '').trim();
       const paymentScreenshotUrl = String(body.paymentScreenshotUrl || '').trim();
       const paymentScreenshotBase64 = String(body.paymentScreenshotBase64 || '').trim();
+
+      if (!paymentUtr || paymentUtr.replace(/[^a-zA-Z0-9]/g, '').length < 6 || /^pay_?later$/i.test(paymentUtr)) {
+        return NextResponse.json(
+          { success: false, message: 'A valid UPI UTR / Transaction ID is required for your selected OC plan.' },
+          { status: 400 }
+        );
+      }
 
       if (!fullName || !phone || !school || !department || !emergencyName || !emergencyPhone) {
         return NextResponse.json(

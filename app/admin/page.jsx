@@ -778,30 +778,45 @@ export default function SuperAdminPage() {
     } catch (_) { }
   };
 
-  // Delegate Mutation: Allocate Committee & Portfolio (Optimistic)
-  const handleUpdateAllocation = async (regId, comm, port) => {
+  // Delegate Mutation: Allocate Committee & Portfolio (Optimistic + verified cloud sync)
+  const handleUpdateAllocation = async (regId, comm, port, email = "", fullName = "") => {
+    const cleanComm = String(comm || "").trim();
+    const cleanPort = String(port || "").trim() || "Delegate";
+    if (!cleanComm) {
+      notify("Select a committee before saving allocation", "error");
+      return;
+    }
+
     // 1. Optimistic update
     setRegistrations((prev) =>
       prev.map((d) =>
-        d.regId === regId
-          ? { ...d, allocatedCommittee: comm, allocatedCountry: port, status: "ALLOTTED" }
+        d.regId === regId || d.id === regId
+          ? { ...d, allocatedCommittee: cleanComm, allocatedCountry: cleanPort, status: "ALLOTTED" }
           : d
       )
     );
-    notify(`Allocated ${comm} · ${port} to ${regId}`);
 
     try {
-      await fetch("/api/admin/", {
+      const res = await fetch("/api/admin/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          
           action: "ADMIN_ALLOT_COMMITTEE",
           regId,
-          committee: comm,
-          country: port,
+          email,
+          fullName,
+          committee: cleanComm,
+          country: cleanPort,
+          sendEmail: true,
         }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status === "error") {
+        notify(data.message || "Failed to save allocation to database", "error");
+        return;
+      }
+      const mailNote = data.dispatchStatus ? ` · Email: ${data.dispatchStatus}` : "";
+      notify(`Allocated ${cleanComm} · ${cleanPort} to ${fullName || regId}${mailNote}`);
     } catch (err) {
       notify("Failed to sync allocation to cloud", "error");
     }
@@ -951,34 +966,51 @@ export default function SuperAdminPage() {
     e.preventDefault();
     if (!allottingDelegate) return;
     const targetId = allottingDelegate.regId || allottingDelegate.id;
+    const targetEmail = allottingDelegate.email || "";
+    const targetName = allottingDelegate.fullName || allottingDelegate.name || targetId;
+    const chosenComm = String(allotForm.committee || "").trim();
+    const chosenCountry = String(allotForm.country || "").trim() || "Delegate";
+    const wantEmail = allotForm.sendEmail !== false;
+    if (!chosenComm) {
+      notify("Please select a committee to allot", "error");
+      return;
+    }
 
     // 1. Optimistic update
     setRegistrations((prev) =>
       prev.map((d) =>
         d.regId === targetId || d.id === targetId
-          ? { ...d, allocatedCommittee: allotForm.committee, allocatedCountry: allotForm.country, status: "ALLOTTED" }
+          ? { ...d, allocatedCommittee: chosenComm, allocatedCountry: chosenCountry, status: "ALLOTTED" }
           : d
       )
     );
-    notify(`Allotted ${allotForm.country || "Delegate"} in ${allotForm.committee}`);
     setAllottingDelegate(null);
 
-    // 2. Background sync
+    // 2. Verified cloud sync
     try {
-      await fetch("/api/admin/", {
+      const res = await fetch("/api/admin/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_ALLOT_COMMITTEE",
-          
           regId: targetId,
-          email: allottingDelegate.email,
-          committee: allotForm.committee,
-          country: allotForm.country,
-          sendEmail: allotForm.sendEmail,
+          email: targetEmail,
+          fullName: targetName,
+          committee: chosenComm,
+          country: chosenCountry,
+          sendEmail: wantEmail,
         }),
       });
-    } catch (_) { }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status === "error") {
+        notify(data.message || "Failed to save allocation to database", "error");
+        return;
+      }
+      const mailNote = data.dispatchStatus ? ` · Email: ${data.dispatchStatus}` : "";
+      notify(`Allotted ${chosenCountry} in ${chosenComm} to ${targetName}${mailNote}`);
+    } catch (err) {
+      notify("Network error saving allocation — please refresh and retry", "error");
+    }
   };
 
   // Delete Delegate (Complete Reset + Drive & Storage Wipe)
@@ -2084,7 +2116,7 @@ export default function SuperAdminPage() {
               { id: "secretariat", label: "Secretariat & OCs", count: navCounts.secretariatRoster },
               { id: "delegations", label: "Delegations", count: navCounts.delegations },
               { id: "leads", label: "Leads", count: navCounts.leads },
-              { id: "oc", label: "OC Roster", count: navCounts.oc },
+              { id: "oc", label: "OC Team", count: navCounts.oc },
               { id: "applications", label: "EB & Sec", count: navCounts.applications },
               { id: "transfers", label: "Transfers", count: navCounts.transfers },
               { id: "referrals", label: "Referrals" },
@@ -2538,7 +2570,7 @@ export default function SuperAdminPage() {
                           badge: "Min 8 · ₹15k CP",
                           path: "/delegation",
                           badgeColor: "bg-zinc-900 text-zinc-300 border-[#262626]",
-                          desc: "Delegation rules, ₹15,000 Best Delegation CP criteria & roster sheet deadline",
+                          desc: "Delegation rules, ₹15,000 Best Delegation prize & team list deadline",
                           whatsappText: "Resolve MUN 2.0 Delegation Info (Min 8 delegates · ₹15,000 Best Delegation Cash Prize): https://resolvemun.in/delegation",
                         },
                         {
@@ -3236,7 +3268,7 @@ export default function SuperAdminPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle className="text-base font-semibold">
-                      School Delegation Contingents ({delegations.length})
+                      School Delegations ({delegations.length})
                     </CardTitle>
                     <CardDescription className="text-xs text-zinc-400 mt-0.5">
                       Minimum 15 delegates per delegation · Custom pricing quoted by Secretariat
@@ -4308,10 +4340,10 @@ export default function SuperAdminPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="m-0 text-lg font-semibold tracking-tight text-white">
-                      Organizing Committee (OC) Roster ({ocApplications.length})
+                      Organizing Committee ({ocApplications.length})
                     </h2>
                     <p className="m-0 text-xs text-zinc-500 mt-0.5">
-                      Review OC fee plans, payment screenshots, UTRs, departments, and ₹300 referral codes.
+                      Check OC plans, payment proofs, UTRs, departments, and referral earnings.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -4407,23 +4439,42 @@ export default function SuperAdminPage() {
                                     {o.school || o.institute || "—"} {o.grade ? `· ${o.grade}` : ""}
                                   </div>
                                   <div className="text-[11px] text-zinc-500 mt-0.5">
-                                    Transport: {o.transportNeeded || o.transport || "No"}
+                                    Transport:{" "}
+                                    {(() => {
+                                      const tl = String(feePlan || "").toLowerCase();
+                                      const eligible =
+                                        !tl.includes("later") &&
+                                        !tl.includes("excluded") &&
+                                        !tl.includes("no transport") &&
+                                        !tl.includes("basic") &&
+                                        (tl.includes("1,500") || tl.includes("1500"));
+                                      return eligible ? (o.transportNeeded || o.transport || "Yes") : "No";
+                                    })()}
                                   </div>
                                 </td>
                                 <td className="py-3.5 px-4 align-top">
                                   <div className="text-white font-medium">{feePlan}</div>
                                   <div className="text-[11px] font-mono text-zinc-500 mt-0.5">UTR: {utr}</div>
                                 </td>
-                                <td className="py-3.5 px-4 align-top whitespace-nowrap">
-                                  {proofUrl && String(proofUrl).startsWith("http") ? (
-                                    <a
-                                      href={proofUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-[#242428] bg-[#0a0a0c] text-[11px] text-zinc-200 hover:text-white hover:border-zinc-500"
+                                <td className="py-3.5 px-4 align-top whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  {proofUrl ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openScreenshotLightbox(proofUrl, {
+                                          fullName: o.fullName || o.name || "OC Member",
+                                          email: o.email || "",
+                                          regId: o.appId || o.id || "OC",
+                                          paymentUTR: utr,
+                                          paymentScreenshotURL: proofUrl,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-[#242428] bg-[#0a0a0c] text-[11px] text-zinc-200 hover:text-white hover:border-zinc-500 cursor-pointer"
+                                      title="View Payment Proof"
                                     >
-                                      <span>View Proof ↗</span>
-                                    </a>
+                                      <Eye className="h-3 w-3" />
+                                      <span>View Proof</span>
+                                    </button>
                                   ) : (
                                     <span className="text-[11px] text-zinc-600">No screenshot</span>
                                   )}
@@ -4520,7 +4571,7 @@ export default function SuperAdminPage() {
                       EB &amp; Secretariat Applications (Closed)
                     </CardTitle>
                     <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                      New Executive Board and Secretariat applications are closed. Existing submissions can still be reviewed below (OC members now have their own dedicated OC Roster tab).
+                      New Executive Board and Secretariat applications are closed. Existing submissions can still be reviewed below (OC members are in the OC Team tab).
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
@@ -4730,7 +4781,7 @@ export default function SuperAdminPage() {
             };
 
             const handleDeleteRosterMember = async (member) => {
-              if (!confirm(`Remove ${member.fullName || member.email} from the Secretariat Roster?`)) return;
+              if (!confirm(`Remove ${member.fullName || member.email} from the Secretariat Team?`)) return;
               try {
                 const res = await fetch("/api/admin/", {
                   method: "POST",
@@ -4745,7 +4796,7 @@ export default function SuperAdminPage() {
                 const json = await res.json();
                 if (res.ok && json.status === "success") {
                   setSecretariatRoster((prev) => prev.filter((m) => m.id !== member.id));
-                  notify("Removed from Secretariat Roster.");
+                  notify("Removed from Secretariat Team.");
                 }
               } catch (_) {}
             };
@@ -7579,7 +7630,7 @@ export default function SuperAdminPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                   <select
-                    value={viewingDossier._draftComm ?? viewingDossier.allocatedCommittee ?? viewingDossier.pref1_committee ?? "DISEC"}
+                    value={viewingDossier._draftComm || viewingDossier.allocatedCommittee || viewingDossier.pref1_committee || "DISEC"}
                     onChange={(e) => setViewingDossier({ ...viewingDossier, _draftComm: e.target.value })}
                     className="sm:col-span-4 h-8 px-2 rounded border border-[#262626] bg-black text-xs text-white font-mono focus:outline-none"
                   >
@@ -7601,12 +7652,18 @@ export default function SuperAdminPage() {
                   <Button
                     size="sm"
                     onClick={() => {
-                      const comm = viewingDossier._draftComm ?? viewingDossier.allocatedCommittee ?? viewingDossier.pref1_committee ?? "DISEC";
+                      const comm = viewingDossier._draftComm || viewingDossier.allocatedCommittee || viewingDossier.pref1_committee || "DISEC";
                       const port =
                         viewingDossier._draftCountry !== undefined
                           ? viewingDossier._draftCountry
                           : viewingDossier.allocatedCountry || (viewingDossier.pref1_country || "").split("/")[0]?.trim() || "Delegate";
-                      handleUpdateAllocation(viewingDossier.regId, comm, port);
+                      handleUpdateAllocation(
+                        viewingDossier.regId || viewingDossier.id,
+                        comm,
+                        port,
+                        viewingDossier.email || "",
+                        viewingDossier.fullName || viewingDossier.name || ""
+                      );
                       setViewingDossier((prev) =>
                         prev ? { ...prev, allocatedCommittee: comm, allocatedCountry: port } : null
                       );
@@ -8398,7 +8455,257 @@ export default function SuperAdminPage() {
       {/* =========================================================================
           MODAL: TEAM APPLICATION & CV INSPECTOR (FULL ANSWERS + EMBEDDED CV)
           ========================================================================= */}
-      {selectedTeamApp && (
+      {selectedTeamApp && selectedTeamApp.roleType === "OC" && (() => {
+        const oc = selectedTeamApp;
+        const ocProof = oc.proofUrl || oc.paymentScreenshotUrl || oc.payment_screenshot_url || oc.paymentScreenshotURL || "";
+        const ocPlan = oc.feePlan || oc.feeTier || oc.paymentTier || oc.payment_tier || "Not Specified";
+        const ocUtr = oc.utr || oc.paymentUtr || oc.paymentUTR || oc.payment_utr || "—";
+        const isApproved = oc.status === "Approved" || oc.status === "Accepted";
+        const isRejected = oc.status === "Rejected" || oc.status === "Declined";
+        const missingParent = !oc.emergencyName && !oc.emergencyPhone;
+        const tl = String(ocPlan || "").toLowerCase();
+        const ocTransport =
+          !tl.includes("later") &&
+          !tl.includes("excluded") &&
+          !tl.includes("no transport") &&
+          !tl.includes("basic") &&
+          (tl.includes("1,500") || tl.includes("1500"))
+            ? oc.transportNeeded || oc.transport || "Yes"
+            : "No";
+        const isPdfProof = typeof ocProof === "string" && ocProof.toLowerCase().includes(".pdf");
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm"
+            onClick={() => setSelectedTeamApp(null)}
+          >
+            <div
+              className="relative max-w-2xl w-full max-h-[92vh] overflow-y-auto rounded-lg border border-[#262626] bg-black p-5 sm:p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between pb-4 border-b border-[#1a1a1a]">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-semibold text-white tracking-tight">
+                      {oc.fullName || oc.name || "OC Member"}
+                    </h3>
+                    {isApproved ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono text-emerald-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Approved
+                      </span>
+                    ) : isRejected ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-[10px] font-mono text-red-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-red-400" /> Rejected
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-mono text-amber-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> {oc.status || "Pending"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono mt-1 flex-wrap">
+                    <span>{oc.appId || oc.id || "OC"}</span>
+                    <span>·</span>
+                    <span className="font-sans">
+                      {oc.school || oc.institution || oc.schoolCollege || "Independent"}
+                      {oc.grade ? ` (Grade ${oc.grade})` : ""}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedTeamApp(null)}
+                  className="h-7 w-7 rounded border border-[#262626] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-4 mt-4">
+                {missingParent && (
+                  <div className="px-3.5 py-2.5 rounded-md border border-red-500/35 bg-red-500/10 text-xs text-red-300 flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                    <span>Parent / Guardian details are missing for this OC member.</span>
+                  </div>
+                )}
+
+                {/* Details Grid (Matches Delegates Full-View Panel) */}
+                <div className="grid grid-cols-2 gap-px bg-[#1a1a1a] border border-[#1a1a1a] rounded-md overflow-hidden text-xs">
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Email</span>
+                    <span className="font-mono text-zinc-200 block truncate mt-0.5">{oc.email || "—"}</span>
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">WhatsApp</span>
+                    {oc.phone ? (
+                      <a
+                        href={`https://wa.me/91${String(oc.phone).replace(/[^0-9]/g, "").slice(-10)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-emerald-400 hover:underline block mt-0.5"
+                      >
+                        +91 {String(oc.phone).replace(/\D/g, "").slice(-10)}
+                      </a>
+                    ) : (
+                      <span className="text-zinc-500 block mt-0.5">—</span>
+                    )}
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Parent / Guardian Name</span>
+                    <span className={`font-medium block mt-0.5 ${oc.emergencyName ? "text-zinc-200" : "text-red-400 font-mono"}`}>
+                      {oc.emergencyName || "Missing"}
+                    </span>
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Parent Phone</span>
+                    {oc.emergencyPhone ? (
+                      <a
+                        href={`https://wa.me/91${String(oc.emergencyPhone).replace(/[^0-9]/g, "").slice(-10)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-emerald-400 hover:underline block mt-0.5"
+                      >
+                        {oc.emergencyPhone}
+                      </a>
+                    ) : (
+                      <span className="text-red-400 font-mono block mt-0.5">Missing</span>
+                    )}
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Department</span>
+                    <span className="text-white font-semibold block mt-0.5">
+                      {oc.allocatedDepartment || oc.department || oc.department1 || "Organizing Committee"}
+                    </span>
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Bus Transport</span>
+                    <span className={`font-semibold block mt-0.5 ${ocTransport === "Yes" ? "text-emerald-400" : "text-zinc-400"}`}>
+                      {ocTransport}
+                    </span>
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">OC Plan</span>
+                    <span className="text-white font-medium block mt-0.5">{ocPlan}</span>
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Date of Birth</span>
+                    <span className="font-mono text-zinc-200 block mt-0.5">{oc.dob || "—"}</span>
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Instagram</span>
+                    <span className="font-mono text-zinc-300 block mt-0.5">{oc.instagram || "—"}</span>
+                  </div>
+                  <div className="bg-[#050505] p-3">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Referral Code &amp; Earnings</span>
+                    <span className="font-mono text-emerald-400 font-semibold block mt-0.5">
+                      {Array.isArray(oc.ocCodes) && oc.ocCodes.length > 0
+                        ? `${oc.ocCodes.map((c) => c.code).join(", ")} · ₹${(oc.cashEarned || 0).toLocaleString("en-IN")}`
+                        : "No code yet"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Address */}
+                <div className="p-3 rounded-md border border-[#1a1a1a] bg-[#070707] text-xs">
+                  <span className="text-[10px] font-mono text-zinc-500 uppercase block mb-0.5">Home Address</span>
+                  <span className="text-zinc-300 block leading-relaxed">
+                    {oc.residentialAddress || oc.address || "No address provided."}
+                  </span>
+                </div>
+
+                {/* Payment Reference + Lightbox Proof Preview (Matches Delegates) */}
+                <div className="p-3.5 rounded-md border border-[#1a1a1a] bg-[#070707] space-y-3 text-xs">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <span className="text-[10px] font-mono text-zinc-500 uppercase block">Payment UTR</span>
+                      <span className="font-mono text-white font-semibold">{ocUtr}</span>
+                    </div>
+                    {ocProof ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          openScreenshotLightbox(ocProof, {
+                            fullName: oc.fullName || oc.name || "OC Member",
+                            email: oc.email || "",
+                            regId: oc.appId || oc.id || "OC",
+                            paymentUTR: ocUtr,
+                            paymentScreenshotURL: ocProof,
+                          })
+                        }
+                        className="h-7 text-xs border-[#262626] text-zinc-200 hover:text-white cursor-pointer"
+                      >
+                        <Eye className="h-3 w-3 mr-1" /> View Payment Proof
+                      </Button>
+                    ) : (
+                      <span className="text-[11px] font-mono text-red-400">No screenshot uploaded</span>
+                    )}
+                  </div>
+
+                  {ocProof && !isPdfProof && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openScreenshotLightbox(ocProof, {
+                          fullName: oc.fullName || oc.name || "OC Member",
+                          email: oc.email || "",
+                          regId: oc.appId || oc.id || "OC",
+                          paymentUTR: ocUtr,
+                          paymentScreenshotURL: ocProof,
+                        })
+                      }
+                      className="block w-full rounded-md overflow-hidden border border-[#242428] bg-black cursor-pointer group"
+                      title="Click to open full lightbox"
+                    >
+                      <img
+                        src={ocProof}
+                        alt="OC Payment Screenshot"
+                        className="w-full max-h-64 object-contain bg-black group-hover:opacity-90 transition-opacity"
+                      />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Bottom Actions */}
+              <div className="flex items-center justify-between pt-4 mt-5 border-t border-[#1a1a1a] flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  {!isApproved && (
+                    <Button
+                      size="sm"
+                      onClick={() => handleUpdateApplicantStatus(oc, "Approved")}
+                      className="h-8 bg-white text-black hover:bg-zinc-200 text-xs font-semibold cursor-pointer"
+                    >
+                      Approve OC
+                    </Button>
+                  )}
+                  {!isRejected && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleUpdateApplicantStatus(oc, "Rejected")}
+                      className="h-8 border-[#262626] text-zinc-300 hover:text-red-400 hover:border-red-500/40 text-xs cursor-pointer"
+                    >
+                      Reject
+                    </Button>
+                  )}
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleDeleteApplicant(oc)}
+                  className="h-8 border-red-500/30 text-red-400 hover:bg-red-950/30 text-xs cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                  Delete
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {selectedTeamApp && selectedTeamApp.roleType !== "OC" && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md"
           onClick={() => setSelectedTeamApp(null)}
@@ -8643,7 +8950,22 @@ export default function SuperAdminPage() {
                         </div>
                         <div>
                           <span className="text-zinc-500 font-mono block text-[10px]">Transport:</span>
-                          <span className="text-zinc-200">{selectedTeamApp.transportNeeded || selectedTeamApp.transport || "No"}</span>
+                          <span className="text-zinc-200">
+                            {(() => {
+                              const tl = String(selectedTeamApp.paymentTier || selectedTeamApp.payment_tier || selectedTeamApp.feeTier || "").toLowerCase();
+                              const isOcApp = selectedTeamApp._type === "OC" || Boolean(selectedTeamApp.paymentTier || selectedTeamApp.payment_tier);
+                              if (isOcApp) {
+                                const eligible =
+                                  !tl.includes("later") &&
+                                  !tl.includes("excluded") &&
+                                  !tl.includes("no transport") &&
+                                  !tl.includes("basic") &&
+                                  (tl.includes("1,500") || tl.includes("1500"));
+                                return eligible ? (selectedTeamApp.transportNeeded || selectedTeamApp.transport || "Yes") : "No";
+                              }
+                              return selectedTeamApp.transportNeeded || selectedTeamApp.transport || "No";
+                            })()}
+                          </span>
                         </div>
                       </div>
                       {(selectedTeamApp.emergencyName || selectedTeamApp.emergencyPhone || selectedTeamApp.additionalInfo || selectedTeamApp.additional_info) && (

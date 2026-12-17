@@ -2356,26 +2356,20 @@
     closeOcBtn.addEventListener('click', closeOcRegistration);
   }
 
-  function updateOcFeeTierUI(tierVal) {
+  function updateOcFeeTierUI() {
     const sel = document.getElementById('ocFeeTier');
-    let amount = 1500;
-    if (sel) {
+    let amount = 0;
+    if (sel && sel.selectedIndex >= 0) {
       const opt = sel.options[sel.selectedIndex];
-      amount = parseInt(opt ? opt.getAttribute('data-amount') : '1500', 10);
+      amount = parseInt(opt ? opt.getAttribute('data-amount') : '0', 10) || 0;
     }
     const card = document.getElementById('ocPaymentCardWrapper');
     const uTrGroup = document.getElementById('ocUtrGroup');
     const ssGroup = document.getElementById('ocScreenshotGroup');
-    if (amount === 0) {
-      if (card) card.style.display = 'none';
-      if (uTrGroup) uTrGroup.style.display = 'none';
-      if (ssGroup) ssGroup.style.display = 'none';
-    } else {
-      if (card) card.style.display = 'block';
-      if (uTrGroup) uTrGroup.style.display = 'block';
-      if (ssGroup) ssGroup.style.display = 'block';
-      generateDynamicQR(String(amount), 'ocPaymentQRImage', 'ocUpiID');
-    }
+    if (card) card.style.display = 'block';
+    if (uTrGroup) uTrGroup.style.display = 'block';
+    if (ssGroup) ssGroup.style.display = 'block';
+    generateDynamicQR(String(amount > 0 ? amount : 1500), 'ocPaymentQRImage', 'ocUpiID');
   }
 
   function nextOcStep(stepNum) {
@@ -2415,7 +2409,11 @@
     }
 
     if (stepNum === 2) {
-      updateOcFeeTierUI();
+      if (typeof window.updateOcFeeTierUI === 'function') {
+        window.updateOcFeeTierUI();
+      } else {
+        updateOcFeeTierUI();
+      }
     }
 
     document.querySelectorAll('#ocModal .form-step').forEach(step => step.classList.remove('active'));
@@ -2425,8 +2423,8 @@
     const ocSub = document.querySelector('#ocModal .modal-subtitle');
     if (ocSub) {
       const stepMap = {
-        1: 'Step 1 of 2 · Applicant Profile',
-        2: 'Step 2 of 2 · Department & Payment'
+        1: 'Step 1 of 2 · Your Details',
+        2: 'Step 2 of 2 · Choose Plan & Pay'
       };
       ocSub.textContent = stepMap[stepNum] || `Step ${stepNum} of 2`;
     }
@@ -3591,7 +3589,7 @@
     window.refreshDelegatePaymentQR = typeof refreshDelegatePaymentQR !== 'undefined' ? refreshDelegatePaymentQR : () => { };
     window.refreshDelegationPaymentQR = typeof refreshDelegationPaymentQR !== 'undefined' ? refreshDelegationPaymentQR : () => { };
     window.generateDynamicQR = typeof generateDynamicQR !== 'undefined' ? generateDynamicQR : () => { };
-    window.updateOcFeeTierUI = typeof updateOcFeeTierUI !== 'undefined' ? updateOcFeeTierUI : () => { };
+    bindFallback('updateOcFeeTierUI', typeof updateOcFeeTierUI !== 'undefined' ? updateOcFeeTierUI : () => { });
     window.nextSocialsStep = typeof nextSocialsStep !== 'undefined' ? nextSocialsStep : () => { };
   }
 

@@ -335,24 +335,33 @@ export default function Home() {
     }
 
 
-    // Global Form Submission Handler for OC
+    // Global Form Submission Handler for OC (Choose Plan & Pay — routes through /api/admin/ SUBMIT_OC to prevent duplicates)
     window.handleOcSubmit = async (e) => {
       e.preventDefault();
       const form = e.target;
       const tierSelect = document.getElementById("ocFeeTier");
-      const feeTier = tierSelect?.value || "₹1,500 — Transport & T-Shirt Included";
-      const isPayLater = feeTier.toLowerCase().includes("later");
+      const feeTier = (tierSelect?.value || "").trim();
       const selectedOpt = tierSelect?.options?.[tierSelect.selectedIndex];
-      const feeAmount = isPayLater ? 0 : Number(selectedOpt?.getAttribute("data-amount") || 1500);
+      const feeAmount = Number(selectedOpt?.getAttribute("data-amount") || 0);
+
+      if (!feeTier || feeTier.toLowerCase().includes("later") || feeAmount <= 0) {
+        window.showCustomAlert?.("Please select an OC registration plan (₹1,500 / ₹1,000 / ₹750) before submitting.", "warning", 6000);
+        tierSelect?.focus();
+        return;
+      }
 
       const txnId = document.getElementById("ocTxnID")?.value?.trim() || "";
+      const cleanOcTxn = txnId.replace(/[^a-zA-Z0-9]/g, "");
+      const isJunkOcTxn = /^(na|none|nil|null|test|pending|paid|done|upi|utr|0+)$/i.test(cleanOcTxn);
       const fileInput = document.getElementById("ocDriveLink");
-      const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
+      const hasFile = Boolean((fileInput && fileInput.files && fileInput.files.length > 0) || fileInput?.dataset?.uploadedUrl);
 
-      if (!isPayLater && (!txnId || !hasFile)) {
-        if (window.showCustomAlert) {
-          window.showCustomAlert("Please enter your UPI Transaction ID and upload your payment screenshot, or select 'Pay Later'.", "warning");
-        }
+      if (!txnId || cleanOcTxn.length < 6 || isJunkOcTxn) {
+        window.showCustomAlert?.("[ERR-OC-VAL01] Please enter a valid UPI UTR or Transaction ID.", "warning", 6000);
+        return;
+      }
+      if (!hasFile) {
+        window.showCustomAlert?.("[ERR-OC-VAL02] Please upload your UPI payment screenshot.", "warning", 6000);
         return;
       }
 
@@ -365,11 +374,11 @@ export default function Home() {
         submitBtn.innerHTML = "Submitting...";
       }
       if (spinner) spinner.style.display = "flex";
-      if (spinnerText) spinnerText.textContent = hasFile ? "Uploading OC Payment Proof..." : "Submitting OC Application...";
+      if (spinnerText) spinnerText.textContent = "Uploading OC Payment Proof...";
 
       let screenshotUrl = fileInput?.dataset?.uploadedUrl || "";
       let screenshotBase64 = "";
-      if (hasFile) {
+      if (fileInput && fileInput.files && fileInput.files.length > 0) {
         const f = fileInput.files[0];
         if (!screenshotUrl && typeof uploadFileToSupabase === "function") {
           try {
@@ -410,6 +419,12 @@ export default function Home() {
 
       const nameVal = document.getElementById("ocName")?.value?.trim() || "";
       const emailVal = document.getElementById("ocEmail")?.value?.trim() || "";
+      const tierLower = feeTier.toLowerCase();
+      const transportEligible =
+        !tierLower.includes("excluded") &&
+        !tierLower.includes("no transport") &&
+        !tierLower.includes("basic") &&
+        (feeAmount >= 1500 || tierLower.includes("1,500") || tierLower.includes("1500"));
 
       const data = {
         action: "SUBMIT_OC",
@@ -429,7 +444,8 @@ export default function Home() {
         fee_amount: feeAmount,
         feeTier,
         feeAmount,
-        payment_utr: isPayLater ? "PAY_LATER" : txnId,
+        transport: transportEligible ? "Yes" : "No",
+        payment_utr: txnId,
         payment_screenshot_link: screenshotUrl || screenshotBase64,
         referral: document.getElementById("ocReferral")?.value?.trim() || "",
         additional_info: document.getElementById("ocAdditionalInfo")?.value?.trim() || "",
@@ -437,7 +453,27 @@ export default function Home() {
 
       try {
         if (spinnerText) spinnerText.textContent = "Saving OC Application...";
-        const res = await window.submitOcToFirebase(data);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 35000);
+        let apiRes;
+        try {
+          apiRes = await fetch("/api/admin/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timeoutId);
+        }
+        if (apiRes.status === 413) {
+          throw new Error("Payment screenshot is too large. Please upload a cropped/smaller image.");
+        }
+        const res = await apiRes.json().catch(() => ({}));
+        if (!apiRes.ok || res.status === "error") {
+          throw new Error(res.message || "Could not save OC application. Please try again.");
+        }
+
         if (typeof window !== "undefined") {
           localStorage.setItem("resolve_user_registered", "true");
           localStorage.removeItem("resolveMunOcRegForm");
@@ -445,15 +481,16 @@ export default function Home() {
           if (nameVal) localStorage.setItem("resolve_user_name", nameVal);
         }
         form.reset();
+        if (fileInput) delete fileInput.dataset.uploadedUrl;
         if (window.closeModalById) window.closeModalById("ocModal");
-        const ocTicketId = res?.appId || `RM26-OC-${Math.floor(1000 + Math.random() * 9000)}`;
+        const ocTicketId = res?.appId || res?.regId || `RM-OC-${Math.floor(1000 + Math.random() * 9000)}`;
         if (typeof window.showPaymentReceiptModal === "function") {
           window.showPaymentReceiptModal({
             ticketId: ocTicketId,
             amount: feeAmount,
             date: new Date(),
             cardHolder: nameVal,
-            utrNumber: isPayLater ? "PAY LATER" : txnId,
+            utrNumber: txnId,
             passCategory: "OC Pass",
             barcodeValue: ocTicketId,
             onContinue: () => {
@@ -470,8 +507,15 @@ export default function Home() {
         }
       } catch (err) {
         console.error("OC Submit Error:", err);
+        const isTimeout = err?.name === "AbortError";
         if (window.showCustomAlert) {
-          window.showCustomAlert(`[ERR-OC-SUBMIT] ${err?.message || "Please try again."}`, "error", 8000);
+          window.showCustomAlert(
+            isTimeout
+              ? "[ERR-OC-TIMEOUT] Request timed out after 35s. Please check your internet and tap Submit again."
+              : `[ERR-OC-SUBMIT] ${err?.message || "Please try again."}`,
+            "error",
+            8000
+          );
         }
       } finally {
         if (spinner) spinner.style.display = "none";
@@ -1417,10 +1461,26 @@ export default function Home() {
           }
         });
 
-        ["upiID", "delUpiID", "ocUpiID"].forEach((id) => {
+        ["upiID", "delUpiID", "ocUpiID", "socialsUpiID"].forEach((id) => {
           const uEl = document.getElementById(id);
           if (uEl) uEl.innerText = upi;
         });
+
+        const livePayee = settings.upiPayee || DEFAULT_SITE_SETTINGS.upiPayee || "Nukala Sai Teja";
+        document.querySelectorAll(".live-upi-payee").forEach((el) => {
+          el.textContent = livePayee;
+        });
+
+        // Sync mobile UPI deep links with rotated UPI ID & Payee Name
+        const delUpiLink = document.getElementById("payUpiMobileLink");
+        if (delUpiLink) {
+          delUpiLink.href = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(livePayee)}&am=${encodeURIComponent(String(delFee))}&cu=INR&tn=${encodeURIComponent("Resolve MUN 2026 Delegate Fee")}`;
+        }
+        const socFee = Number(settings.socialsFee || 499);
+        const socUpiLink = document.getElementById("socialsPayUpiMobileLink");
+        if (socUpiLink) {
+          socUpiLink.href = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(livePayee)}&am=${encodeURIComponent(String(socFee))}&cu=INR&tn=${encodeURIComponent("Resolve MUN 2026 Socials Pass")}`;
+        }
 
         if (window.generateDynamicQR) {
           if (document.getElementById("regReferral")?.value?.trim() && typeof window.__resolveUpdateDelegatePaymentUI === "function") {
@@ -1428,8 +1488,14 @@ export default function Home() {
           } else {
             window.generateDynamicQR(String(delFee), "paymentQRImage", "upiID");
           }
-          const size = parseInt(document.getElementById("delSize")?.value || "6", 10) || 6;
+          const size = parseInt(document.getElementById("delSize")?.value || "8", 10) || 8;
           window.generateDynamicQR(String(size * delgFee), "delPaymentQRImage", "delUpiID");
+          window.generateDynamicQR(String(socFee), "socialsPaymentQRImage", "socialsUpiID");
+          if (typeof window.updateOcFeeTierUI === "function") {
+            window.updateOcFeeTierUI();
+          } else {
+            window.generateDynamicQR("1500", "ocPaymentQRImage", "ocUpiID");
+          }
         }
       };
 
@@ -1441,28 +1507,71 @@ export default function Home() {
         if (ev?.detail) applyLiveSettingsToDOM(ev.detail);
       });
 
-      window.updateOcFeeTierUI = function (tierValue) {
+      window.selectOcPlan = function (tierValue) {
+        const selectEl = document.getElementById("ocFeeTier");
+        if (selectEl) {
+          selectEl.value = tierValue;
+          selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        if (typeof window.updateOcFeeTierUI === "function") {
+          window.updateOcFeeTierUI(tierValue);
+        }
+      };
+
+      window.updateOcFeeTierUI = function (overrideValue) {
         const wrapper = document.getElementById("ocPaymentCardWrapper");
         const txnInput = document.getElementById("ocTxnID");
         const fileInput = document.getElementById("ocDriveLink");
         const scanLabel = document.getElementById("ocQRScanLabel");
         const selectEl = document.getElementById("ocFeeTier");
-        const isPayLater = String(tierValue || "").toLowerCase().includes("later");
+        const mobileLink = document.getElementById("ocPayUpiMobileLink");
+        const mobileLabel = document.getElementById("ocPayUpiMobileLabel");
 
-        if (isPayLater) {
-          if (wrapper) wrapper.style.display = "none";
-          if (txnInput) txnInput.removeAttribute("required");
-          if (fileInput) fileInput.removeAttribute("required");
-        } else {
-          if (wrapper) wrapper.style.display = "block";
-          let amount = 1500;
-          if (selectEl && selectEl.selectedIndex >= 0) {
-            amount = Number(selectEl.options[selectEl.selectedIndex].getAttribute("data-amount") || 1500);
+        if (wrapper) wrapper.style.display = "block";
+        if (txnInput) txnInput.setAttribute("required", "true");
+        if (fileInput) fileInput.setAttribute("required", "true");
+
+        if (selectEl && typeof overrideValue === "string") {
+          if (overrideValue.toLowerCase().includes("later")) {
+            selectEl.value = "";
+          } else {
+            selectEl.value = overrideValue;
           }
-          if (scanLabel) scanLabel.innerText = `SCAN & PAY ₹${amount.toLocaleString("en-IN")}`;
-          if (window.generateDynamicQR) {
-            window.generateDynamicQR(String(amount), "ocPaymentQRImage", "ocUpiID");
-          }
+        }
+        if (selectEl && selectEl.value && selectEl.value.toLowerCase().includes("later")) {
+          selectEl.value = "";
+        }
+
+        const activeVal = selectEl?.value || "";
+        let amount = 0;
+        if (selectEl && selectEl.selectedIndex >= 0) {
+          amount = Number(selectEl.options[selectEl.selectedIndex].getAttribute("data-amount") || 0);
+        }
+
+        // Highlight active OC plan card
+        document.querySelectorAll("#ocPlanCards .oc-plan-card").forEach((card) => {
+          const isMatch = Boolean(activeVal) && card.getAttribute("data-plan-value") === activeVal;
+          card.style.borderColor = isMatch ? "#ffffff" : "rgba(255,255,255,0.14)";
+          card.style.background = isMatch ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.03)";
+          card.style.boxShadow = isMatch ? "0 0 0 1px rgba(255,255,255,0.22)" : "none";
+        });
+
+        const displayAmt = amount > 0 ? amount : 1500;
+        if (scanLabel) {
+          scanLabel.innerText = amount > 0
+            ? `2. SCAN & PAY ₹${amount.toLocaleString("en-IN")}`
+            : "2. PICK A PLAN ABOVE & SCAN QR TO PAY";
+        }
+        const upiId = (document.getElementById("ocUpiID")?.innerText || window.__siteSettings?.upiId || "9618768589@nyes").trim();
+        const upiPayee = (window.__siteSettings?.upiPayee || "Nukala Sai Teja").trim();
+        if (mobileLink) {
+          mobileLink.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiPayee)}&am=${encodeURIComponent(String(displayAmt))}&cu=INR&tn=${encodeURIComponent("Resolve MUN 2026 OC Fee")}`;
+        }
+        if (mobileLabel) {
+          mobileLabel.innerText = amount > 0 ? `Pay ₹${amount.toLocaleString("en-IN")} via UPI` : "Pay via UPI";
+        }
+        if (window.generateDynamicQR) {
+          window.generateDynamicQR(String(displayAmt), "ocPaymentQRImage", "ocUpiID");
         }
       };
 
@@ -3401,7 +3510,7 @@ export default function Home() {
             <div className="hero-meta-divider" />
             <div className="hero-meta-item">
               <span className="label">Committees</span>
-              <span className="value" data-target="6">6</span>
+              <span className="value" data-target="7">7</span>
             </div>
             <div className="hero-meta-divider" />
             <div className="hero-meta-item">

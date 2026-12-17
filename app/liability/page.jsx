@@ -108,7 +108,7 @@ export default function LiabilityWaiverPage() {
           {/* Official Resolve MUN Banner Header */}
           <div className="-mx-6 sm:-mx-10 -mt-6 sm:-mt-10 mb-2 overflow-hidden rounded-t-md border-b border-zinc-200">
             <img
-              src="/RESOLVE%20MUN.svg"
+              src="/images/resolve-banner.jpg"
               alt="Resolve MUN — Resolve. Reform. Reconcile."
               className="w-full h-auto block object-cover"
             />

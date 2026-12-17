@@ -231,7 +231,7 @@ export default function DelegatePassSection() {
       case "delegate":
         return `₹${Number(siteSettings.delegateFee || 2670).toLocaleString("en-IN")} · ${(siteSettings.roundName || "ROUND 1").toUpperCase()}`;
       case "oc":
-        return `FROM ₹${Number(siteSettings.ocFeeBasic || 750).toLocaleString("en-IN")} · SALARIED ROLE`;
+        return `₹${Number(siteSettings.ocFeeBasic || 750).toLocaleString("en-IN")} – ₹${Number(siteSettings.ocFeeFull || 1500).toLocaleString("en-IN")} · PAID TEAM ROLE`;
       case "eb":
         return "EXECUTIVE BOARD";
       case "socials":

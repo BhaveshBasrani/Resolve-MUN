@@ -203,6 +203,13 @@ var ShaderMount = class {
       document.head.prepend(styleElement);
     }
     const canvasElement = document.createElement("canvas");
+    canvasElement.style.position = "absolute";
+    canvasElement.style.inset = "0";
+    canvasElement.style.width = "100%";
+    canvasElement.style.height = "100%";
+    canvasElement.style.display = "block";
+    canvasElement.style.zIndex = "0";
+    canvasElement.style.pointerEvents = "none";
     this.canvasElement = canvasElement;
     this.parentElement.prepend(canvasElement);
     this.fragmentShader = fragmentShader;
@@ -213,6 +220,7 @@ var ShaderMount = class {
     this.maxPixelCount = maxPixelCount;
     const gl = canvasElement.getContext("webgl2", webGlContextAttributes);
     if (!gl) {
+      canvasElement.remove();
       throw new Error("Paper Shaders: WebGL is not supported in this browser");
     }
     this.gl = gl;
@@ -220,7 +228,13 @@ var ShaderMount = class {
     this.setupPositionAttribute();
     this.setupUniforms();
     this.setUniformValues(this.providedUniforms);
+    const rect = this.parentElement.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      this.parentWidth = rect.width;
+      this.parentHeight = rect.height;
+    }
     this.setupResizeObserver();
+    this.handleResize();
     visualViewport?.addEventListener("resize", this.handleVisualViewportChange);
     this.setSpeed(speed);
     this.parentElement.setAttribute("data-paper-shader", "");
@@ -297,11 +311,17 @@ var ShaderMount = class {
   };
   /** Resize handler for when the container div changes size or the max pixel count changes and we want to resize our canvas to match */
   handleResize = () => {
+    if (this.hasBeenDisposed) return;
+    if (!this.parentWidth || !this.parentHeight) {
+      const rect = this.parentElement.getBoundingClientRect();
+      this.parentWidth = rect.width || 320;
+      this.parentHeight = rect.height || 135;
+    }
     let targetPixelWidth = 0;
     let targetPixelHeight = 0;
-    const dpr = Math.max(1, window.devicePixelRatio);
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
     const pinchZoom = visualViewport?.scale ?? 1;
-    if (this.devicePixelsSupported) {
+    if (this.devicePixelsSupported && this.parentDevicePixelWidth > 0 && this.parentDevicePixelHeight > 0) {
       const scaleToMeetMinPixelRatio = Math.max(1, this.minPixelRatio / dpr);
       targetPixelWidth = this.parentDevicePixelWidth * scaleToMeetMinPixelRatio * pinchZoom;
       targetPixelHeight = this.parentDevicePixelHeight * scaleToMeetMinPixelRatio * pinchZoom;
@@ -311,14 +331,14 @@ var ShaderMount = class {
         const zoomLevel = bestGuessBrowserZoom();
         targetRenderScale *= Math.max(1, zoomLevel);
       }
-      targetPixelWidth = Math.round(this.parentWidth) * targetRenderScale;
-      targetPixelHeight = Math.round(this.parentHeight) * targetRenderScale;
+      targetPixelWidth = Math.max(1, Math.round(this.parentWidth)) * targetRenderScale;
+      targetPixelHeight = Math.max(1, Math.round(this.parentHeight)) * targetRenderScale;
     }
-    const maxPixelCountHeadroom = Math.sqrt(this.maxPixelCount) / Math.sqrt(targetPixelWidth * targetPixelHeight);
+    const maxPixelCountHeadroom = Math.sqrt(this.maxPixelCount) / Math.sqrt(Math.max(1, targetPixelWidth * targetPixelHeight));
     const scaleToMeetMaxPixelCount = Math.min(1, maxPixelCountHeadroom);
-    const newWidth = Math.round(targetPixelWidth * scaleToMeetMaxPixelCount);
-    const newHeight = Math.round(targetPixelHeight * scaleToMeetMaxPixelCount);
-    const newRenderScale = newWidth / Math.round(this.parentWidth);
+    const newWidth = Math.max(1, Math.round(targetPixelWidth * scaleToMeetMaxPixelCount));
+    const newHeight = Math.max(1, Math.round(targetPixelHeight * scaleToMeetMaxPixelCount));
+    const newRenderScale = newWidth / Math.max(1, Math.round(this.parentWidth));
     if (this.canvasElement.width !== newWidth || this.canvasElement.height !== newHeight || this.renderScale !== newRenderScale) {
       this.renderScale = newRenderScale;
       this.canvasElement.width = newWidth;
@@ -1392,7 +1412,7 @@ var ShaderMount2 = forwardRef(
       }
       const io = new IntersectionObserver(
         ([entry]) => setInView(entry.isIntersecting),
-        { rootMargin: "200px 0px" }
+        { rootMargin: "750px 0px" }
       );
       io.observe(el);
       return () => io.disconnect();
@@ -1401,20 +1421,25 @@ var ShaderMount2 = forwardRef(
       if (!inView) return;
       let cancelled = false;
       const initShader = async () => {
-        const uniforms = await processUniforms(uniformsProp);
-        if (!cancelled && divRef.current && !shaderMountRef.current) {
-          shaderMountRef.current = new ShaderMount(
-            divRef.current,
-            fragmentShader,
-            uniforms,
-            webGlContextAttributesRef.current,
-            speed,
-            frame,
-            effMinPixelRatio,
-            effMaxPixelCount,
-            mipmaps
-          );
-          setIsInitialized(true);
+        try {
+          const uniforms = await processUniforms(uniformsProp);
+          if (!cancelled && divRef.current && !shaderMountRef.current) {
+            shaderMountRef.current = new ShaderMount(
+              divRef.current,
+              fragmentShader,
+              uniforms,
+              webGlContextAttributesRef.current,
+              speed,
+              frame,
+              effMinPixelRatio,
+              effMaxPixelCount,
+              mipmaps
+            );
+            setIsInitialized(true);
+          }
+        } catch (err) {
+          // Graceful fallback to CSS gradient texture if WebGL2 context is unavailable
+          console.warn("Ticket shader fallback active:", err?.message || err);
         }
       };
       initShader();
@@ -1976,21 +2001,39 @@ function TicketCard({
     () => texture.engine === "image" ? gradientDataUrl(gradient, geometry.aspect) : "",
     [texture.engine, gradient, geometry.aspect]
   );
+  const clipUid = React2.useId().replace(/:/g, "");
+  const clipId = `ticket-clip-${clipUid}`;
+  const clipD = ticketClipPath(width, height, geometry);
   const shaderStyle = {
     position: "absolute",
     inset: 0,
     width,
-    height
+    height,
+    zIndex: 1
   };
+  const fallbackBg = `radial-gradient(115% 130% at 18% 22%, ${texture.colorHighlight || texture.colorFront}88 0%, ${texture.colorFront}66 42%, ${texture.colorBack} 88%)`;
   return /* @__PURE__ */ jsxs(
     "div",
     {
       className: `relative select-none ${className ?? ""}`,
-      style: { width, height, clipPath: `path('${ticketClipPath(width, height, geometry)}')` },
+      style: { width, height, clipPath: `url(#${clipId})`, WebkitClipPath: `url(#${clipId})` },
       onClick,
       ...rest,
       children: [
-        /* @__PURE__ */ jsx4("div", { className: "absolute inset-0", style: { background: texture.colorBack } }),
+        /* @__PURE__ */ jsx4("svg", {
+          width: 0,
+          height: 0,
+          "aria-hidden": true,
+          style: { position: "absolute", width: 0, height: 0, overflow: "hidden", pointerEvents: "none" },
+          children: /* @__PURE__ */ jsx4("defs", {
+            children: /* @__PURE__ */ jsx4("clipPath", {
+              id: clipId,
+              clipPathUnits: "userSpaceOnUse",
+              children: /* @__PURE__ */ jsx4("path", { d: clipD })
+            })
+          })
+        }),
+        /* @__PURE__ */ jsx4("div", { className: "absolute inset-0", style: { background: fallbackBg, zIndex: 0 } }),
         texture.engine === "image" && sourceImage ? /* @__PURE__ */ jsx4(
           ImageDithering,
           {
@@ -2032,6 +2075,7 @@ function TicketCard({
             style: {
               left: perfX,
               width: Math.max(1, 22e-4 * width),
+              zIndex: 2,
               backgroundImage: `repeating-linear-gradient(to bottom, ${layout.inkColor}55 0 ${0.012 * width}px, transparent ${0.012 * width}px ${0.024 * width}px)`
             }
           }
@@ -2045,6 +2089,7 @@ function TicketCard({
               top: 0,
               width: width - perfX,
               height,
+              zIndex: 2,
               color: layout.watermarkColor,
               opacity: layout.watermarkOpacity
             },
@@ -2062,7 +2107,7 @@ function TicketCard({
             )
           }
         ),
-        /* @__PURE__ */ jsxs("div", { className: "absolute inset-0", style: { color: layout.inkColor }, children: [
+        /* @__PURE__ */ jsxs("div", { className: "absolute inset-0", style: { color: layout.inkColor, zIndex: 3 }, children: [
           /* @__PURE__ */ jsxs(
             "div",
             {

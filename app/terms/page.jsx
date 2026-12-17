@@ -252,9 +252,9 @@ function TermsContent() {
 
   return (
     <div className="min-h-screen bg-black text-white font-sans flex flex-col justify-between antialiased selection:bg-white selection:text-black">
-      {/* Resend-inspired Minimal Top Bar */}
-      <header className="sticky top-0 z-40 h-14 border-b border-[#1c1c20] bg-black/90 backdrop-blur-md">
-        <div className="max-w-4xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
+      {/* Clean Minimal Top Bar */}
+      <header className="sticky top-0 z-40 h-14 border-b border-[#1c1c20] bg-black/95 backdrop-blur-md">
+        <div className="max-w-4xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2 !no-underline shrink-0">
             <img src="/images/Logo.svg" alt="Resolve MUN" className="w-5 h-5 object-contain" />
             <span
@@ -266,13 +266,14 @@ function TermsContent() {
             <span className="text-zinc-600 text-xs hidden sm:inline">/</span>
             <span className="text-zinc-400 text-xs font-medium hidden sm:inline">Legal &amp; Policies</span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/transfer"
-              className="h-8 px-3 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 flex items-center gap-1.5 transition"
+              className="h-8 px-2.5 sm:px-3 rounded-md bg-white text-black text-[11px] sm:text-xs font-semibold hover:bg-zinc-200 flex items-center gap-1.5 transition whitespace-nowrap"
             >
-              <ArrowRightLeft className="w-3.5 h-3.5" />
-              <span>Transfer Allocation</span>
+              <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Transfer</span>
+              <span className="hidden sm:inline">Transfer Allocation</span>
             </Link>
             <Link
               href="/brochure"
@@ -285,22 +286,22 @@ function TermsContent() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-8">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-12 space-y-5 sm:space-y-8">
         {/* Clean Page Header */}
-        <div className="space-y-2.5">
-          <span className="block text-[11px] font-mono uppercase tracking-[0.18em] text-zinc-500">
+        <div className="space-y-2">
+          <span className="block text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500 leading-relaxed">
             {current.eyebrow}
           </span>
-          <h1 className="m-0 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+          <h1 className="m-0 text-xl sm:text-3xl font-semibold tracking-tight text-white leading-tight">
             {current.title}
           </h1>
-          <p className="m-0 text-xs sm:text-[13px] text-zinc-400 leading-relaxed max-w-2xl">
+          <div className="text-xs sm:text-[13px] text-zinc-400 leading-relaxed max-w-2xl">
             Resolve MUN 2.0 · 26–27 December 2026 · Northfield International School, Kompally, Hyderabad.
-          </p>
+          </div>
         </div>
 
-        {/* Clean Resend-Style Pill Filter Row */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        {/* Clean Wrapped Pill Tabs (All visible & tappable on phones) */}
+        <div className="flex flex-wrap items-center gap-1.5">
           {TABS.map((item) => {
             const active = tab === item.id;
             return (
@@ -308,10 +309,10 @@ function TermsContent() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`h-8 px-3.5 rounded-md text-xs font-medium whitespace-nowrap transition cursor-pointer border ${
+                className={`h-8 px-3 rounded-md text-xs font-medium whitespace-nowrap transition cursor-pointer border ${
                   active
-                    ? "bg-[#18181b] text-white border-[#2e2e34]"
-                    : "bg-transparent text-zinc-400 border-transparent hover:text-white hover:bg-[#0d0d10]"
+                    ? "bg-white text-black border-white font-semibold"
+                    : "bg-[#0a0a0d] text-zinc-400 border-[#202026] hover:text-white hover:border-zinc-600"
                 }`}
               >
                 {item.label}
@@ -321,16 +322,16 @@ function TermsContent() {
         </div>
 
         {/* Prominent No-Refund & Mandatory Transfer Callout */}
-        <div className="rounded-lg border border-red-500/25 bg-red-500/[0.04] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
+        <div className="rounded-xl border border-red-500/25 bg-red-500/[0.05] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <strong className="block text-xs font-semibold text-white">
-                Strict Zero-Refund Policy &amp; Mandatory Pre-Approval for Allocation Transfers
+              <strong className="block text-xs sm:text-[13px] font-semibold text-white leading-snug">
+                Strict Zero-Refund Policy &amp; Mandatory Pre-Approval for Transfers
               </strong>
-              <p className="m-0 text-xs text-zinc-400 leading-relaxed">
-                All Resolve MUN 2.0 fees are 100% non-refundable. Selling or transferring your allocation without prior written Secretariat approval voids the pass with zero refund.
-              </p>
+              <div className="text-xs text-zinc-400 leading-relaxed">
+                All Resolve MUN 2.0 fees are 100% non-refundable. Selling or transferring your seat without prior written Secretariat approval voids the pass with zero refund.
+              </div>
             </div>
           </div>
           <Link
@@ -343,36 +344,36 @@ function TermsContent() {
         </div>
 
         {/* Preamble Card */}
-        <div className="rounded-lg border border-[#1c1c20] bg-[#08080a] p-5 text-[13px] text-zinc-300 leading-relaxed">
+        <div className="rounded-xl border border-[#1c1c20] bg-[#08080a] p-4 sm:p-5 text-[13px] text-zinc-300 leading-relaxed break-words">
           {current.preamble}
         </div>
 
-        {/* Policy Sections */}
-        <div className="space-y-4">
+        {/* Policy Cards (using <article> so global mobile <section> padding rules never distort cards) */}
+        <div className="space-y-3.5 sm:space-y-4">
           {current.sections.map((sec) => (
-            <section
+            <article
               key={sec.num}
-              className="rounded-lg border border-[#1c1c20] bg-[#050507] p-5 sm:p-6 space-y-4"
+              className="rounded-xl border border-[#1c1c20] bg-[#050507] p-4 sm:p-6 space-y-3.5"
             >
-              <div className="flex items-center gap-3 pb-3 border-b border-[#16161a]">
-                <span className="px-2 py-0.5 rounded bg-[#141418] border border-[#24242a] font-mono text-[11px] font-medium text-zinc-300">
+              <div className="flex items-start sm:items-center gap-2.5 pb-3 border-b border-[#16161a]">
+                <span className="px-2 py-0.5 rounded bg-[#141418] border border-[#24242a] font-mono text-[11px] font-medium text-zinc-300 shrink-0">
                   {sec.num}
                 </span>
-                <h2 className="m-0 text-sm font-semibold tracking-tight text-white">
+                <h2 className="m-0 text-sm font-semibold tracking-tight text-white leading-snug">
                   {sec.title}
                 </h2>
               </div>
               <ol className="m-0 p-0 list-none space-y-3">
                 {sec.clauses.map((clause, i) => (
-                  <li key={i} className="flex items-start gap-3 text-[13px] text-zinc-300 leading-[1.7]">
-                    <span className="font-mono text-[11px] text-zinc-600 mt-0.5 min-w-[24px]">
+                  <li key={i} className="flex items-start gap-2.5 sm:gap-3 text-[13px] text-zinc-300 leading-[1.68] break-words">
+                    <span className="font-mono text-[11px] text-zinc-500 mt-0.5 min-w-[26px] shrink-0">
                       {sec.num}.{i + 1}
                     </span>
-                    <span>{clause}</span>
+                    <span className="min-w-0 flex-1">{clause}</span>
                   </li>
                 ))}
               </ol>
-            </section>
+            </article>
           ))}
         </div>
 

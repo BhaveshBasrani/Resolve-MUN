@@ -1,135 +1,51 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { X, ArrowUpRight } from "lucide-react";
 import GlassFolder from "./ui/glass-folder";
+import { COMMITTEE_AGENDAS } from "@/lib/committeeAgendas";
 
-const MOBILE_COMMITTEE_ITEMS = [
-  "Allocation Matrix",
-  "Background Guide",
-  "Chairs Info",
-];
+const SHORT_SUBTITLES = {
+  disec: "Security & Disarmament",
+  unhrc: "Human Rights Council",
+  uncsw: "Status of Women",
+  loksabha: "Indian Parliament",
+  marvel: "Crisis Committee",
+  ifi: "Indian Film Industry",
+  ip: "International Press",
+};
 
-const COMMITTEES = [
-  {
-    id: "disec",
-    label: "DISEC",
-    fullName: "Disarmament and International Security Committee",
-    meta: "Disarmament and International Security Committee",
-    tone: "dark",
-    art: "ember",
-    seed: 202,
-    files: [
-      { name: "DISEC Multilateral Framework", meta: "First Committee · Treaties" },
-      { name: "Global Security Dossier", meta: "Nuclear & Autonomous Arms", art: "ember" },
-      { name: "Allocation Matrix", meta: "General Assembly Matrix" },
-      { name: "Background Guide", meta: "PDF · Coming Soon" },
-    ],
-  },
-  {
-    id: "unhrc",
-    label: "UNHRC",
-    fullName: "United Nations Human Rights Council",
-    meta: "United Nations Human Rights Council",
-    tone: "dark",
-    art: "glacier",
-    seed: 303,
-    files: [
-      { name: "Universal Declaration & Treaties", meta: "Geneva Treaty Body" },
-      { name: "Human Rights Dossier", meta: "Civil Liberties & Conflict Zones", art: "glacier" },
-      { name: "Allocation Matrix", meta: "Regional Allocations" },
-      { name: "Background Guide", meta: "PDF · Coming Soon" },
-    ],
-  },
-  {
-    id: "uncsw",
-    label: "UNCSW",
-    fullName: "United Nations Commission on the Status of Women",
-    meta: "United Nations Commission on the Status of Women",
-    tone: "dark",
-    art: "aurora",
-    seed: 101,
-    files: [
-      { name: "UNCSW Mandate & Policy Framework", meta: "Gender Equality & Empowerment" },
-      { name: "Global Women's Rights Dossier", meta: "Civil Liberties & Socio-Economic Law", art: "aurora" },
-      { name: "Allocation Matrix", meta: "UN ECOSOC Allocations" },
-      { name: "Background Guide", meta: "PDF · Coming Soon" },
-    ],
-  },
-  {
-    id: "loksabha",
-    label: "Lok Sabha",
-    fullName: "Indian Mock Parliament",
-    meta: "Indian Mock Parliament",
-    tone: "dark",
-    art: "verdant",
-    seed: 404,
-    files: [
-      { name: "Lok Sabha Rules of Procedure", meta: "Parliamentary Protocol" },
-      { name: "Legislative Agenda Dossier", meta: "National Security & Policy", art: "verdant" },
-      { name: "Allocation Matrix", meta: "Members of Parliament" },
-      { name: "Background Guide", meta: "PDF · Coming Soon" },
-    ],
-  },
-  {
-    id: "marvel",
-    label: "Marvel",
-    fullName: "Crisis Committee",
-    meta: "Crisis Committee",
-    tone: "dark",
-    art: "ember",
-    seed: 606,
-    files: [
-      { name: "Marvel Crisis Directives & Rules of Procedure", meta: "Continuous Crisis Protocol" },
-      { name: "Crisis Strategy Dossier", meta: "Multiverse & Tactical Simulation", art: "ember" },
-      { name: "Allocation Matrix", meta: "Hero & Villain Character Assignments" },
-      { name: "Background Guide", meta: "PDF · Coming Soon" },
-    ],
-  },
-  {
-    id: "ip",
-    label: "IP",
-    fullName: "International Press",
-    meta: "International Press",
-    tone: "dark",
-    art: "dusk",
-    seed: 505,
-    files: [
-      { name: "Press Code of Conduct", meta: "Accreditation & Wire Ethics" },
-      { name: "Investigative Media Dossier", meta: "Press Releases & Live Intel", art: "dusk" },
-      { name: "Allocation Matrix", meta: "Reporter & Photographer" },
-      { name: "Background Guide", meta: "PDF · Coming Soon" },
-    ],
-  },
-  {
-    id: "ifi",
-    label: "IFI",
-    fullName: "Indian Film Industry",
-    meta: "Indian Film Industry",
-    tone: "dark",
-    art: "verdant",
-    seed: 707,
-    files: [
-      { name: "IFI Rules of Procedure", meta: "Industry Council & Crisis Protocol" },
-      { name: "Cinema & Media Dossier", meta: "Box Office, Policy & Culture", art: "verdant" },
-      { name: "Allocation Matrix", meta: "Actors, Directors & Producers" },
-      { name: "Background Guide", meta: "PDF · Coming Soon" },
-    ],
-  },
-];
+const COMMITTEES = COMMITTEE_AGENDAS.map((c) => ({
+  ...c,
+  shortMeta: SHORT_SUBTITLES[c.id] || c.fullName,
+  files: [
+    { id: "bg", name: "Background Guide", meta: "Coming Soon" },
+    { id: "eb", name: "EB Information", meta: "Coming Soon" },
+    { id: "matrix", name: "Allocation Matrix", meta: "Coming Soon" },
+    {
+      id: "agenda",
+      name: "Agenda",
+      meta: c.videoUrl ? "Watch Reveal" : "Read Now",
+      art: c.art,
+    },
+  ],
+}));
 
 export default function CommitteesSection() {
   const [activeFolder, setActiveFolder] = useState(null);
+  const [selectedAgendaComm, setSelectedAgendaComm] = useState(null);
   const [folderWidth, setFolderWidth] = useState(310);
-  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const check = () => {
         const w = window.innerWidth;
-        setIsMobile(w <= 768);
         if (w < 640) {
-          const colW = Math.floor((w - 40) / 2);
-          setFolderWidth(Math.max(142, Math.min(176, colW)));
+          // Compact 2-per-row glass folders on phones
+          const colW = Math.floor((w - 38) / 2);
+          setFolderWidth(Math.max(146, Math.min(182, colW)));
+        } else if (w < 1024) {
+          setFolderWidth(280);
         } else {
           setFolderWidth(310);
         }
@@ -140,89 +56,37 @@ export default function CommitteesSection() {
     }
   }, []);
 
-  const handleFileSelect = (file, committeeName) => {
+  useEffect(() => {
+    if (!selectedAgendaComm) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setSelectedAgendaComm(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedAgendaComm]);
+
+  const handleFileSelect = (file, comm) => {
+    if (file?.id === "agenda") {
+      setSelectedAgendaComm(comm);
+      return;
+    }
     if (typeof window !== "undefined" && window.showCustomAlert) {
-      window.showCustomAlert(
-        `${committeeName} — ${file.name} Coming Soon!`,
-        "info"
-      );
+      window.showCustomAlert(`${comm.label} — ${file.name} Coming Soon!`, "info");
     }
   };
 
-  if (isMobile) {
-    return (
-      <section id="committees" className="relative py-10 px-5 bg-black text-white scroll-mt-16">
-        <div className="max-w-xl mx-auto">
-          <div className="mb-6 text-center">
-            <div className="section-label" style={{ justifyContent: "center", margin: "0 auto 10px auto" }}>
-              Official Committees
-            </div>
-            <h2 className="font-['Bebas_Neue'] text-3xl tracking-wider text-white uppercase leading-none mb-2">
-              Where the Debate Happens
-            </h2>
-            <p className="text-sm text-[#a3a3a3] leading-relaxed">
-              Six committees. Tap any committee to view details.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {COMMITTEES.map((comm) => {
-              const isOpen = activeFolder === comm.id;
-              return (
-                <div
-                  key={comm.id}
-                  className={`rounded-lg border bg-black ${isOpen ? "border-white" : "border-[#262626]"}`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setActiveFolder(isOpen ? null : comm.id)}
-                    aria-expanded={isOpen}
-                    className="w-full min-h-[56px] px-4 py-3.5 flex items-center justify-between gap-3 text-left bg-black text-white cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-['Oswald'] text-lg font-bold tracking-wide uppercase text-white leading-tight">
-                        {comm.label}
-                      </div>
-                      <div className="text-xs text-[#a3a3a3] mt-0.5 leading-snug">
-                        {comm.fullName}
-                      </div>
-                    </div>
-                    <span className="shrink-0 w-7 h-7 rounded border border-[#333333] flex items-center justify-center text-sm font-mono text-white">
-                      {isOpen ? "−" : "+"}
-                    </span>
-                  </button>
-
-                  {isOpen && (
-                    <div className="px-4 pb-4 pt-3 border-t border-[#1f1f1f] space-y-2 bg-black">
-                      {MOBILE_COMMITTEE_ITEMS.map((itemLabel, idx) => (
-                        <button
-                          key={itemLabel}
-                          type="button"
-                          onClick={() => handleFileSelect({ name: itemLabel }, comm.label)}
-                          className="w-full px-3 py-2.5 rounded-md border border-[#262626] bg-black text-left flex items-center justify-between gap-2 cursor-pointer"
-                        >
-                          <span className="text-[13px] font-medium text-white leading-snug">
-                            <span className="text-[#737373] font-mono text-[11px] mr-2">0{idx + 1}</span>
-                            {itemLabel}
-                          </span>
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-[#737373] shrink-0">
-                            Coming Soon
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-    );
-  }
+  const openDelegateReg = () => {
+    setSelectedAgendaComm(null);
+    if (typeof window !== "undefined" && window.selectPathway) {
+      window.selectPathway("delegate");
+    }
+  };
 
   return (
-    <section id="committees" className="reveal relative py-10 sm:py-20 px-3.5 sm:px-6 lg:px-8 bg-black overflow-hidden scroll-mt-20">
+    <section
+      id="committees"
+      className="reveal relative py-14 sm:py-20 px-3 sm:px-6 lg:px-8 bg-black overflow-x-clip scroll-mt-20"
+    >
       {/* Background Halftone Screen Pattern */}
       <div
         className="absolute inset-0 pointer-events-none opacity-40 z-0"
@@ -236,37 +100,45 @@ export default function CommitteesSection() {
         }}
       />
 
-      <div className="relative z-10 max-w-7xl mx-auto text-center mb-5 sm:mb-16">
+      <div className="relative z-10 max-w-7xl mx-auto text-center mb-10 sm:mb-16">
         <div className="section-label" style={{ justifyContent: "center", margin: "0 auto 10px auto" }}>
           Official Committees
         </div>
-          <h2 className="font-['Bebas_Neue'] text-2xl sm:text-5xl md:text-6xl tracking-wider text-white uppercase leading-tight sm:leading-none mb-2 text-center">
-            Where the Debate Happens
-          </h2>
-          <p className="font-['Oswald'] text-[11px] sm:text-sm font-normal text-zinc-400 max-w-2xl mx-auto tracking-wide uppercase leading-relaxed text-center">
-            Seven elite simulations. Tap any folder to open the dossier and inspect committee files.
-          </p>
+        <h2 className="font-['Bebas_Neue'] text-3xl sm:text-5xl md:text-6xl tracking-wider text-white uppercase leading-tight sm:leading-none mb-2 text-center">
+          Where the Debate Happens
+        </h2>
+        <p className="font-['Oswald'] text-xs sm:text-sm font-normal text-zinc-400 max-w-xl mx-auto tracking-wide uppercase leading-relaxed text-center">
+          Seven committees. Tap any folder to open its Agenda, Allocation Matrix, EB Info &amp; Background Guide.
+        </p>
       </div>
 
-      {/* Glass Folder Cards Grid: 2-column compact grid on mobile, flex-wrap on desktop */}
-      <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-items-center justify-center gap-x-2.5 gap-y-3 sm:gap-10 lg:gap-12 pb-4 sm:pb-8">
-        {COMMITTEES.map((comm, idx) => (
-          <div key={comm.id} className="w-full sm:w-auto sm:max-w-[310px] flex justify-center transition-transform duration-300 sm:hover:scale-[1.02]">
+      {/* Interactive Glass Folders — 2 per row on phones, flex-wrap grid on tablet/desktop */}
+      <div className="relative z-10 max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-y-5 gap-x-3.5 sm:gap-10 lg:gap-12 pb-6 sm:pb-8">
+        {COMMITTEES.map((comm) => (
+          <div
+            key={comm.id}
+            className={`flex justify-center transition-transform duration-300 sm:hover:scale-[1.02] ${
+              activeFolder === comm.id ? "relative z-40" : "relative z-10"
+            }`}
+          >
             <GlassFolder
               label={comm.label}
-              meta={comm.meta}
+              meta={comm.shortMeta}
               tone={comm.tone}
               art={comm.art}
               seed={comm.seed}
               files={comm.files}
               action="more"
               width={folderWidth}
-              appear={true}
-              appearDelay={idx * 60}
+              appear={false}
               open={activeFolder === comm.id}
               onOpenChange={(isOpen) => setActiveFolder(isOpen ? comm.id : null)}
-              onFileSelect={(file) => handleFileSelect(file, comm.label)}
+              onFileSelect={(file) => handleFileSelect(file, comm)}
               menu={[
+                {
+                  label: comm.videoUrl ? "Open Agenda & Video" : "Open Agenda",
+                  onSelect: () => setSelectedAgendaComm(comm),
+                },
                 {
                   label: "Register as Delegate",
                   onSelect: () => {
@@ -280,7 +152,118 @@ export default function CommitteesSection() {
           </div>
         ))}
       </div>
+
+      {/* Agenda & Reveal Video Modal */}
+      {selectedAgendaComm && (
+        <div
+          className="fixed inset-0 z-[100050] bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${selectedAgendaComm.label} Agenda`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedAgendaComm(null);
+          }}
+        >
+          <div
+            className={`relative w-full overflow-hidden rounded-2xl border border-white/15 bg-[#050506] text-white shadow-[0_32px_90px_rgba(0,0,0,0.95)] ${
+              selectedAgendaComm.videoUrl
+                ? "max-w-[94vw] md:max-w-5xl max-h-[92vh] overflow-y-auto"
+                : "max-w-2xl max-h-[92vh] overflow-y-auto"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedAgendaComm(null)}
+              aria-label="Close"
+              className="absolute top-3 right-3 z-20 w-9 h-9 rounded-lg border border-white/20 bg-black/85 hover:bg-white hover:text-black text-white flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div
+              className={
+                selectedAgendaComm.videoUrl
+                  ? "flex flex-col md:flex-row items-stretch"
+                  : "p-6 sm:p-8"
+              }
+            >
+              {selectedAgendaComm.videoUrl && (
+                <div className="w-full md:w-[56%] bg-black flex items-center justify-center md:border-r border-white/10 p-2 sm:p-4">
+                  <video
+                    key={selectedAgendaComm.videoUrl}
+                    src={selectedAgendaComm.videoUrl}
+                    controls
+                    autoPlay
+                    loop
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-auto max-h-[84vh] rounded-xl bg-black object-contain"
+                  />
+                </div>
+              )}
+
+              <div
+                className={
+                  selectedAgendaComm.videoUrl
+                    ? "hidden md:flex md:w-[44%] p-7 lg:p-8 flex-col justify-between gap-6"
+                    : "flex flex-col justify-between gap-6"
+                }
+              >
+                <div className="space-y-4">
+                  <div>
+                    <span className="inline-block text-[10px] font-mono uppercase tracking-[0.22em] text-zinc-400">
+                      Resolve MUN 2.0 · Agenda
+                    </span>
+                    <h3
+                      className="m-0 mt-1.5 text-3xl sm:text-4xl font-bold uppercase tracking-tight text-white"
+                      style={{ fontFamily: "'Oswald', sans-serif" }}
+                    >
+                      {selectedAgendaComm.label}
+                    </h3>
+                    <p className="m-0 mt-1 text-xs font-mono text-zinc-400">
+                      {selectedAgendaComm.fullName}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-white/12 bg-white/[0.03] p-4 sm:p-5">
+                    <span className="block text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-500 mb-2">
+                      Agenda
+                    </span>
+                    <p
+                      className={`m-0 leading-relaxed ${
+                        selectedAgendaComm.id === "marvel"
+                          ? "text-2xl font-bold tracking-[0.22em] uppercase text-white font-mono"
+                          : "text-sm sm:text-[15px] text-zinc-100"
+                      }`}
+                    >
+                      {selectedAgendaComm.agenda}
+                    </p>
+                    {selectedAgendaComm.statusNote && (
+                      <p className="m-0 mt-2 text-xs font-mono uppercase tracking-widest text-zinc-400">
+                        {selectedAgendaComm.statusNote}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/10">
+                  <span className="text-[11px] font-mono text-zinc-500">
+                    26–27 Dec 2026 · Northfield International School
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openDelegateReg}
+                    className="h-9 px-4 rounded-lg bg-white text-black hover:bg-zinc-200 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <span>Register for {selectedAgendaComm.label}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
-

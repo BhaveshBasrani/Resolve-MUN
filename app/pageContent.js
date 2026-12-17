@@ -91,11 +91,11 @@ export const homeHtml = `
       <!-- 3. Organizing Committee (OC) -->
       <div id="pathwayCardOc" class="selection-card selection-card--oc" onclick="selectPathway('oc')" style="cursor: pointer; border: 1px solid rgba(56, 189, 248, 0.3);">
         <div class="selection-card-header">
-          <span id="pathwayBadgeOc" class="selection-badge" style="background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);">SALARIED ROLE · OPEN</span>
+          <span id="pathwayBadgeOc" class="selection-badge" style="background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);">PAID TEAM ROLE · OPEN</span>
         </div>
         <div class="selection-card-body">
           <h3 style="font-size: 1.05rem; color: #fff;">ORGANIZING COMMITTEE</h3>
-          <p style="font-size: 0.72rem;">Salaried role — choose from ₹1,500 / ₹1,000 / ₹750 tiers or Pay Later.</p>
+          <p style="font-size: 0.72rem;">Join the team &amp; earn per referral — pick your ₹750, ₹1,000, or ₹1,500 plan.</p>
         </div>
         <div class="selection-card-action">
           <span class="selection-btn-ghost text-xs">Apply for OC &rarr;</span>
@@ -353,7 +353,7 @@ export const homeHtml = `
           <div class="payment-qr-block">
             <span class="payment-step-indicator">1. SCAN QR CODE OR LAUNCH UPI APP</span>
             <div class="qr-container">
-              <img id="paymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D9618768589%40nyes%26pn%3DNukala%2520Sai%2520Teja%26am%3D2670%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Delegate%2520Fee&ecLevel=M&margin=1" alt="Official Payment QR Code">
+              <img id="paymentQRImage" data-nosnippet src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Official Payment QR Code" loading="lazy">
             </div>
 
             <!-- Direct UPI Launch Button for Mobile Users -->
@@ -371,7 +371,7 @@ export const homeHtml = `
             </div>
 
             <p class="payment-verified-note">
-              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Nukala Sai Teja</strong> &bull; Delegate Affairs (4–7 PM): <strong>Dhanvi +91 76748 53040</strong> · <strong>Parinitha +91 95736 58740</strong>
+              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong class="live-upi-payee">Nukala Sai Teja</strong> &bull; Delegate Affairs (4–7 PM): <strong>Dhanvi +91 76748 53040</strong> · <strong>Parinitha +91 95736 58740</strong>
             </p>
           </div>
 
@@ -1547,10 +1547,10 @@ export const homeHtml = `
     <form id="ocRegForm" action="javascript:void(0);" novalidate>
       <!-- STEP 1: PERSONAL & CORE DETAILS -->
       <div class="form-step active" id="ocStep1">
-        <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
-          <p style="margin: 0; font-size: 0.78rem; color: #ffffff; font-weight: 700;">Salaried Role · Organizing Committee</p>
-          <p style="margin: 4px 0 0 0; font-size: 0.72rem; color: rgba(255,255,255,0.7); line-height: 1.45;">
-            OC members are eligible for performance-based remuneration &amp; referral commissions per the OC Terms &amp; Conditions.
+        <div style="background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
+          <p style="margin: 0; font-size: 0.78rem; color: #ffffff; font-weight: 700;">Paid Team Role · Organizing Committee</p>
+          <p style="margin: 4px 0 0 0; font-size: 0.72rem; color: rgba(255,255,255,0.72); line-height: 1.45;">
+            Help run Resolve MUN 2.0 behind the scenes and earn cash for every delegate you bring in with your personal OC referral code.
           </p>
         </div>
 
@@ -1620,7 +1620,7 @@ export const homeHtml = `
 
         <div class="form-sticky-footer">
           <button type="button" class="btn-next btn-full-width" onclick="nextOcStep(2)">
-            Next: Experience &amp; Fee Tier
+            Next: Choose Plan &amp; Pay
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           </button>
         </div>
@@ -1639,27 +1639,67 @@ export const homeHtml = `
         </div>
 
         <div class="form-group">
-          <label for="ocFeeTier">Select OC Registration Fee Tier <span style="color:#f87171;">*</span></label>
-          <select id="ocFeeTier" required data-required="true" onchange="window.updateOcFeeTierUI && window.updateOcFeeTierUI(this.value)">
-            <option value="₹1,500 — Transport & T-Shirt Included" data-amount="1500" selected>₹1,500 — Transport &amp; T-Shirt Included</option>
-            <option value="₹1,000 — Transport Excluded (T-Shirt Included)" data-amount="1000">₹1,000 — Transport Excluded (T-Shirt Included)</option>
-            <option value="₹750 — Transport & T-Shirt Excluded" data-amount="750">₹750 — Transport &amp; T-Shirt Excluded</option>
-            <option value="Pay Later" data-amount="0">Pay Later (Complete Payment After Selection)</option>
+          <label for="ocFeeTier">1. Choose Your OC Plan <span style="color:#f87171;">*</span></label>
+          <div id="ocPlanCards" style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 6px;">
+            <button type="button" class="oc-plan-card" data-plan-value="₹1,500 — Transport & T-Shirt Included" data-amount="1500" onclick="window.selectOcPlan && window.selectOcPlan('₹1,500 — Transport & T-Shirt Included')" style="text-align: left; padding: 13px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.14); color: #fff; cursor: pointer; transition: all 0.2s ease;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-weight: 700; font-size: 0.92rem; letter-spacing: 0.01em;">Full Plan · Transport Included</span>
+                <span style="font-family: var(--font-mono, monospace); font-weight: 700; font-size: 0.95rem; color: #38bdf8;">₹1,500</span>
+              </div>
+              <div style="margin-top: 5px; font-size: 0.72rem; color: rgba(255,255,255,0.72); display: flex; flex-wrap: wrap; gap: 6px 12px;">
+                <span>✓ Bus Transport</span>
+                <span>✓ Official OC T-Shirt</span>
+                <span>✓ Meals &amp; ID Card</span>
+              </div>
+            </button>
+
+            <button type="button" class="oc-plan-card" data-plan-value="₹1,000 — Transport Excluded (T-Shirt Included)" data-amount="1000" onclick="window.selectOcPlan && window.selectOcPlan('₹1,000 — Transport Excluded (T-Shirt Included)')" style="text-align: left; padding: 13px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.14); color: #fff; cursor: pointer; transition: all 0.2s ease;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-weight: 700; font-size: 0.92rem; letter-spacing: 0.01em;">Standard Plan · No Transport</span>
+                <span style="font-family: var(--font-mono, monospace); font-weight: 700; font-size: 0.95rem; color: #fff;">₹1,000</span>
+              </div>
+              <div style="margin-top: 5px; font-size: 0.72rem; color: rgba(255,255,255,0.68); display: flex; flex-wrap: wrap; gap: 6px 12px;">
+                <span>✓ Official OC T-Shirt</span>
+                <span>✓ Meals &amp; ID Card</span>
+                <span style="color: rgba(248,113,113,0.85);">✕ No Transport</span>
+              </div>
+            </button>
+
+            <button type="button" class="oc-plan-card" data-plan-value="₹750 — Transport & T-Shirt Excluded" data-amount="750" onclick="window.selectOcPlan && window.selectOcPlan('₹750 — Transport & T-Shirt Excluded')" style="text-align: left; padding: 13px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.14); color: #fff; cursor: pointer; transition: all 0.2s ease;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-weight: 700; font-size: 0.92rem; letter-spacing: 0.01em;">Basic Plan · Meals &amp; ID Only</span>
+                <span style="font-family: var(--font-mono, monospace); font-weight: 700; font-size: 0.95rem; color: #fff;">₹750</span>
+              </div>
+              <div style="margin-top: 5px; font-size: 0.72rem; color: rgba(255,255,255,0.68); display: flex; flex-wrap: wrap; gap: 6px 12px;">
+                <span>✓ Meals &amp; ID Card</span>
+                <span style="color: rgba(248,113,113,0.85);">✕ No Transport</span>
+                <span style="color: rgba(248,113,113,0.85);">✕ No T-Shirt</span>
+              </div>
+            </button>
+          </div>
+          <p style="margin: 8px 0 0 0; font-size: 0.7rem; color: rgba(255,255,255,0.52);">
+            Note: Conference bus transport is ONLY available on the ₹1,500 Full Plan.
+          </p>
+          <select id="ocFeeTier" required data-required="true" onchange="window.updateOcFeeTierUI && window.updateOcFeeTierUI(this.value)" style="position:absolute;opacity:0;pointer-events:none;height:1px;width:1px;" tabindex="-1" aria-hidden="true">
+            <option value="" disabled selected>Choose your OC Plan</option>
+            <option value="₹1,500 — Transport & T-Shirt Included" data-amount="1500">₹1,500 — Full Plan (Transport + T-Shirt + Meals)</option>
+            <option value="₹1,000 — Transport Excluded (T-Shirt Included)" data-amount="1000">₹1,000 — Transport Excluded (T-Shirt + Meals)</option>
+            <option value="₹750 — Transport & T-Shirt Excluded" data-amount="750">₹750 — Basic Plan (Transport &amp; T-Shirt Excluded)</option>
           </select>
         </div>
 
-        <!-- OC UPI Payment Card (Hidden automatically when 'Pay Later' is chosen) -->
+        <!-- OC UPI Payment Card (Always required — choose plan & pay) -->
         <div id="ocPaymentCardWrapper" class="payment-card">
           <div class="payment-qr-block">
-            <span class="payment-step-indicator">1. SCAN QR CODE OR LAUNCH UPI APP</span>
+            <span id="ocQRScanLabel" class="payment-step-indicator">2. PICK A PLAN ABOVE &amp; SCAN QR TO PAY</span>
             <div class="qr-container">
-              <img id="ocPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D9618768589%40nyes%26pn%3DNukala%2520Sai%2520Teja%26am%3D1500%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520OC%2520Fee&ecLevel=M&margin=1" alt="OC Payment QR Code">
+              <img id="ocPaymentQRImage" data-nosnippet src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="OC Payment QR Code" loading="lazy">
             </div>
 
             <!-- Direct UPI Launch Button for Mobile Users -->
             <a id="ocPayUpiMobileLink" href="upi://pay?pa=9618768589@nyes&pn=Nukala%20Sai%20Teja&am=1500&cu=INR&tn=Resolve%20MUN%202026%20OC%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-              <span>Pay via UPI</span>
+              <span id="ocPayUpiMobileLabel">Pay via UPI</span>
             </a>
 
             <div class="upi-box">
@@ -1670,21 +1710,21 @@ export const homeHtml = `
               </button>
             </div>
             <p class="payment-verified-note">
-              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong>Nukala Sai Teja</strong> &bull; OC Heads (4–7 PM): <strong>Anshu +91 891 977 9020</strong> · <strong>Devansh +91 70759 05890</strong>
+              <span style="color: #22c55e; font-weight: 700;">✓</span> Payee: <strong class="live-upi-payee">Nukala Sai Teja</strong> &bull; OC Heads (4–7 PM): <strong>Anshu +91 891 977 9020</strong> · <strong>Devansh +91 70759 05890</strong>
             </p>
           </div>
 
           <div class="form-group" style="margin-top: 14px;">
-            <label for="ocTxnID">2. Transaction ID / 12-Digit UPI UTR (Required if paying now)</label>
-            <input type="text" id="ocTxnID" name="transactionId" inputmode="numeric" placeholder="Enter 12-digit UPI UTR / Transaction ID" autocomplete="off">
+            <label for="ocTxnID">2. Transaction ID / UPI UTR <span style="color:#f87171;">*</span></label>
+            <input type="text" id="ocTxnID" name="transactionId" placeholder="Enter UPI UTR or Transaction ID" required data-required="true" autocomplete="off">
           </div>
 
           <div class="form-group">
-            <label for="ocDriveLink">3. Upload Payment Screenshot</label>
+            <label for="ocDriveLink">3. Upload Payment Screenshot <span style="color:#f87171;">*</span></label>
             <label class="file-upload-wrapper" for="ocDriveLink">
               <span class="file-upload-btn">Choose File</span>
               <span class="file-name">No file chosen</span>
-              <input type="file" id="ocDriveLink" name="paymentProof" class="file-upload-input" accept="image/*,.pdf">
+              <input type="file" id="ocDriveLink" name="paymentProof" class="file-upload-input" accept="image/*,.pdf" required data-required="true">
             </label>
           </div>
         </div>
@@ -2104,7 +2144,7 @@ export const homeHtml = `
         </div>
       </div>
       <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 0.73rem; line-height: 1.5; color: #e4e4e7;">
-        <strong style="color: #ffffff;">Eligibility:</strong> Minimum <strong>8 delegates</strong> · Every delegate must <strong>register individually</strong> · At least <strong>1 delegate in each of the 7 committees</strong> · Delegation Head must send the final roster sheet <strong>at least 3 days before the conference (by 23 Dec 2026)</strong>.
+        <strong style="color: #ffffff;">Eligibility:</strong> Minimum <strong>8 delegates</strong> · Every delegate must <strong>register individually</strong> · At least <strong>1 delegate in each of the 7 committees</strong> · Delegation Head must send the final delegate list <strong>at least 3 days before the conference (by 23 Dec 2026)</strong>.
         <span style="display: block; margin-top: 5px;"><strong style="color: #ffffff;">Marksheet will NOT be averaged:</strong> Total cumulative points win (e.g., 4 BDs + 3 HCs in 20 beats 2 BDs + 1 HC in 15). <a href="/delegation" style="color: #7dd3fc; text-decoration: underline;">View full Delegation Policy &rarr;</a></span>
       </div>
     </div>
@@ -2170,11 +2210,11 @@ export const homeHtml = `
       <div class="form-step" id="delStep3">
         <div class="payment-banner" style="text-align: center; margin-bottom: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 16px;">
           <div style="display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: #ffffff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); padding: 3px 10px; border-radius: 6px; margin-bottom: 8px;">
-            Institutional Contingent · Min 15 Delegates
+            School / Group Delegation · Min 8 Delegates
           </div>
-          <div id="delTotalPriceDisplay" style="font-size: 1.35rem; font-weight: 800; color: #ffffff; letter-spacing: -0.02em; margin: 4px 0 0 0; font-family: 'Inter', system-ui, sans-serif;">Custom Secretariat Quote</div>
+          <div id="delTotalPriceDisplay" style="font-size: 1.35rem; font-weight: 800; color: #ffffff; letter-spacing: -0.02em; margin: 4px 0 0 0; font-family: 'Inter', system-ui, sans-serif;">Custom Delegation Quote</div>
           <p id="delPerDelegateNote" style="font-size: 12px; color: rgba(255,255,255,0.7); margin-top: 6px; line-height: 1.5;">
-            Delegation pricing is not fixed. Submit your 15+ delegate roster below and the Resolve MUN Secretariat will issue a custom institutional quote based on your contingent size.
+            Delegation pricing depends on your group size. Submit your 8+ delegate list below and our team will send you a custom quote.
           </p>
         </div>
 
@@ -2207,7 +2247,7 @@ export const homeHtml = `
 
         <div class="form-actions form-sticky-footer">
           <button type="button" class="btn-back" onclick="nextDelStep(2)">Back</button>
-          <button type="submit" class="btn-next" id="delSubmitBtn">Request Price Quote &amp; Submit Roster</button>
+          <button type="submit" class="btn-next" id="delSubmitBtn">Request Price Quote &amp; Submit List</button>
         </div>
       </div>
     </form>
@@ -2336,7 +2376,7 @@ export const homeHtml = `
             <label style="text-align: center; margin-bottom: 12px; font-size: 0.65rem; letter-spacing: 0.2em; opacity: 0.6; display: block;">1. SCAN UPI QR CODE TO PAY ₹499</label>
             <div style="text-align: center;">
               <div class="qr-container">
-                <img id="socialsPaymentQRImage" src="https://quickchart.io/qr?size=300&text=upi%3A%2F%2Fpay%3Fpa%3D9618768589%40nyes%26pn%3DNukala%2520Sai%2520Teja%26am%3D499%26cu%3DINR%26tn%3DResolve%2520MUN%25202026%2520Socials%2520Pass&ecLevel=M&margin=1" alt="Socials Pass Payment QR Code">
+                <img id="socialsPaymentQRImage" data-nosnippet src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Socials Pass Payment QR Code" loading="lazy">
               </div>
 
               <!-- Direct UPI Launch Button for Mobile Users -->
@@ -2355,7 +2395,7 @@ export const homeHtml = `
                 </button>
               </div>
               <p class="payment-contact" style="margin-top: 6px; font-size: 0.7rem; color: rgba(255,255,255,0.6);">
-                <span style="color: #22c55e; font-weight: 600;">✓ Verified Payee:</span> <span>Nukala Sai Teja</span>
+                <span style="color: #22c55e; font-weight: 600;">✓ Verified Payee:</span> <span class="live-upi-payee">Nukala Sai Teja</span>
               </p>
             </div>
             <p class="payment-note" style="margin-top: 10px;">Scan with any UPI app or transfer directly to the UPI ID</p>
@@ -2377,7 +2417,7 @@ export const homeHtml = `
         </div>
 
         <div class="payment-footer">
-          <p class="payment-contact">Verified Payee: <span>Nukala Sai Teja</span> &bull; Delegate Affairs (4–7 PM): <span>Dhanvi +91 76748 53040 · Parinitha +91 95736 58740</span></p>
+          <p class="payment-contact">Verified Payee: <span class="live-upi-payee">Nukala Sai Teja</span> &bull; Delegate Affairs (4–7 PM): <span>Dhanvi +91 76748 53040 · Parinitha +91 95736 58740</span></p>
         </div>
 
         <div class="form-actions" style="margin-top: 14px;">

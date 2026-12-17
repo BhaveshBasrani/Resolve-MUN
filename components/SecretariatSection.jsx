@@ -19,6 +19,7 @@ const BASE_MEMBERS = [
   {
     id: "cofounder-abhilash",
     name: "Abhilash Vijayakumar",
+    email: "theabhilashvijayakumar@gmail.com",
     role: "Co-Founder",
     team: "Resolve MUN 2.0",
     image: "/images/secretariat/abhilashvijayakumar-co-founder.jpg",
@@ -345,6 +346,7 @@ const BASE_MEMBERS = [
   {
     id: "usg-marketing-mokshagn",
     name: "Mokshagn Chowdary",
+    email: "mokshagn.g@gmail.com",
     role: "USG Marketing",
     team: "Resolve MUN 2.0",
     image: "/images/secretariat/mokshagnchowdary-usgmarketing.jpg",
@@ -499,13 +501,20 @@ export default function SecretariatSection() {
     });
 
     // Automatically append any newly onboarded Secretariat member who uploaded a badge photo
+    const normKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+    const claimedFirstRole = new Set(
+      baseMapped.map((m) => `${normKey(m.name).split(" ")[0] || ""}|${normKey(m.role)}`)
+    );
     const dynamicExtras = [];
     for (let i = 0; i < customBios.length; i++) {
       const row = customBios[i];
       const em = String(row.email || "").toLowerCase().trim();
       if (!em || claimedEmails.has(em)) continue;
       if (!row.onboarded || !row.avatarUrl) continue;
+      const firstRoleKey = `${normKey(row.fullName).split(" ")[0] || ""}|${normKey(row.allottedRole)}`;
+      if (firstRoleKey !== "|" && claimedFirstRole.has(firstRoleKey)) continue;
       claimedEmails.add(em);
+      if (firstRoleKey !== "|") claimedFirstRole.add(firstRoleKey);
 
       const dynMember = {
         id: `sec-auto-${em.replace(/[^a-z0-9]/g, "").slice(0, 14)}`,

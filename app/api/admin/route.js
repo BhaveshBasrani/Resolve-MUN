@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase, DEFAULT_SITE_SETTINGS, DEFAULT_COMMITTEE_CAPACITIES, normalizeSettings, resolveFlashSale } from '@/lib/supabase';
+import { getCommitteeAgenda } from '@/lib/committeeAgendas';
 import { buildResolveEmailHtml } from '@/lib/emailTemplates';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { sendTransactionalEmail, notifyReferralCodeUsed, getEmailQuotaStats, RESOLVE_CC_EMAIL } from '@/lib/mailer';
@@ -39,19 +40,40 @@ export async function GET(request) {
     const isPublicSettingsOnly = searchParams.get('mode') === 'settings';
     const forceRefresh = searchParams.get('refresh') === 'true';
 
-    // Public settings endpoint
+    // Public settings endpoint (with automatic 5-registration UPI rotation)
     if (isPublicSettingsOnly) {
       let settings = { ...DEFAULT_SITE_SETTINGS };
+      const UPI_POOL = [
+        { upiId: '9618768589@nyes', upiPayee: 'Nukala Sai Teja' },
+        { upiId: '6301550628@nyes', upiPayee: 'Bejugam Aditya' },
+      ];
       if (supabase) {
         try {
-          const { data: sysData } = await supabase
-            .from('system_settings')
-            .select('*')
-            .eq('id', 'global')
-            .maybeSingle();
-          if (sysData && Object.keys(sysData).length > 0) {
-            settings = normalizeSettings(sysData);
+          // Compute start of current IST calendar day in UTC ISO
+          const istOffsetMs = 5.5 * 60 * 60 * 1000;
+          const istNow = new Date(Date.now() + istOffsetMs);
+          istNow.setUTCHours(0, 0, 0, 0);
+          const todayStartIso = new Date(istNow.getTime() - istOffsetMs).toISOString();
+
+          const [sysRes, delCountRes, ocCountRes] = await Promise.all([
+            supabase.from('system_settings').select('*').eq('id', 'global').maybeSingle(),
+            supabase.from('delegates').select('*', { count: 'exact', head: true }).gte('created_at', todayStartIso),
+            supabase.from('oc_applications').select('*', { count: 'exact', head: true }).gte('created_at', todayStartIso),
+          ]);
+          if (sysRes?.data && Object.keys(sysRes.data).length > 0) {
+            settings = normalizeSettings(sysRes.data);
           }
+          const todayCount = Number(delCountRes?.count || 0) + Number(ocCountRes?.count || 0);
+          const activeIndex = Math.floor(todayCount / 5) % UPI_POOL.length;
+          const activeUpi = UPI_POOL[activeIndex];
+          settings.upiId = activeUpi.upiId;
+          settings.upiPayee = activeUpi.upiPayee;
+          settings.upiRotation = {
+            activeIndex,
+            todayCount,
+            switchEvery: 5,
+            pool: UPI_POOL,
+          };
         } catch (_) { }
       }
       return NextResponse.json({ status: 'success', settings }, { headers: { 'Cache-Control': 'no-store' } });
@@ -1162,13 +1184,34 @@ export async function POST(request) {
       const why = String(body.why || '').trim();
       const attributes = String(body.attributes || '').trim();
       const additionalInfo = String(body.additional_info || body.additionalInfo || '').trim();
-      const feeTier = String(body.feeTier || body.payment_tier || '₹1,500 — Full Plan (Transport + T-Shirt + Meals)').trim();
+      const feeTier = String(body.feeTier || body.payment_tier || '').trim();
       const referral = String(body.referral || body.referral_code || '').trim().toUpperCase();
       const isPayLater = feeTier.toLowerCase().includes('later') || feeTier.toLowerCase().includes('exempt');
-      const utr = String(body.payment_utr || body.paymentUTR || body.txnID || '').trim() || (isPayLater ? 'PAY_LATER' : 'PENDING');
-      const transport = feeTier.toLowerCase().includes('excluded') || feeTier.toLowerCase().includes('no transport') || feeTier.includes('750') || feeTier.includes('1,000')
-        ? 'No'
-        : String(body.transport || 'Yes').trim();
+      const rawUtr = String(body.payment_utr || body.paymentUTR || body.txnID || '').trim();
+      if (!body.adminOverride && (!feeTier || isPayLater)) {
+        return NextResponse.json(
+          { status: 'error', message: 'Please choose an OC plan (₹1,500 / ₹1,000 / ₹750) and complete UPI payment to submit.' },
+          { status: 400 }
+        );
+      }
+      if (!body.adminOverride && rawUtr.replace(/[^a-zA-Z0-9]/g, '').length < 6) {
+        return NextResponse.json(
+          { status: 'error', message: 'A valid UPI UTR / Transaction ID is required for OC registration.' },
+          { status: 400 }
+        );
+      }
+      const utr = rawUtr || 'PENDING';
+      const tierLowerOc = feeTier.toLowerCase();
+      const isFull1500Oc =
+        !isPayLater &&
+        !tierLowerOc.includes('excluded') &&
+        !tierLowerOc.includes('no transport') &&
+        !tierLowerOc.includes('basic') &&
+        (tierLowerOc.includes('1,500') || tierLowerOc.includes('1500'));
+      const transport = isFull1500Oc ? 'Yes' : 'No';
+      const feeAmountNum = Number(
+        body.fee_amount || body.feeAmount || (isFull1500Oc ? 1500 : tierLowerOc.includes('1,000') || tierLowerOc.includes('1000') ? 1000 : 750)
+      );
 
       let savedAppId = String(body.appId || `RM-OC-${Math.floor(1000 + Math.random() * 9000)}`).replace(/^RM26-OC-/i, 'RM-OC-');
       const rawProof = String(body.payment_screenshot_url || body.paymentScreenshotUrl || body.payment_screenshot_link || body.paymentScreenshotBase64 || body.screenshotBase64 || body.cvBase64 || '').trim();
@@ -1235,6 +1278,7 @@ export async function POST(request) {
             allocated_department: String(body.department || 'Organizing Committee').trim(),
             fee_tier: feeTier,
             payment_tier: feeTier,
+            fee_amount: feeAmountNum,
             referral_code: referral,
             transport,
             transport_needed: transport,
@@ -2436,10 +2480,21 @@ export async function POST(request) {
           } else if (targetEmail) {
             q = q.ilike('email', targetEmail);
           }
-          await q;
+          const { error: allotErr } = await q;
+          if (allotErr) {
+            console.error("[Supabase] Allotment update FAILED:", allotErr.message);
+            return NextResponse.json(
+              { status: 'error', message: `Database error saving allocation: ${allotErr.message}` },
+              { status: 500 }
+            );
+          }
           adminDataCache = null;
         } catch (e) {
-          console.warn("[Supabase] Allotment notice:", e.message);
+          console.error("[Supabase] Allotment exception:", e.message);
+          return NextResponse.json(
+            { status: 'error', message: `Could not save allocation: ${e.message}` },
+            { status: 500 }
+          );
         }
       }
 
@@ -2470,21 +2525,27 @@ export async function POST(request) {
       const allotQrPayload = `RESOLVE26:${shortAllotId}:${delEmail || ''}:${body.committee || ''}`;
       const allotQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=12&color=000000&bgcolor=ffffff&data=${encodeURIComponent(allotQrPayload)}`;
 
-      // Send ONLY ONE official Allocation & QR Desk Pass email
-      let dispatchStatus = 'sent';
-      if (delEmail && delEmail.includes('@')) {
-        const allotSubject = `Official Allocation: ${body.committee} (${body.country}) — Resolve MUN 2.0`;
-        const allotText = `Your official committee and country allocation for Resolve MUN 2.0 is now confirmed:\n\nCommittee: ${body.committee}\nPortfolio / Country: ${body.country}\nDelegate ID: ${shortAllotId}\n\nPlease show the attached QR Gate Pass at the registration desk at Northfield International School on 26, 27 December 2026 for check-in.`;
+      // Send ONLY ONE official Allocation & QR Desk Pass email (respects sendEmail === false)
+      const shouldSendEmail = body.sendEmail !== false;
+      const agendaObj = getCommitteeAgenda(body.committee);
+      const agendaLine = agendaObj
+        ? `\nOfficial Agenda: ${agendaObj.agenda}${agendaObj.statusNote ? ` (${agendaObj.statusNote})` : ''}`
+        : '';
+      let dispatchStatus = shouldSendEmail ? 'skipped (no email)' : 'skipped (disabled by admin)';
+      if (shouldSendEmail && delEmail && delEmail.includes('@')) {
+        const displayComm = String(body.committee || '').replace(/\s*\(Lumen\)/i, '').trim() || body.committee;
+        const allotSubject = `Official Allocation: ${displayComm} (${body.country}) — Resolve MUN 2.0`;
+        const allotText = `Your official committee and country allocation for Resolve MUN 2.0 is now confirmed:\n\nCommittee: ${displayComm}\nPortfolio / Country: ${body.country}\nDelegate ID: ${shortAllotId}${agendaLine}\n\nPlease show the attached QR Gate Pass at the registration desk at Northfield International School on 26, 27 December 2026 for check-in.`;
         const allotHtml = buildResolveEmailHtml({
           eyebrow: 'Step 3 of 3 · Official Committee Allocation',
-          title: `${body.committee} — ${body.country}`,
+          title: `${displayComm} — ${body.country}`,
           recipientName: delName || 'Delegate',
           bodyText: allotText,
           ctaLabel: 'Open Digital Gate Pass',
           ctaUrl: 'https://resolvemun.in/dashboard',
           highlightBox: {
             label: 'Allotted Committee & Portfolio',
-            value: `${body.committee} · ${body.country} (${shortAllotId})`,
+            value: `${displayComm} · ${body.country} (${shortAllotId})`,
           },
           qrCodeUrl: allotQrUrl,
           qrCaption: `Show this QR pass (${shortAllotId}) at the registration desk at Northfield International School`,

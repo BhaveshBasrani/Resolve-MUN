@@ -36,10 +36,30 @@ const SPLIT_PRESETS = [
 ];
 
 const OC_FEE_PLANS = [
-  "₹1,500 — Full Plan (Transport + T-Shirt + Meals)",
-  "₹1,000 — No Transport (T-Shirt + Meals)",
-  "₹750 — Basic Plan (ID + Meals)",
-  "Pay Later / Exempt",
+  {
+    value: "₹1,500 — Full Plan (Transport + T-Shirt + Meals)",
+    title: "Full Plan · Transport Included",
+    price: "₹1,500",
+    amount: 1500,
+    transport: "Yes",
+    perks: ["✓ Bus Transport", "✓ Official OC T-Shirt", "✓ Meals & ID Card"],
+  },
+  {
+    value: "₹1,000 — No Transport (T-Shirt + Meals)",
+    title: "Standard Plan · No Transport",
+    price: "₹1,000",
+    amount: 1000,
+    transport: "No",
+    perks: ["✓ Official OC T-Shirt", "✓ Meals & ID Card", "✕ No Transport"],
+  },
+  {
+    value: "₹750 — Basic Plan (ID + Meals)",
+    title: "Basic Plan · Meals & ID Only",
+    price: "₹750",
+    amount: 750,
+    transport: "No",
+    perks: ["✓ Meals & ID Card", "✕ No Transport", "✕ No T-Shirt"],
+  },
 ];
 
 const OC_DEPARTMENTS = [
@@ -67,7 +87,6 @@ export default function OcOnboardingPortalPage() {
   const [proofBase64, setProofBase64] = useState("");
   const [quickProofUtr, setQuickProofUtr] = useState("");
   const [quickProofSaving, setQuickProofSaving] = useState(false);
-  const [paymentTiming, setPaymentTiming] = useState("PAY_NOW");
   const [upiConfig, setUpiConfig] = useState({ upiId: "9618768589@nyes", upiPayee: "Nukala Sai Teja" });
 
   const getOcPlanAmount = (tierStr) => {
@@ -108,7 +127,7 @@ export default function OcOnboardingPortalPage() {
     grade: "",
     dob: "",
     department: "Delegate Affairs",
-    feeTier: OC_FEE_PLANS[0],
+    feeTier: OC_FEE_PLANS[0].value,
     transport: "Yes",
     address: "",
     instagram: "",
@@ -142,8 +161,14 @@ export default function OcOnboardingPortalPage() {
           grade: json.ocMember.grade || "",
           dob: json.ocMember.dob || "",
           department: json.ocMember.department || "Delegate Affairs",
-          feeTier: json.ocMember.feeTier || OC_FEE_PLANS[0],
-          transport: json.ocMember.transport || "No",
+          feeTier:
+            json.ocMember.feeTier && !String(json.ocMember.feeTier).toLowerCase().includes("later")
+              ? json.ocMember.feeTier
+              : OC_FEE_PLANS[0].value,
+          transport:
+            String(json.ocMember.feeTier || "").includes("1,500") || String(json.ocMember.feeTier || "").includes("1500")
+              ? "Yes"
+              : "No",
           address: json.ocMember.address || "",
           instagram: json.ocMember.instagram || "",
           paymentUtr: json.ocMember.paymentUtr === "OC-CONFIRMED" ? "" : json.ocMember.paymentUtr || "",
@@ -240,27 +265,22 @@ export default function OcOnboardingPortalPage() {
       return;
     }
     const selectedAmount = getOcPlanAmount(form.feeTier);
-    const isPayLater =
-      paymentTiming === "PAY_LATER" ||
-      String(form.feeTier || "").toLowerCase().includes("later") ||
-      selectedAmount === 0;
-    if (!isPayLater) {
-      if (!String(form.paymentUtr || "").trim() || String(form.paymentUtr || "").trim().length < 6) {
-        setFeedback({ type: "error", text: "Please enter your UPI UTR / Transaction Reference number after paying." });
-        return;
-      }
-      if (!form.paymentScreenshotUrl && !proofBase64) {
-        setFeedback({ type: "error", text: "Please upload your payment transaction screenshot for your selected OC plan." });
-        return;
-      }
+    if (!form.feeTier || String(form.feeTier).toLowerCase().includes("later") || selectedAmount <= 0) {
+      setFeedback({ type: "error", text: "Please select an OC plan (₹1,500, ₹1,000, or ₹750) before submitting." });
+      return;
+    }
+    if (!String(form.paymentUtr || "").trim() || String(form.paymentUtr || "").trim().length < 6) {
+      setFeedback({ type: "error", text: "Please enter your UPI UTR / Transaction Reference number after paying." });
+      return;
+    }
+    if (!form.paymentScreenshotUrl && !proofBase64) {
+      setFeedback({ type: "error", text: "Please upload your payment transaction screenshot for your selected OC plan." });
+      return;
     }
     setSaving(true);
     setFeedback({ type: "", text: "" });
     try {
-      const submittedFeeTier =
-        isPayLater && !String(form.feeTier || "").toLowerCase().includes("later")
-          ? `${form.feeTier} (Pay Later)`
-          : form.feeTier;
+      const derivedTransport = selectedAmount === 1500 ? "Yes" : "No";
       const res = await fetch("/api/referrals/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -268,10 +288,11 @@ export default function OcOnboardingPortalPage() {
           action: "COMPLETE_OC_ONBOARDING",
           email: user.email,
           ...form,
-          feeTier: submittedFeeTier,
-          paymentUtr: isPayLater ? "PAY_LATER" : form.paymentUtr,
-          paymentScreenshotUrl: isPayLater ? "" : form.paymentScreenshotUrl,
-          paymentScreenshotBase64: isPayLater ? "" : proofBase64 || "",
+          transport: derivedTransport,
+          feeTier: form.feeTier,
+          paymentUtr: form.paymentUtr,
+          paymentScreenshotUrl: form.paymentScreenshotUrl,
+          paymentScreenshotBase64: proofBase64 || "",
           screenshotName: proofFileName || "OC_Payment_Proof.png",
         }),
       });
@@ -406,12 +427,12 @@ export default function OcOnboardingPortalPage() {
           <div className="flex items-center justify-center gap-2.5">
             <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#7c3aed]" />
             <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-zinc-400 font-semibold">
-              GOOGLE FORMS OC ONBOARDING · OFFICIAL ROSTER
+              OC REGISTRATION · RESOLVE MUN 2.0
             </span>
             <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#7c3aed]" />
           </div>
           <h1 className="m-0 text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Resolve MUN 2.0 — OC Database Onboarding
+            Resolve MUN 2.0 — Organizing Committee
           </h1>
           <p className="m-0 text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
             For Organizing Committee members who registered via Google Forms · 26, 27 December 2026 · Northfield International School
@@ -1056,16 +1077,13 @@ export default function OcOnboardingPortalPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Transport Required? *</label>
-                  <select
-                    required
-                    value={form.transport}
-                    onChange={(e) => setForm((p) => ({ ...p, transport: e.target.value }))}
-                    className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-xs text-white focus:border-white focus:outline-none"
-                  >
-                    <option value="No">No — Self Commute</option>
-                    <option value="Yes">Yes — Transport Needed</option>
-                  </select>
+                  <label className="text-[11px] text-zinc-400">Bus Transport</label>
+                  <div className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-xs flex items-center justify-between">
+                    <span className={getOcPlanAmount(form.feeTier) === 1500 ? "text-emerald-400 font-semibold" : "text-zinc-400"}>
+                      {getOcPlanAmount(form.feeTier) === 1500 ? "Included (₹1,500 Plan)" : "Not Included (Self Commute)"}
+                    </span>
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase">Auto</span>
+                  </div>
                 </div>
               </div>
 
@@ -1106,16 +1124,12 @@ export default function OcOnboardingPortalPage() {
                 </div>
               </div>
 
-              {/* OC Fee Plan, Pay Now vs Pay Later, Live UPI QR & Payment Proof */}
+              {/* OC Fee Plan, Live UPI QR & Payment Proof (Payment Required) */}
               {(() => {
-                const ocAmount = getOcPlanAmount(form.feeTier);
-                const isExemptOrLater =
-                  paymentTiming === "PAY_LATER" ||
-                  String(form.feeTier || "").toLowerCase().includes("later") ||
-                  ocAmount === 0;
+                const ocAmount = getOcPlanAmount(form.feeTier) || 1500;
                 const upiDeepLink = `upi://pay?pa=${encodeURIComponent(upiConfig.upiId)}&pn=${encodeURIComponent(
                   upiConfig.upiPayee
-                )}&am=${encodeURIComponent(String(ocAmount || 1500))}&cu=INR&tn=${encodeURIComponent(
+                )}&am=${encodeURIComponent(String(ocAmount))}&cu=INR&tn=${encodeURIComponent(
                   "Resolve MUN 2.0 OC Fee"
                 )}`;
                 const qrUrl = `https://quickchart.io/qr?size=260&text=${encodeURIComponent(upiDeepLink)}&ecLevel=M&margin=1`;
@@ -1125,160 +1139,140 @@ export default function OcOnboardingPortalPage() {
 
                 return (
                   <div className="border border-[#262626] bg-[#050505] rounded-md p-4 space-y-4">
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-zinc-400 font-semibold">OC Fee Plan Chosen *</label>
-                      <select
-                        required
-                        value={form.feeTier}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const isPlanLater = val.toLowerCase().includes("later");
-                          if (isPlanLater) setPaymentTiming("PAY_LATER");
-                          setForm((p) => ({
-                            ...p,
-                            feeTier: val,
-                            transport: val.includes("1,500") ? "Yes" : val.includes("1,000") || val.includes("750") ? "No" : p.transport,
-                          }));
-                        }}
-                        className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-xs text-white focus:border-white focus:outline-none"
-                      >
-                        {OC_FEE_PLANS.map((plan) => (
-                          <option key={plan} value={plan}>
-                            {plan}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="space-y-2">
+                      <label className="text-[11px] text-zinc-400 font-semibold">Choose Your OC Plan *</label>
+                      <div className="grid grid-cols-1 gap-2">
+                        {OC_FEE_PLANS.map((plan) => {
+                          const selected = getOcPlanAmount(form.feeTier) === plan.amount;
+                          return (
+                            <button
+                              key={plan.value}
+                              type="button"
+                              onClick={() =>
+                                setForm((p) => ({
+                                  ...p,
+                                  feeTier: plan.value,
+                                  transport: plan.transport,
+                                }))
+                              }
+                              className={`text-left p-3 rounded-md border transition cursor-pointer ${
+                                selected
+                                  ? "bg-white/[0.08] border-white text-white"
+                                  : "bg-black border-[#262626] text-zinc-300 hover:border-zinc-500"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-white">{plan.title}</span>
+                                <span className="text-xs font-mono font-bold text-white">{plan.price}</span>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-zinc-400">
+                                {plan.perks.map((perk) => (
+                                  <span key={perk} className={perk.startsWith("✕") ? "text-red-400/80" : "text-zinc-300"}>
+                                    {perk}
+                                  </span>
+                                ))}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] text-zinc-500">
+                        Bus transport is ONLY included with the ₹1,500 Full Plan.
+                      </p>
                     </div>
 
-                    {/* Pay Now vs Pay Later Choice */}
-                    {ocAmount > 0 && (
-                      <div className="space-y-1.5">
-                        <span className="block text-[11px] text-zinc-400 font-semibold">Payment Option *</span>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setPaymentTiming("PAY_NOW")}
-                            className={`h-10 px-3 rounded-md border text-xs font-semibold transition cursor-pointer ${
-                              paymentTiming === "PAY_NOW"
-                                ? "bg-white text-black border-white"
-                                : "bg-black text-zinc-300 border-[#262626] hover:border-zinc-500"
-                            }`}
-                          >
-                            Pay Now (₹{ocAmount.toLocaleString("en-IN")})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPaymentTiming("PAY_LATER")}
-                            className={`h-10 px-3 rounded-md border text-xs font-semibold transition cursor-pointer ${
-                              paymentTiming === "PAY_LATER"
-                                ? "bg-white text-black border-white"
-                                : "bg-black text-zinc-300 border-[#262626] hover:border-zinc-500"
-                            }`}
-                          >
-                            Pay Later
-                          </button>
+                    {/* Live UPI QR + Copy UPI + Proof Upload BEFORE Submission */}
+                    <div className="space-y-4 pt-2 border-t border-[#1c1c20]">
+                      <div className="rounded-md border border-[#222226] bg-black p-4 flex flex-col sm:flex-row items-center gap-4">
+                        <div className="bg-white p-2 rounded-md shrink-0">
+                          <img
+                            src={qrUrl}
+                            alt={`Pay ₹${ocAmount} UPI QR`}
+                            onError={(e) => {
+                              if (e.currentTarget.src !== qrFallbackUrl) e.currentTarget.src = qrFallbackUrl;
+                            }}
+                            className="w-36 h-36 object-contain"
+                          />
+                        </div>
+                        <div className="flex-1 space-y-2 text-center sm:text-left">
+                          <span className="inline-block text-[10px] font-mono uppercase tracking-widest text-zinc-400">
+                            SCAN &amp; PAY BEFORE SUBMITTING
+                          </span>
+                          <div className="text-lg font-bold text-white">
+                            OC Fee: ₹{ocAmount.toLocaleString("en-IN")}
+                          </div>
+                          <div className="text-xs text-zinc-400 font-mono">
+                            UPI ID: <strong className="text-white">{upiConfig.upiId}</strong> ({upiConfig.upiPayee})
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(upiConfig.upiId, "oc-upi")}
+                              className="h-8 px-3 rounded-md border border-[#262626] bg-[#0a0a0c] text-xs text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              {copiedKey === "oc-upi" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                              <span>{copiedKey === "oc-upi" ? "UPI Copied" : "Copy UPI ID"}</span>
+                            </button>
+                            <a
+                              href={upiDeepLink}
+                              className="h-8 px-3 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 inline-flex items-center gap-1.5"
+                            >
+                              <span>Pay ₹{ocAmount.toLocaleString("en-IN")} via UPI ↗</span>
+                            </a>
+                          </div>
                         </div>
                       </div>
-                    )}
 
-                    {/* PAY NOW: Show Live UPI QR + Copy UPI + Proof Upload BEFORE Submission */}
-                    {!isExemptOrLater ? (
-                      <div className="space-y-4 pt-1 border-t border-[#1c1c20]">
-                        <div className="rounded-md border border-[#222226] bg-black p-4 flex flex-col sm:flex-row items-center gap-4">
-                          <div className="bg-white p-2 rounded-md shrink-0">
-                            <img
-                              src={qrUrl}
-                              alt={`Pay ₹${ocAmount} UPI QR`}
-                              onError={(e) => {
-                                if (e.currentTarget.src !== qrFallbackUrl) e.currentTarget.src = qrFallbackUrl;
-                              }}
-                              className="w-36 h-36 object-contain"
-                            />
-                          </div>
-                          <div className="flex-1 space-y-2 text-center sm:text-left">
-                            <span className="inline-block text-[10px] font-mono uppercase tracking-widest text-zinc-400">
-                              SCAN &amp; PAY BEFORE SUBMITTING
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-zinc-400">UPI UTR / Transaction Reference *</label>
+                          <input
+                            type="text"
+                            required
+                            value={form.paymentUtr}
+                            onChange={(e) => setForm((p) => ({ ...p, paymentUtr: e.target.value }))}
+                            placeholder="Enter 12-digit UTR number"
+                            className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-xs text-white font-mono focus:border-white focus:outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-zinc-400">Payment Screenshot (JPG/PNG/PDF) *</label>
+                          <label className="flex items-center justify-between gap-2 h-10 px-3 rounded-md bg-black border border-[#262626] hover:border-zinc-500 text-xs text-zinc-300 cursor-pointer">
+                            <span className="truncate">
+                              {uploadingProof
+                                ? "Uploading proof..."
+                                : proofFileName
+                                ? `✓ ${proofFileName}`
+                                : form.paymentScreenshotUrl
+                                ? "✓ Screenshot Attached (Replace)"
+                                : "Upload Payment Screenshot"}
                             </span>
-                            <div className="text-lg font-bold text-white">
-                              OC Fee: ₹{ocAmount.toLocaleString("en-IN")}
-                            </div>
-                            <div className="text-xs text-zinc-400 font-mono">
-                              UPI ID: <strong className="text-white">{upiConfig.upiId}</strong> ({upiConfig.upiPayee})
-                            </div>
-                            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => handleCopy(upiConfig.upiId, "oc-upi")}
-                                className="h-8 px-3 rounded-md border border-[#262626] bg-[#0a0a0c] text-xs text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
-                              >
-                                {copiedKey === "oc-upi" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                                <span>{copiedKey === "oc-upi" ? "UPI Copied" : "Copy UPI ID"}</span>
-                              </button>
-                              <a
-                                href={upiDeepLink}
-                                className="h-8 px-3 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 inline-flex items-center gap-1.5"
-                              >
-                                <span>Pay via UPI App ↗</span>
-                              </a>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="text-[11px] text-zinc-400">UPI UTR / Transaction Reference *</label>
+                            <Upload className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                             <input
-                              type="text"
-                              required
-                              value={form.paymentUtr}
-                              onChange={(e) => setForm((p) => ({ ...p, paymentUtr: e.target.value }))}
-                              placeholder="Enter 12-digit UTR number"
-                              className="w-full h-10 px-3 rounded-md bg-black border border-[#262626] text-xs text-white font-mono focus:border-white focus:outline-none"
+                              type="file"
+                              accept="image/*,.pdf"
+                              onChange={handleProofUpload}
+                              className="hidden"
                             />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-[11px] text-zinc-400">Payment Screenshot (JPG/PNG/PDF) *</label>
-                            <label className="flex items-center justify-between gap-2 h-10 px-3 rounded-md bg-black border border-[#262626] hover:border-zinc-500 text-xs text-zinc-300 cursor-pointer">
-                              <span className="truncate">
-                                {uploadingProof
-                                  ? "Uploading proof..."
-                                  : proofFileName
-                                  ? `✓ ${proofFileName}`
-                                  : form.paymentScreenshotUrl
-                                  ? "✓ Screenshot Attached (Replace)"
-                                  : "Upload Payment Screenshot"}
-                              </span>
-                              <Upload className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                              <input
-                                type="file"
-                                accept="image/*,.pdf"
-                                onChange={handleProofUpload}
-                                className="hidden"
-                              />
-                            </label>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Live Screenshot Thumbnail Preview */}
+                      {(proofBase64 || form.paymentScreenshotUrl) && (
+                        <div className="flex items-center gap-3 p-2.5 rounded-md border border-[#1f1f24] bg-black">
+                          <img
+                            src={proofBase64 || form.paymentScreenshotUrl}
+                            alt="Uploaded OC payment proof"
+                            className="w-12 h-12 rounded object-cover border border-[#262626]"
+                          />
+                          <div className="text-xs text-zinc-300">
+                            <span className="block font-medium text-white">Payment screenshot ready</span>
+                            <span className="text-[11px] text-zinc-500">{proofFileName || "Attached to your OC profile"}</span>
                           </div>
                         </div>
-
-                        {/* Live Screenshot Thumbnail Preview */}
-                        {(proofBase64 || form.paymentScreenshotUrl) && (
-                          <div className="flex items-center gap-3 p-2.5 rounded-md border border-[#1f1f24] bg-black">
-                            <img
-                              src={proofBase64 || form.paymentScreenshotUrl}
-                              alt="Uploaded OC payment proof"
-                              className="w-12 h-12 rounded object-cover border border-[#262626]"
-                            />
-                            <div className="text-xs text-zinc-300">
-                              <span className="block font-medium text-white">Payment screenshot ready</span>
-                              <span className="text-[11px] text-zinc-500">{proofFileName || "Attached to your OC profile"}</span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="rounded-md border border-[#1f1f24] bg-black p-3 text-xs text-zinc-400 leading-relaxed">
-                        <strong className="text-white">Pay Later selected:</strong> You can submit your OC profile now and return to <span className="font-mono text-zinc-300">/oc</span> anytime later to click <strong className="text-white">Edit → Pay Now</strong> and upload your payment screenshot.
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 );
               })()}

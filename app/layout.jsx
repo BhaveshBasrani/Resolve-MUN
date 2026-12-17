@@ -166,8 +166,7 @@ export default function RootLayout({ children }) {
                     },
                   image: [
                     `${siteUrl}/images/OG.jpg`,
-                    `${siteUrl}/images/L1.png`,
-                    `${siteUrl}/images/Venue.svg`,
+                    `${siteUrl}/images/Logo.png`,
                   ],
                   aggregateRating: {
                     "@type": "AggregateRating",
@@ -179,7 +178,7 @@ export default function RootLayout({ children }) {
                     "@type": "Organization",
                     name: "Resolve MUN Secretariat",
                     url: siteUrl,
-                    logo: `${siteUrl}/images/L1.png`,
+                    logo: `${siteUrl}/images/Logo.png`,
                   },
                   offers: {
                     "@type": "AggregateOffer",
@@ -196,7 +195,7 @@ export default function RootLayout({ children }) {
                   "@id": `${siteUrl}/#organization`,
                   name: "Resolve MUN",
                   url: siteUrl,
-                  logo: `${siteUrl}/images/L1.png`,
+                  logo: `${siteUrl}/images/Logo.png`,
                   sameAs: ["https://www.instagram.com/mun.resolve/"],
                   description:
                     "Hyderabad's premier student-led Model United Nations conference organization.",
@@ -283,7 +282,7 @@ export default function RootLayout({ children }) {
         <DynamicIslandAlert />
         <SmoothScroll />
         {children}
-        <Script src="/archive-script.js?v=20261215-v5" strategy="afterInteractive" />
+        <Script src="/archive-script.js?v=20261217-v6" strategy="afterInteractive" />
         <Script id="resolve-console-banner" strategy="afterInteractive">
           {`(function(){
             if (window.__resolveConsoleGreeted) return;

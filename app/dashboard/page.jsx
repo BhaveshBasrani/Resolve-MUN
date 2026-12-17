@@ -13,6 +13,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import EngravedTicket from "@/components/ui/engraved-ticket";
 import { printOfficialReceipt, downloadQrPassImage, printQrPassPdf } from "@/lib/receiptGenerator";
+import { getCommitteeAgenda } from "@/lib/committeeAgendas";
 import {
   getDelegateReferralCode,
   getStallCouponCode,
@@ -1703,6 +1704,33 @@ export default function DelegateDashboard() {
                   <DataTile label="Contact Phone" value={delegateRecord.phone || "—"} />
                   <DataTile label="Registered Email" value={delegateRecord.email || user?.email || "—"} />
                 </div>
+
+                {/* Official Committee Agenda Card (shown once allotted) */}
+                {isAllotted && (() => {
+                  const agendaInfo = getCommitteeAgenda(delegateRecord.allocatedCommittee);
+                  if (!agendaInfo) return null;
+                  return (
+                    <div className="p-4 rounded-xl bg-[#090909] border border-white/15 space-y-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-400 block">
+                        Official Agenda · {agendaInfo.label}
+                      </span>
+                      <p
+                        className={`m-0 leading-relaxed ${
+                          agendaInfo.id === "marvel"
+                            ? "text-base font-bold tracking-[0.2em] uppercase text-white font-mono"
+                            : "text-xs sm:text-sm text-zinc-200"
+                        }`}
+                      >
+                        {agendaInfo.agenda}
+                      </p>
+                      {agendaInfo.statusNote && (
+                        <span className="block text-[11px] font-mono uppercase tracking-widest text-zinc-400">
+                          {agendaInfo.statusNote}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Address & MUN Experience Row */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
