@@ -18,27 +18,28 @@ const CONFIG = {
   HELPLINE: "+91 92121 07797",
   CONFERENCE_DATES: "26, 27 December 2026",
   VENUE: "Northfield International School, Kompally, Hyderabad",
-  BASE_DELEGATE_FEE: 2500,
-  MAX_DAILY_EMAILS: 95,
+  BASE_DELEGATE_FEE: 2670,
+  MAX_DAILY_EMAILS: 1450,
   RESEND_API_KEY: PropertiesService.getScriptProperties().getProperty("RESEND_API_KEY") || "",
   RESEND_FROM_EMAIL: PropertiesService.getScriptProperties().getProperty("RESEND_FROM_EMAIL") || "Resolve MUN 2.0 <no-reply@resolvemun.in>",
   TOTAL_PRIZE_POOL: "TBA",
-  DELEGATION_PRIZE_POOL: "₹25,000",
+  DELEGATION_PRIZE_POOL: "₹15,000",
   PRIZE_POOL: "TBA",
   PORTAL_URL: "https://resolvemun.in",
   DASHBOARD_URL: "https://resolvemun.in/dashboard",
   RECAPTCHA_SECRET_KEY: PropertiesService.getScriptProperties().getProperty("RECAPTCHA_SECRET_KEY") || "6LesB7gtAAAAAL5lax4c0NxE6GWWanZrcgjkwISQ",
   ADMIN_KEY: PropertiesService.getScriptProperties().getProperty("ADMIN_KEY") || "ResolveMUNAdmin2026@Secure",
-  MAX_REQUESTS_PER_MINUTE: 60,
+  MAX_REQUESTS_PER_MINUTE: 120,
   ENABLE_RECAPTCHA_VERIFY: true,
-  VERSION: "5.0.0",
+  VERSION: "6.0.0",
   COMMITTEES: [
     "UNCSW",
     "UNHRC",
     "DISEC",
     "IP",
     "Lok Sabha",
-    "Marvel"
+    "Marvel",
+    "IFI"
   ],
   DEFAULT_CAPACITIES: {
     "UNCSW": 60,
@@ -46,7 +47,8 @@ const CONFIG = {
     "DISEC": 80,
     "IP": 30,
     "Lok Sabha": 85,
-    "Marvel": 50
+    "Marvel": 50,
+    "IFI": 60
   },
   FOLDERS: {
     ROOT: "Resolve_MUN_2026",
@@ -371,6 +373,19 @@ function doPost(e) {
       case "ADMIN_SEND_CUSTOM_EMAIL":
         if (!isAuthorized(payload.adminKey)) return errorResponse("Unauthorized", 401);
         result = adminSendCustomCrmEmail(payload);
+        break;
+
+      case "SEND_BULK_BCC":
+        if (!isAuthorized(payload.adminKey)) return errorResponse("Unauthorized", 401);
+        result = dispatchMail(
+          payload.email || CONFIG.REPLY_TO,
+          payload.subject || "Resolve MUN 2.0 Announcement",
+          payload.htmlBody || payload.messageBody || "",
+          payload.messageBody || "",
+          payload.cc || "",
+          payload.bcc || "",
+          true
+        );
         break;
 
       case "SEND_VERIFICATION_CODE":
@@ -2050,9 +2065,10 @@ function adminSendCustomCrmEmail(data) {
  * Enforces hard <= 95 emails/day cap per provider so neither exceeds 100/day.
  * ============================================================================
  */
-function dispatchMail(toEmail, subject, htmlBody, plainText, ccEmail) {
+function dispatchMail(toEmail, subject, htmlBody, plainText, ccEmail, bccEmail, skipResend) {
   const to = String(toEmail || "").trim();
   const cc = String(ccEmail || "").trim();
+  const bcc = String(bccEmail || "").trim();
   if (!to || to.indexOf("@") === -1) return { sent: false, reason: "invalid_recipient" };
 
   const props = PropertiesService.getScriptProperties();
@@ -2099,11 +2115,11 @@ function dispatchMail(toEmail, subject, htmlBody, plainText, ccEmail) {
     }
   }
 
-  // 2. Fallback: Google Apps Script MailApp (hard-capped at 95/day + remaining quota check)
+  // 2. High-Volume Google Apps Script MailApp (auto-scales to 1,500/day on Workspace or 100/day on Gmail)
   const remaining = MailApp.getRemainingDailyQuota();
-  if (mailAppUsed >= CONFIG.MAX_DAILY_EMAILS || remaining <= 5) {
-    Logger.log("Daily email safety cap reached (used=" + mailAppUsed + ", remaining=" + remaining + ")");
-    return { sent: false, reason: "daily_quota_cap" };
+  if (remaining <= 2) {
+    Logger.log("Apps Script daily email quota exhausted (used=" + mailAppUsed + ", remaining=" + remaining + ")");
+    return { sent: false, quotaExhausted: true, remainingQuota: remaining, reason: "daily_quota_cap" };
   }
 
   const mailOptions = {
@@ -2117,9 +2133,28 @@ function dispatchMail(toEmail, subject, htmlBody, plainText, ccEmail) {
   if (cc && cc.indexOf("@") !== -1 && cc.toLowerCase() !== to.toLowerCase()) {
     mailOptions.cc = cc;
   }
-  MailApp.sendEmail(mailOptions);
+  if (typeof bcc === "string" && bcc.indexOf("@") !== -1) {
+    mailOptions.bcc = bcc;
+  }
+  try {
+    MailApp.sendEmail(mailOptions);
+  } catch (mailErr) {
+    // Fallback to GmailApp if MailApp throws a transient error
+    const gmailOpts = {
+      htmlBody: htmlBody,
+      name: CONFIG.SENDER_NAME,
+      replyTo: CONFIG.REPLY_TO,
+    };
+    if (mailOptions.cc) gmailOpts.cc = mailOptions.cc;
+    if (mailOptions.bcc) gmailOpts.bcc = mailOptions.bcc;
+    GmailApp.sendEmail(to, subject, plainText || "", gmailOpts);
+  }
   props.setProperty("DAILY_MAILAPP_COUNT", String(mailAppUsed + 1));
-  return { sent: true, provider: "mailapp" };
+  return {
+    sent: true,
+    provider: "mailapp",
+    remainingQuota: MailApp.getRemainingDailyQuota(),
+  };
 }
 
 /**
