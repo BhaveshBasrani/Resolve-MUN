@@ -1430,8 +1430,40 @@ export default function DelegateDashboard() {
                 );
               }
 
+              const isDuplicateEmail = Number(delegateRecord?.duplicateEmailCount || 0) > 1;
               return (
-              <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0b0b0f] to-[#060608] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-5 space-y-4">
+              <section
+                className={
+                  isDuplicateEmail
+                    ? "rounded-2xl border-2 border-red-500/70 bg-gradient-to-b from-[#2a0709] to-[#120405] shadow-[0_0_40px_rgba(239,68,68,0.22)] p-4 sm:p-5 space-y-4"
+                    : "rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0b0b0f] to-[#060608] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-5 space-y-4"
+                }
+              >
+                {isDuplicateEmail && (
+                  <div className="rounded-xl border border-red-500/60 bg-red-500/15 p-3.5 sm:p-4 space-y-1.5">
+                    <div className="flex items-center gap-2 text-red-300 font-semibold text-xs sm:text-sm">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+                      <span>Duplicate Email Detected ({delegateRecord.duplicateEmailCount} Registrations)</span>
+                    </div>
+                    <p className="m-0 text-xs text-red-100/90 leading-relaxed">
+                      Two registrations (
+                      <strong className="font-mono text-white">
+                        {(delegateRecord.duplicateRegIds || []).join(", ")}
+                      </strong>
+                      ) were submitted under this same email ID. Two delegates cannot share one email address — please message Delegate Affairs immediately so we can separate your accounts and issue individual passes.
+                    </p>
+                    <div className="pt-1 flex flex-wrap gap-2">
+                      <a
+                        href="https://wa.me/917674853040?text=Hi%20Delegate%20Affairs%2C%20I%20have%20a%20duplicate%20email%20registration%20on%20Resolve%20MUN%202.0."
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-8 px-3 rounded-md bg-red-500 hover:bg-red-400 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <span>Contact Delegate Affairs (WhatsApp)</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[10px] uppercase tracking-widest text-zinc-500 font-medium">
                     Workspace Summary
@@ -1886,114 +1918,149 @@ export default function DelegateDashboard() {
                 };
                 const origin = typeof window !== "undefined" ? window.location.origin : "https://resolvemun.in";
                 const shareUrl = `${origin}/?open=delegate&ref=${encodeURIComponent(refCode)}`;
-                const whatsappText = encodeURIComponent(
-                  `Join me at Resolve MUN 2.0 (26–27 Dec 2026 at Northfield International School, Hyderabad)! Register with my link and we BOTH get +${RES_POINTS_PER_REFERRAL} RES Points (₹${RUPEES_PER_REFERRAL} stall credit): ${shareUrl} (Code: ${refCode})`
+                const shareMessage =
+                  `Hey! I'm going to Resolve MUN 2.0 (26–27 Dec 2026, Northfield International School, Hyderabad).\n\n` +
+                  `Register with my link and we BOTH get ${RES_POINTS_PER_REFERRAL} points = ₹${RUPEES_PER_REFERRAL} to spend at the food & merch stalls:\n${shareUrl}\n\n` +
+                  `My code: ${refCode}`;
+                const whatsappText = encodeURIComponent(shareMessage);
+                const verified = (stats.referrals || []).filter((r) => r.verified).length;
+                const pending = (stats.referrals || []).length - verified;
+                const welcomeBonus = stats.signupReferralCode ? (stats.signupBonusVerified ? RES_POINTS_PER_REFERRAL : 0) : 0;
+
+                const CopyRow = ({ label, value, keyName, hint }) => (
+                  <div className="rounded-lg border border-[#262626] bg-[#050505] p-3.5 flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium">{label}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyValue(value, keyName)}
+                        className="h-7 px-2.5 rounded-md border border-[#2a2a2a] bg-black text-[11px] text-zinc-200 hover:bg-white hover:text-black transition-colors flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {copiedField === keyName ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedField === keyName ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                    <div className="font-mono text-lg font-semibold text-white tracking-wider break-all">{value}</div>
+                    <div className="text-[11px] text-zinc-500 leading-snug">{hint}</div>
+                  </div>
                 );
 
                 return (
-                  <section className="rounded-md border border-[#262626] bg-black p-5 space-y-4">
-                    {/* Minimal Header */}
+                  <section className="rounded-xl border border-[#262626] bg-black p-4 sm:p-5 space-y-5">
                     <div>
-                      <span className="block text-[10px] uppercase tracking-widest text-zinc-500 font-medium">
-                        Referrals
-                      </span>
-                      <h3 className="m-0 text-base font-semibold text-white mt-0.5 tracking-tight">
-                        Invite Friends
-                      </h3>
-                      <p className="m-0 text-xs text-zinc-400 mt-1">
-                        Both you and your friend earn {RES_POINTS_PER_REFERRAL} RES points (₹{RUPEES_PER_REFERRAL} stall credit each) on every verified referral.
+                      <span className="block text-[10px] uppercase tracking-widest text-zinc-500 font-medium">Referrals &amp; Stall Coupons</span>
+                      <h3 className="m-0 text-base font-semibold text-white mt-0.5 tracking-tight">Invite friends, earn stall money</h3>
+                      <p className="m-0 text-xs text-zinc-400 mt-1 leading-relaxed">
+                        Every friend who registers with your code and gets verified gives <strong className="text-white">you</strong> and <strong className="text-white">them</strong> {RES_POINTS_PER_REFERRAL} points (₹{RUPEES_PER_REFERRAL}) to spend at the stalls on the day.
                       </p>
                     </div>
 
-                    {/* Clean 3-Stat Hairline Row */}
-                    <div className="grid grid-cols-3 gap-px bg-[#1f1f1f] border border-[#1f1f1f] rounded-md overflow-hidden">
-                      <div className="bg-black p-3">
-                        <span className="block text-[10px] text-zinc-500 font-medium">
-                          RES Points
-                        </span>
-                        <span className="block text-lg font-semibold text-white mt-0.5">
-                          {stats.activePoints.toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                      <div className="bg-black p-3">
-                        <span className="block text-[10px] text-zinc-500 font-medium">
-                          Stall Credit
-                        </span>
-                        <span className="block text-lg font-semibold text-white mt-0.5">
-                          ₹{stats.rupeeValue.toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                      <div className="bg-black p-3">
-                        <span className="block text-[10px] text-zinc-500 font-medium">
-                          Coupon
-                        </span>
-                        <span className="block text-sm font-semibold text-white mt-1 truncate">
-                          {couponCode}
-                        </span>
-                      </div>
+                    {/* Balance */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#1f1f1f] border border-[#1f1f1f] rounded-lg overflow-hidden">
+                      {[
+                        { k: "Stall Money", v: `₹${(stats.rupeeValue || 0).toLocaleString("en-IN")}`, sub: `${(stats.activePoints || 0).toLocaleString("en-IN")} points`, strong: true },
+                        { k: "Friends Joined", v: verified, sub: "verified" },
+                        { k: "Waiting", v: pending < 0 ? 0 : pending, sub: "pending verification" },
+                        { k: "Welcome Bonus", v: welcomeBonus ? `+${welcomeBonus}` : "—", sub: stats.signupReferralCode ? `via ${stats.signupReferralCode}` : "not used" },
+                      ].map((s) => (
+                        <div key={s.k} className="bg-black p-3">
+                          <span className="block text-[10px] text-zinc-500 font-medium">{s.k}</span>
+                          <span className={`block mt-0.5 font-semibold ${s.strong ? "text-xl text-emerald-400" : "text-lg text-white"}`}>{s.v}</span>
+                          <span className="block text-[10px] text-zinc-600 mt-0.5">{s.sub}</span>
+                        </div>
+                      ))}
                     </div>
 
-                    {/* Single Compact Share Row */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[#1f1f1f]">
-                      <div className="flex items-center justify-between sm:justify-start gap-2">
-                        <span className="text-xs text-zinc-400">Your code:</span>
-                        <span className="px-2 py-0.5 rounded border border-[#262626] bg-black text-xs font-semibold text-white">
-                          {refCode}
-                        </span>
-                      </div>
+                    {/* Codes */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <CopyRow
+                        label="Your Referral Code"
+                        value={refCode}
+                        keyName="refcode"
+                        hint="Give this to friends. They type it while registering."
+                      />
+                      <CopyRow
+                        label="Your Stall Coupon"
+                        value={couponCode}
+                        keyName="coupon"
+                        hint="Show this at the stalls on 26–27 Dec to spend your stall money."
+                      />
+                    </div>
 
-                      <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                    {/* Share */}
+                    <div className="rounded-lg border border-[#262626] bg-[#050505] p-3.5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium">Your Invite Link</span>
+                      </div>
+                      <div className="font-mono text-[12px] text-zinc-300 break-all leading-snug">{shareUrl}</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <button
                           type="button"
                           onClick={() => handleCopyValue(shareUrl, "link")}
-                          className="h-9 px-3.5 rounded-md bg-white text-black font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-zinc-200 whitespace-nowrap"
+                          className="h-9 px-3 rounded-md bg-white text-black font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-zinc-200"
                         >
                           {copiedField === "link" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          <span>{copiedField === "link" ? "Copied" : "Copy Link"}</span>
+                          <span>{copiedField === "link" ? "Link Copied" : "Copy Link"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyValue(shareMessage, "msg")}
+                          className="h-9 px-3 rounded-md border border-[#2a2a2a] bg-black text-white font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-white/5"
+                        >
+                          {copiedField === "msg" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedField === "msg" ? "Message Copied" : "Copy Message"}</span>
                         </button>
                         <a
                           href={`https://wa.me/?text=${whatsappText}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="h-9 px-3.5 rounded-md border border-[#262626] bg-black text-white font-medium text-xs flex items-center justify-center gap-1.5 hover:bg-white/5 whitespace-nowrap"
+                          className="h-9 px-3 rounded-md border border-[#2a2a2a] bg-black text-white font-medium text-xs flex items-center justify-center gap-1.5 hover:bg-white/5"
                         >
                           <Share2 className="w-3.5 h-3.5" />
-                          <span>WhatsApp</span>
+                          <span>Share on WhatsApp</span>
                         </a>
                       </div>
                     </div>
 
-                    {/* Welcome Signup Bonus (if registered using a friend's RES-XXXX code) */}
-                    {stats.signupReferralCode && (
-                      <div className="pt-3 border-t border-[#1f1f1f] flex items-center justify-between gap-2 text-xs">
-                        <div>
-                          <span className="font-medium text-white">Welcome Bonus</span>
-                          <span className="text-zinc-500 ml-2">via {stats.signupReferralCode}</span>
-                        </div>
-                        <span className={`text-[11px] font-medium ${stats.signupBonusVerified ? "text-emerald-400" : "text-zinc-500"}`}>
-                          {stats.signupBonusVerified ? `+${RES_POINTS_PER_REFERRAL} RES` : "Pending Verification"}
-                        </span>
-                      </div>
-                    )}
+                    {/* How it works */}
+                    <ol className="m-0 p-0 list-none grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-zinc-400">
+                      {[
+                        "1. Friend registers using your link or code.",
+                        "2. Once their payment is verified, you both get points.",
+                        "3. Show your coupon at the stalls to spend the money.",
+                      ].map((t) => (
+                        <li key={t} className="rounded-md border border-[#1f1f1f] bg-[#050505] px-3 py-2 leading-snug">{t}</li>
+                      ))}
+                    </ol>
 
-                    {/* Referred Friends Activity List */}
-                    {stats.referrals && stats.referrals.length > 0 && (
-                      <div className="pt-3 border-t border-[#1f1f1f] space-y-2">
-                        <span className="block text-[10px] uppercase tracking-wider text-zinc-500 font-medium">
-                          Referred ({stats.referrals.length})
-                        </span>
-                        <div className="divide-y divide-[#1f1f1f]">
+                    {/* Friends list */}
+                    <div className="space-y-2">
+                      <span className="block text-[10px] uppercase tracking-wider text-zinc-500 font-medium">
+                        Friends who used your code ({(stats.referrals || []).length})
+                      </span>
+                      {stats.referrals && stats.referrals.length > 0 ? (
+                        <div className="rounded-lg border border-[#1f1f1f] divide-y divide-[#1a1a1a] overflow-hidden">
                           {stats.referrals.map((ref, idx) => (
-                            <div key={idx} className="py-2 flex items-center justify-between gap-2 text-xs">
+                            <div key={idx} className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs bg-[#050505]">
                               <span className="font-medium text-white">{ref.name}</span>
-                              <span className={`text-[11px] font-medium ${ref.verified ? "text-white" : "text-zinc-500"}`}>
-                                {ref.verified ? `+${RES_POINTS_PER_REFERRAL} RES` : "Pending"}
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                                  ref.verified
+                                    ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+                                    : "text-amber-400 border-amber-500/30 bg-amber-500/10"
+                                }`}
+                              >
+                                {ref.verified ? `+${RES_POINTS_PER_REFERRAL} points` : "Waiting for verification"}
                               </span>
                             </div>
                           ))}
                         </div>
-                      </div>
-                    )}
+                      ) : (
+                        <div className="rounded-lg border border-dashed border-[#262626] px-3 py-5 text-center text-xs text-zinc-500">
+                          No one has used your code yet. Share your link above to get started.
+                        </div>
+                      )}
+                    </div>
                   </section>
                 );
               })()}

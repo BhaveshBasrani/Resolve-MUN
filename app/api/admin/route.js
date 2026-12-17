@@ -939,6 +939,32 @@ export async function POST(request) {
           { status: 400 }
         );
       }
+
+      // Enforce 1 delegate registration per email ID (prevent two people registering with the same email)
+      if (supabase && cleanEmail && !body.adminOverride) {
+        try {
+          const [dupDel, dupApp] = await Promise.all([
+            supabase.from('delegates').select('reg_id, full_name, status, payment_status').ilike('email', cleanEmail),
+            supabase.from('delegate_applications').select('reg_id, name, status, payment_status').ilike('email', cleanEmail),
+          ]);
+          const activeExisting = [...(dupDel.data || []), ...(dupApp.data || [])].find((r) => {
+            const st = String(r.status || '').toUpperCase();
+            const ps = String(r.payment_status || '').toUpperCase();
+            return !st.includes('REJECT') && !st.includes('CANCEL') && !ps.includes('FAIL');
+          });
+          if (activeExisting) {
+            const existingId = activeExisting.reg_id || 'existing pass';
+            return NextResponse.json(
+              {
+                status: 'error',
+                code: 'DUPLICATE_EMAIL',
+                message: `This email ID (${cleanEmail}) is already registered (${existingId}). Two delegates cannot register using the same email ID — please sign in with a different email or open your Dashboard.`,
+              },
+              { status: 409 }
+            );
+          }
+        } catch (_) {}
+      }
       const resolvedDob = String(body.dob || body.regDob || body.birth_date || '').trim();
       const institute = body.institute || body.institution || body.school || 'Individual';
       const grade = body.grade || '11';

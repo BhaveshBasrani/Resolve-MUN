@@ -58,19 +58,24 @@ export async function GET(request) {
           }
         } catch (_) {}
 
-        // 1A. Delegate (check 'delegates' then 'delegate_applications')
+        // 1A. Delegate (check 'delegates' then 'delegate_applications', and detect duplicate email registrations)
         let delRow = null;
+        let duplicateRegIds = [];
         try {
-          const res = await supabase.from('delegates').select('*').ilike('email', email).limit(1).maybeSingle();
-          delRow = res.data;
+          const [res1, res2] = await Promise.all([
+            supabase.from('delegates').select('*').ilike('email', email).order('created_at', { ascending: false }),
+            supabase.from('delegate_applications').select('*').ilike('email', email).order('created_at', { ascending: false }),
+          ]);
+          const rows1 = Array.isArray(res1.data) ? res1.data : [];
+          const rows2 = Array.isArray(res2.data) ? res2.data : [];
+          delRow = rows1[0] || rows2[0] || null;
+          const idSet = new Set();
+          [...rows1, ...rows2].forEach((r) => {
+            const rid = String(r.reg_id || r.delegate_id || '').trim();
+            if (rid) idSet.add(rid);
+          });
+          duplicateRegIds = Array.from(idSet);
         } catch (_) {}
-
-        if (!delRow) {
-          try {
-            const res = await supabase.from('delegate_applications').select('*').ilike('email', email).limit(1).maybeSingle();
-            delRow = res.data;
-          } catch (_) {}
-        }
 
         if (delRow) {
           const rawId = delRow.reg_id || delRow.delegate_id || delRow.regId || delRow.id;
@@ -174,6 +179,8 @@ export async function GET(request) {
             checkInDay3: delRow.check_in_day3 || 'Absent',
             roleType: 'DELEGATE',
             created_at: delRow.created_at || '',
+            duplicateEmailCount: duplicateRegIds.length,
+            duplicateRegIds,
           };
           return NextResponse.json({ found: true, delegate, referralStats });
         }
