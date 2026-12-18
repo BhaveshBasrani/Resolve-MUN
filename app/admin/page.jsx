@@ -2683,7 +2683,7 @@ export default function SuperAdminPage() {
                           const j = await res.json();
                           if (res.ok && j.status === "success") {
                             notify(j.message || "Recalibrated delegate fees.");
-                            fetchDashboardData(true);
+                            fetchAdminData(true);
                           } else {
                             notify(j.message || "Recalibration failed.", "error");
                           }
@@ -6328,7 +6328,7 @@ export default function SuperAdminPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => fetchDashboardData(true)}
+                  onClick={() => fetchAdminData(true)}
                   className="h-8 border-[#26262a] bg-black text-zinc-300 hover:text-white text-xs cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
