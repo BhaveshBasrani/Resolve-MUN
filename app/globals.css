@@ -11810,3 +11810,49 @@ select:-webkit-autofill {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   IOS SAFARI & MOBILE MODAL SCROLL + LAYERING FIX
+   Fixes:
+   1. Hero/background bleeding on top of fixed modals on iOS Safari (backdrop-filter bug)
+   2. align-items: center + overflow: hidden trapping scroll so users can't scroll back up
+   3. iOS Safari bottom URL bar & keyboard hiding the Next/Submit buttons
+   ========================================================================== */
+@media (max-width: 768px) {
+  .modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 99999 !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-y !important;
+    padding: max(16px, env(safe-area-inset-top)) 12px 120px !important;
+    background: rgba(5, 5, 10, 0.96) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .modal-overlay .modal-content,
+  .modal-overlay .selection-modal-content,
+  .modal-overlay .comm-modal-content,
+  .modal-overlay .terms-modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    position: relative !important;
+    z-index: 100000 !important;
+    padding: 20px 16px 28px !important;
+    border-radius: 18px !important;
+  }
+}
