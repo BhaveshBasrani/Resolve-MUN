@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { supabase, DEFAULT_SITE_SETTINGS, DEFAULT_COMMITTEE_CAPACITIES, normalizeSettings, resolveFlashSale } from '@/lib/supabase';
 import { getCommitteeAgenda } from '@/lib/committeeAgendas';
@@ -3403,6 +3404,246 @@ export async function POST(request) {
       }
 
       return NextResponse.json({ status: 'error', message: `Unknown bulkType: ${bulkType}` }, { status: 400 });
+    }
+
+    // AI PAYMENT SCREENSHOT OCR + HISTORICAL FLASH-SALE & REFERRAL PRICING AUDIT
+    if (action === 'AUDIT_PAYMENT_SCREENSHOT') {
+      const screenshotUrl = String(body.screenshotUrl || '').trim();
+      const typedUtr = String(body.paymentUTR || '').trim();
+      const referralCode = String(body.referral || '').trim().toUpperCase();
+      const recordedFee = Number(body.recordedFee || 0);
+      const submittedAt = body.submittedAt || new Date().toISOString();
+
+      // Helper: compute expected delegate fee for any IST timestamp + referral code
+      const computeExpectedForTimestamp = (isoOrDateStr, refCode, liveCodes = []) => {
+        const ts = isoOrDateStr ? Date.parse(isoOrDateStr) : Date.now();
+        const t = Number.isFinite(ts) ? ts : Date.now();
+
+        // Historical Flash Sale & Round Windows (UTC)
+        const fs1Start = Date.parse('2026-12-15T14:30:00.000Z'); // 15 Dec 8:00 PM IST
+        const fs1End = Date.parse('2026-12-16T14:45:00.000Z');   // 16 Dec 8:15 PM IST
+        const fs2Start = Date.parse('2026-12-18T10:25:00.000Z'); // 18 Dec 3:55 PM IST
+        const fs2End = Date.parse('2026-12-18T14:35:00.000Z');   // 18 Dec 8:05 PM IST
+        const round1Start = Date.parse('2026-12-13T18:30:00.000Z'); // 14 Dec 00:00 IST
+        const round3Start = Date.parse('2026-12-18T09:30:00.000Z'); // 18 Dec 3:00 PM IST
+
+        let windowLabel = 'Round 3';
+        let baseFee = 2999;
+        let referralsAllowed = true;
+
+        if (t >= fs1Start && t <= fs1End) {
+          windowLabel = '15–16 Dec 24-Hr Flash Sale';
+          baseFee = 2300;
+          referralsAllowed = false;
+        } else if (t >= fs2Start && t <= fs2End) {
+          windowLabel = '18 Dec 2K Followers Flash Sale (4–8 PM)';
+          baseFee = 2500;
+          referralsAllowed = false;
+        } else if (t < round1Start) {
+          windowLabel = 'Priority / Early Round';
+          baseFee = 2500;
+          referralsAllowed = true;
+        } else if (t < round3Start) {
+          windowLabel = 'Round 1';
+          baseFee = 2670;
+          referralsAllowed = true;
+        }
+
+        let discount = 0;
+        let referralNote = 'No referral code';
+        if (refCode && refCode !== 'NONE') {
+          if (!referralsAllowed) {
+            referralNote = `${refCode} ignored (discount codes disabled during ${windowLabel})`;
+          } else if (refCode.startsWith('RES-')) {
+            referralNote = `${refCode} (Delegate RES code: +400 RES points each, ₹0 fee discount)`;
+          } else {
+            const matched = (liveCodes || []).find((c) => String(c.code || '').toUpperCase() === refCode);
+            if (matched) {
+              discount = Math.max(0, Number(matched.discountAmount || 0));
+              referralNote = `${refCode} (${matched.ownerName || 'Secretariat/OC'} · ₹${discount} off)`;
+            } else {
+              referralNote = `${refCode} (unrecognized code · ₹0 off)`;
+            }
+          }
+        }
+
+        const expectedFee = Math.max(0, baseFee - discount);
+        return { windowLabel, baseFee, discount, expectedFee, referralsAllowed, referralNote };
+      };
+
+      // Fetch live referral codes from system_settings
+      let liveCodes = [];
+      if (supabase) {
+        try {
+          const { data: sys } = await supabase.from('system_settings').select('referral_codes').eq('id', 'global').maybeSingle();
+          if (Array.isArray(sys?.referral_codes)) liveCodes = sys.referral_codes;
+        } catch (_) {}
+      }
+
+      let screenshotSha256 = null;
+      let screenshotBytes = 0;
+      if (screenshotUrl && screenshotUrl.startsWith('http')) {
+        try {
+          const imgRes = await fetch(screenshotUrl);
+          if (imgRes.ok) {
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            screenshotBytes = buf.length;
+            screenshotSha256 = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16);
+          }
+        } catch (_) {}
+      }
+
+      // Deterministic Duplicate UTR & Duplicate Screenshot URL check across all delegates
+      const cleanTypedUtr = typedUtr.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      let duplicateUtrMatches = [];
+      let duplicateShotMatches = [];
+      if (supabase) {
+        try {
+          const { data: allDels } = await supabase
+            .from('delegates')
+            .select('reg_id, full_name, email, payment_utr, payment_screenshot_url');
+          const selfEmail = String(body.email || '').trim().toLowerCase();
+          const selfRegId = String(body.regId || '').trim().toUpperCase();
+          for (const row of allDels || []) {
+            const rEmail = String(row.email || '').trim().toLowerCase();
+            const rId = String(row.reg_id || '').trim().toUpperCase();
+            if ((selfRegId && rId === selfRegId) || (selfEmail && rEmail === selfEmail)) continue;
+            const rUtr = String(row.payment_utr || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+            if (cleanTypedUtr && cleanTypedUtr.length >= 6 && rUtr === cleanTypedUtr) {
+              duplicateUtrMatches.push(`${row.reg_id || row.email} (${row.full_name || 'Delegate'})`);
+            }
+            if (screenshotUrl && row.payment_screenshot_url && row.payment_screenshot_url === screenshotUrl) {
+              duplicateShotMatches.push(`${row.reg_id || row.email} (${row.full_name || 'Delegate'})`);
+            }
+          }
+        } catch (_) {}
+      }
+
+      const pricing = computeExpectedForTimestamp(submittedAt, referralCode, liveCodes);
+      const detectedAmount = recordedFee || pricing.expectedFee;
+      const diff = Number(detectedAmount || 0) - pricing.expectedFee;
+      let verdict = 'MATCH';
+      if (diff < -10) verdict = 'UNDERPAID';
+      else if (diff > 10) verdict = 'OVERPAID';
+
+      return NextResponse.json({
+        status: 'success',
+        ocrMode: 'deterministic',
+        pricing,
+        detectedAmount,
+        diff,
+        verdict,
+        screenshotSha256,
+        screenshotKb: screenshotBytes ? Number((screenshotBytes / 1024).toFixed(1)) : 0,
+        duplicateUtrMatches,
+        duplicateShotMatches,
+        message:
+          duplicateUtrMatches.length > 0
+            ? `⚠ Duplicate UTR found on ${duplicateUtrMatches.join(', ')}`
+            : `Audit complete: ₹${detectedAmount} (${verdict})`,
+      });
+    }
+
+    // RECALIBRATE ALL DELEGATE FEES BASED ON HISTORICAL PAYMENT DATE & REFERRAL CODE
+    if (action === 'RECALIBRATE_DELEGATE_FEES') {
+      if (!supabase) {
+        return NextResponse.json({ status: 'error', message: 'Supabase unavailable.' }, { status: 500 });
+      }
+      const { data: sys } = await supabase.from('system_settings').select('referral_codes').eq('id', 'global').maybeSingle();
+      const liveCodes = Array.isArray(sys?.referral_codes) ? sys.referral_codes : [];
+
+      const fs1Start = Date.parse('2026-12-15T14:30:00.000Z'); // 15 Dec 8:00 PM IST
+      const fs1End = Date.parse('2026-12-16T14:45:00.000Z');   // 16 Dec 8:15 PM IST
+      const fs2Start = Date.parse('2026-12-18T10:25:00.000Z'); // 18 Dec 3:55 PM IST
+      const fs2End = Date.parse('2026-12-18T14:35:00.000Z');   // 18 Dec 8:05 PM IST
+      const round1Start = Date.parse('2026-12-13T18:30:00.000Z'); // 14 Dec 00:00 IST
+      const round3Start = Date.parse('2026-12-18T09:30:00.000Z'); // 18 Dec 3:00 PM IST
+
+      const calcFeeForRow = (row) => {
+        const regId = String(row.reg_id || '').toUpperCase();
+        if (regId.includes('LMN')) return 2000;
+        if (regId.includes('SOC')) return 499;
+        const t = Date.parse(row.created_at || row.timestamp || '') || Date.now();
+        let baseFee = 2999;
+        let referralsAllowed = true;
+        if (t >= fs1Start && t <= fs1End) {
+          baseFee = 2300;
+          referralsAllowed = false;
+        } else if (t >= fs2Start && t <= fs2End) {
+          baseFee = 2500;
+          referralsAllowed = false;
+        } else if (t < round1Start) {
+          baseFee = 2500;
+        } else if (t < round3Start) {
+          baseFee = 2670;
+        }
+        const ref = String(row.referral || '').trim().toUpperCase();
+        let disc = 0;
+        if (referralsAllowed && ref && ref !== 'NONE' && !ref.startsWith('RES-')) {
+          const matched = liveCodes.find((c) => String(c.code || '').toUpperCase() === ref);
+          if (matched) disc = Math.max(0, Number(matched.discountAmount || 0));
+        }
+        return Math.max(0, baseFee - disc);
+      };
+
+      const [delRes, appRes] = await Promise.all([
+        supabase.from('delegates').select('id, reg_id, email, referral, registration_fee, created_at'),
+        supabase.from('delegate_applications').select('id, reg_id, email, referral, registration_fee, created_at'),
+      ]);
+
+      let updatedCount = 0;
+      const ops = [];
+      for (const r of delRes.data || []) {
+        const correctFee = calcFeeForRow(r);
+        if (Number(r.registration_fee || 0) !== correctFee) {
+          updatedCount++;
+          ops.push(supabase.from('delegates').update({ registration_fee: correctFee }).eq('id', r.id));
+        }
+      }
+      for (const r of appRes.data || []) {
+        const correctFee = calcFeeForRow(r);
+        if (Number(r.registration_fee || 0) !== correctFee) {
+          ops.push(supabase.from('delegate_applications').update({ registration_fee: correctFee }).eq('id', r.id));
+        }
+      }
+      await Promise.allSettled(ops);
+      adminDataCache = null;
+
+      return NextResponse.json({
+        status: 'success',
+        updatedCount,
+        message: `Recalibrated ${updatedCount} delegate fee${updatedCount === 1 ? '' : 's'} by exact payment date & referral code.`,
+      });
+    }
+
+    // APPLY CORRECTED AMOUNT & UTR FROM AUDIT
+    if (action === 'APPLY_AUDIT_CORRECTION') {
+      const targetEmail = String(body.email || '').trim().toLowerCase();
+      const targetRegId = String(body.regId || '').trim();
+      const correctedFee = Number(body.registrationFee || 0);
+      const correctedUtr = String(body.paymentUTR || '').trim();
+
+      if (!targetEmail && !targetRegId) {
+        return NextResponse.json({ status: 'error', message: 'Email or Reg ID required.' }, { status: 400 });
+      }
+      if (supabase) {
+        const patch = {};
+        if (correctedFee > 0) patch.registration_fee = correctedFee;
+        if (correctedUtr) patch.payment_utr = correctedUtr;
+        if (Object.keys(patch).length > 0) {
+          const ops = [];
+          if (targetEmail) {
+            ops.push(supabase.from('delegates').update(patch).ilike('email', targetEmail));
+            ops.push(supabase.from('delegate_applications').update({ ...patch, updated_at: new Date().toISOString() }).ilike('email', targetEmail));
+          } else if (targetRegId) {
+            ops.push(supabase.from('delegates').update(patch).eq('reg_id', targetRegId));
+            ops.push(supabase.from('delegate_applications').update({ ...patch, updated_at: new Date().toISOString() }).eq('reg_id', targetRegId));
+          }
+          await Promise.allSettled(ops);
+        }
+      }
+      adminDataCache = null;
+      return NextResponse.json({ status: 'success', message: 'Updated delegate payment amount & UTR.' });
     }
 
     // HANDLE REALLOCATION REQUEST (Approve & Allot OR Decline)

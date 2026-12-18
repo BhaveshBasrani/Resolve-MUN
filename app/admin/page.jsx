@@ -247,6 +247,8 @@ export default function SuperAdminPage() {
   });
   const [editingDelegate, setEditingDelegate] = useState(null);
   const [viewingDossier, setViewingDossier] = useState(null);
+  const [auditBusy, setAuditBusy] = useState(false);
+  const [auditResult, setAuditResult] = useState(null);
   const [allottingDelegate, setAllottingDelegate] = useState(null);
   const [viewingDraftLead, setViewingDraftLead] = useState(null);
   const [leadSearch, setLeadSearch] = useState("");
@@ -2667,7 +2669,34 @@ export default function SuperAdminPage() {
                       Allocate committees & portfolios, verify payment UTRs, and dispatch passes
                     </CardDescription>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        try {
+                          const res = await fetch("/api/admin/", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ action: "RECALIBRATE_DELEGATE_FEES" }),
+                          });
+                          const j = await res.json();
+                          if (res.ok && j.status === "success") {
+                            notify(j.message || "Recalibrated delegate fees.");
+                            fetchDashboardData(true);
+                          } else {
+                            notify(j.message || "Recalibration failed.", "error");
+                          }
+                        } catch (e) {
+                          notify(e.message || "Recalibration error.", "error");
+                        }
+                      }}
+                      className="h-8 gap-1.5 text-xs border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                      title="Recalculate every delegate's fee based on their exact payment date & referral code"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Recalibrate Fees
+                    </Button>
                     <Button
                       variant="default"
                       size="sm"
@@ -2906,17 +2935,35 @@ export default function SuperAdminPage() {
                       ) : (
                         (() => {
                           const ROUND_1_START_MS = new Date("2026-12-14T00:00:00+05:30").getTime();
+                          const FS1_START_MS = Date.parse("2026-12-15T14:30:00.000Z"); // 15 Dec 8:00 PM IST
+                          const FS1_END_MS = Date.parse("2026-12-16T14:45:00.000Z");   // 16 Dec 8:15 PM IST
+                          const ROUND_3_START_MS = Date.parse("2026-12-18T09:30:00.000Z"); // 18 Dec 3:00 PM IST
+                          const FS2_START_MS = Date.parse("2026-12-18T10:25:00.000Z"); // 18 Dec 3:55 PM IST
+                          const FS2_END_MS = Date.parse("2026-12-18T14:35:00.000Z");   // 18 Dec 8:05 PM IST
                           const isDateSorted = delegateSortBy === "DATE_DESC" || delegateSortBy === "DATE_ASC";
-                          let shownRound1Banner = false;
-                          let shownPriorityBanner = false;
+                          let lastWindowKey = "";
+
+                          const getWindowMeta = (ts) => {
+                            if (Number.isFinite(ts) && ts >= FS2_START_MS && ts <= FS2_END_MS) {
+                              return { key: "FS2", label: "2K Followers Flash Sale · ₹2,500 Flat · No Discount Codes (18 Dec, 4–8 PM IST)", base: 2500, allowRef: false, tone: "amber" };
+                            }
+                            if (Number.isFinite(ts) && ts >= ROUND_3_START_MS) {
+                              return { key: "R3", label: "Round 3 · ₹2,999 Base · Max Pool ₹300 (From 18 Dec 2026)", base: 2999, allowRef: true, tone: "purple" };
+                            }
+                            if (Number.isFinite(ts) && ts >= FS1_START_MS && ts <= FS1_END_MS) {
+                              return { key: "FS1", label: "24-Hr Flash Sale · ₹2,300 Flat · No Discount Codes (15–16 Dec 2026)", base: 2300, allowRef: false, tone: "amber" };
+                            }
+                            if (Number.isFinite(ts) && ts >= ROUND_1_START_MS) {
+                              return { key: "R1", label: "Round 1 · ₹2,670 Base · Max Pool ₹300 (14–18 Dec 2026)", base: 2670, allowRef: true, tone: "emerald" };
+                            }
+                            return { key: "PRIO", label: "Priority Round · Archived Pricing (₹2,500 Base · Before 14 Dec 2026)", base: 2500, allowRef: true, tone: "zinc" };
+                          };
 
                           return filteredDelegates.map((d) => {
                             const regTs = new Date(d.createdAt || d.timestamp || 0).getTime();
-                            const isRound1 = Number.isFinite(regTs) && regTs >= ROUND_1_START_MS;
-                            const showRound1Header = isDateSorted && isRound1 && !shownRound1Banner;
-                            if (showRound1Header) shownRound1Banner = true;
-                            const showPriorityDivider = isDateSorted && !isRound1 && !shownPriorityBanner;
-                            if (showPriorityDivider) shownPriorityBanner = true;
+                            const win = getWindowMeta(regTs);
+                            const showWindowHeader = isDateSorted && win.key !== lastWindowKey;
+                            if (showWindowHeader) lastWindowKey = win.key;
 
                             const isLumen =
                               String(d.regId || "").toUpperCase().startsWith("RM-LMN-") ||
@@ -2927,19 +2974,17 @@ export default function SuperAdminPage() {
                               : d.transport && d.transport !== "No"
                               ? "Bus Opted"
                               : "Self Commute";
-                            const baseFeeNum = isRound1 ? Number(siteSettings.delegateFee || 2670) : 2500;
+                            const baseFeeNum = win.base;
                             const refUsed = String(d.referral || d.referralCode || "").trim().toUpperCase();
                             const cleanRefUsed = refUsed && refUsed !== "NONE" && refUsed !== "N/A" && refUsed !== "LUMEN-MUN" ? refUsed : "";
-                            const refMatch = cleanRefUsed
+                            const refMatch = win.allowRef && cleanRefUsed
                               ? (Array.isArray(siteSettings.referralCodes) ? siteSettings.referralCodes : []).find(
                                   (c) => String(c.code || "").trim().toUpperCase() === cleanRefUsed
                                 )
                               : null;
                             const savedFee = d.registrationFee ? Number(d.registrationFee) : 0;
-                            const refDiscount = isLumen
+                            const refDiscount = isLumen || !win.allowRef
                               ? 0
-                              : !isRound1 && savedFee > 0
-                              ? Math.max(0, baseFeeNum - savedFee)
                               : refMatch
                               ? Math.max(
                                   0,
@@ -2956,36 +3001,49 @@ export default function SuperAdminPage() {
                               : 0;
                             const expectedFee = isLumen
                               ? 0
-                              : !isRound1 && savedFee > 0
-                              ? savedFee
-                              : refMatch
-                              ? Math.max(0, baseFeeNum - refDiscount)
                               : savedFee > 0
                               ? savedFee
-                              : baseFeeNum;
+                              : Math.max(0, baseFeeNum - refDiscount);
 
                             return (
                               <React.Fragment key={d.regId}>
-                                {showRound1Header && (
-                                  <tr className="bg-emerald-950/25 border-y border-emerald-500/30">
+                                {showWindowHeader && (
+                                  <tr
+                                    className={
+                                      win.tone === "amber"
+                                        ? "bg-amber-950/25 border-y border-amber-500/30"
+                                        : win.tone === "purple"
+                                        ? "bg-purple-950/25 border-y border-purple-500/30"
+                                        : win.tone === "emerald"
+                                        ? "bg-emerald-950/25 border-y border-emerald-500/30"
+                                        : "bg-zinc-900/70 border-y border-white/15"
+                                    }
+                                  >
                                     <td colSpan={7} className="px-3 py-2">
                                       <div className="flex items-center gap-2.5">
-                                        <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
-                                        <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-300">
-                                          {siteSettings.roundName || "Round 1"} · ₹{Number(siteSettings.delegateFee || 2670).toLocaleString("en-IN")} Base · Max Pool ₹{Number(siteSettings.maxDiscount ?? 300).toLocaleString("en-IN")} (From 14 Dec 2026)
-                                        </span>
-                                        <div className="h-px flex-1 bg-emerald-500/25" />
-                                      </div>
-                                    </td>
-                                  </tr>
-                                )}
-                                {showPriorityDivider && (
-                                  <tr className="bg-zinc-900/70 border-y border-white/15">
-                                    <td colSpan={7} className="px-3 py-2">
-                                      <div className="flex items-center gap-2.5">
-                                        <span className="h-2 w-2 rounded-full bg-zinc-400 shrink-0" />
-                                        <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-zinc-300">
-                                          Priority Round · Archived Pricing (₹2,500 Base · Before 14 Dec 2026)
+                                        <span
+                                          className={
+                                            win.tone === "amber"
+                                              ? "h-2 w-2 rounded-full bg-amber-400 shrink-0"
+                                              : win.tone === "purple"
+                                              ? "h-2 w-2 rounded-full bg-purple-400 shrink-0"
+                                              : win.tone === "emerald"
+                                              ? "h-2 w-2 rounded-full bg-emerald-400 shrink-0"
+                                              : "h-2 w-2 rounded-full bg-zinc-400 shrink-0"
+                                          }
+                                        />
+                                        <span
+                                          className={
+                                            win.tone === "amber"
+                                              ? "text-[11px] font-mono font-bold uppercase tracking-widest text-amber-300"
+                                              : win.tone === "purple"
+                                              ? "text-[11px] font-mono font-bold uppercase tracking-widest text-purple-300"
+                                              : win.tone === "emerald"
+                                              ? "text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-300"
+                                              : "text-[11px] font-mono font-bold uppercase tracking-widest text-zinc-300"
+                                          }
+                                        >
+                                          {win.label}
                                         </span>
                                         <div className="h-px flex-1 bg-white/15" />
                                       </div>
@@ -7977,21 +8035,158 @@ export default function SuperAdminPage() {
                 );
               })()}
 
-              {/* Payment Reference */}
-              <div className="p-3 rounded-md border border-[#1a1a1a] bg-[#070707] flex items-center justify-between text-xs">
-                <div>
-                  <span className="text-[10px] font-mono text-zinc-500 uppercase block">Payment UTR</span>
-                  <span className="font-mono text-white font-semibold">{viewingDossier.paymentUTR || "OFFLINE"}</span>
+              {/* Payment Reference + AI Screenshot OCR & Pricing Audit */}
+              <div className="p-3.5 rounded-md border border-[#1a1a1a] bg-[#070707] space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase block">Payment UTR</span>
+                    <span className="font-mono text-white font-semibold">{viewingDossier.paymentUTR || "OFFLINE"}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={auditBusy}
+                      onClick={async () => {
+                        setAuditBusy(true);
+                        setAuditResult(null);
+                        try {
+                          const res = await fetch("/api/admin/", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "AUDIT_PAYMENT_SCREENSHOT",
+                              email: viewingDossier.email || "",
+                              regId: viewingDossier.regId || "",
+                              screenshotUrl: viewingDossier.paymentScreenshotURL || "",
+                              paymentUTR: viewingDossier.paymentUTR || "",
+                              referral: viewingDossier.referral || "",
+                              recordedFee: viewingDossier.registrationFee || 0,
+                              submittedAt: viewingDossier.timestamp || viewingDossier.createdAt || "",
+                            }),
+                          });
+                          const j = await res.json();
+                          if (res.ok && j.status === "success") {
+                            setAuditResult(j);
+                          } else {
+                            notify(j.message || "Audit failed.", "error");
+                          }
+                        } catch (e) {
+                          notify(e.message || "Audit error.", "error");
+                        } finally {
+                          setAuditBusy(false);
+                        }
+                      }}
+                      className="h-7 text-xs border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                    >
+                      {auditBusy ? "Scanning..." : "Scan & Audit"}
+                    </Button>
+                    {viewingDossier.paymentScreenshotURL && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openScreenshotLightbox(viewingDossier.paymentScreenshotURL, viewingDossier)}
+                        className="h-7 text-xs border-[#262626] text-zinc-200 cursor-pointer"
+                      >
+                        <Eye className="h-3 w-3 mr-1" /> View Proof
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                {viewingDossier.paymentScreenshotURL && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openScreenshotLightbox(viewingDossier.paymentScreenshotURL, viewingDossier)}
-                    className="h-7 text-xs border-[#262626] text-zinc-200 cursor-pointer"
+
+                {auditResult && (
+                  <div
+                    className={`rounded-md border p-3 space-y-2 ${
+                      auditResult.verdict === "UNDERPAID"
+                        ? "border-red-500/40 bg-red-500/10"
+                        : auditResult.verdict === "OVERPAID"
+                        ? "border-sky-500/40 bg-sky-500/10"
+                        : "border-emerald-500/40 bg-emerald-500/10"
+                    }`}
                   >
-                    <Eye className="h-3 w-3 mr-1" /> View Payment Proof
-                  </Button>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-mono text-[11px] font-bold uppercase text-white">
+                        {auditResult.verdict === "MATCH"
+                          ? "✓ Amount Matches Window"
+                          : auditResult.verdict === "OVERPAID"
+                          ? `▲ Overpaid by ₹${Math.abs(auditResult.diff)}`
+                          : `▼ Underpaid by ₹${Math.abs(auditResult.diff)}`}
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400">
+                        {auditResult.screenshotSha256 ? `SHA256: ${auditResult.screenshotSha256} (${auditResult.screenshotKb} KB)` : "Deterministic Audit"}
+                      </span>
+                    </div>
+                    {Array.isArray(auditResult.duplicateUtrMatches) && auditResult.duplicateUtrMatches.length > 0 && (
+                      <div className="px-2.5 py-1.5 rounded bg-red-500/20 border border-red-500/40 text-red-200 font-mono text-[10px]">
+                        ⚠ DUPLICATE UTR DETECTED ON: {auditResult.duplicateUtrMatches.join(", ")}
+                      </div>
+                    )}
+                    {Array.isArray(auditResult.duplicateShotMatches) && auditResult.duplicateShotMatches.length > 0 && (
+                      <div className="px-2.5 py-1.5 rounded bg-red-500/20 border border-red-500/40 text-red-200 font-mono text-[10px]">
+                        ⚠ DUPLICATE SCREENSHOT DETECTED ON: {auditResult.duplicateShotMatches.join(", ")}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div>
+                        <span className="text-zinc-500 block">Paid / Detected</span>
+                        <strong className="text-white font-mono">₹{Number(auditResult.detectedAmount || 0).toLocaleString("en-IN")}</strong>
+                      </div>
+                      <div>
+                        <span className="text-zinc-500 block">Expected ({auditResult.pricing?.windowLabel})</span>
+                        <strong className="text-white font-mono">₹{Number(auditResult.pricing?.expectedFee || 0).toLocaleString("en-IN")}</strong>
+                      </div>
+                      <div className="col-span-2 text-zinc-300">
+                        <span className="text-zinc-500">Referral: </span>
+                        {auditResult.pricing?.referralNote}
+                      </div>
+                      {auditResult.ocr?.paymentDateTimeDisplay && (
+                        <div className="col-span-2 text-zinc-300 font-mono text-[10px]">
+                          Screenshot Time: {auditResult.ocr.paymentDateTimeDisplay}
+                          {auditResult.ocr.payeeName ? ` · Payee: ${auditResult.ocr.payeeName}` : ""}
+                        </div>
+                      )}
+                      {auditResult.utrMatch === false && (
+                        <div className="col-span-2 text-amber-300 font-mono text-[10px]">
+                          ⚠ UTR Mismatch — Screenshot shows: {auditResult.ocr?.utr}
+                        </div>
+                      )}
+                    </div>
+                    {auditResult.ocrMode === "gemini_vision" && (
+                      <div className="pt-1 flex justify-end">
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            const res = await fetch("/api/admin/", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "APPLY_AUDIT_CORRECTION",
+                                email: viewingDossier.email,
+                                regId: viewingDossier.regId,
+                                registrationFee: auditResult.detectedAmount,
+                                paymentUTR: auditResult.ocr?.utr || viewingDossier.paymentUTR,
+                              }),
+                            });
+                            if (res.ok) {
+                              setViewingDossier((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      registrationFee: auditResult.detectedAmount,
+                                      paymentUTR: auditResult.ocr?.utr || prev.paymentUTR,
+                                    }
+                                  : null
+                              );
+                              notify("Updated delegate fee & UTR from screenshot!");
+                            }
+                          }}
+                          className="h-7 bg-white text-black hover:bg-zinc-200 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Apply Detected Amount &amp; UTR
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
