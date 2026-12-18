@@ -745,11 +745,52 @@ export async function GET(request) {
 
     const emailQuota = await getEmailQuotaStats().catch(() => null);
 
+    // Collect reallocation requests from structured settings + any legacy notes in delegate_applications
+    const rawStructuredReallocs = Array.isArray(liveSettings?.committeeDocuments?.__reallocationRequests)
+      ? liveSettings.committeeDocuments.__reallocationRequests
+      : [];
+    const seenReallocKeys = new Set(
+      rawStructuredReallocs.map((r) => `${String(r.email || '').toLowerCase()}|${r.requestedCommittee}|${r.reason}`)
+    );
+    const parsedLegacyReallocs = [];
+    for (const d of munRegistrations) {
+      const info = String(d.additional_info || d.additionalInfo || '');
+      if (!info.includes('[REALLOCATION REQUEST')) continue;
+      const lines = info.split('\n').filter((l) => l.includes('[REALLOCATION REQUEST'));
+      for (const line of lines) {
+        const reqMatch = line.match(/Requested:\s*([^|(]+?)(?:\s*\(([^)]+)\))?\s*\|/i);
+        const curMatch = line.match(/Current:\s*([^|(]+?)(?:\s*\(([^)]+)\))?\s*\|/i);
+        const reasonMatch = line.match(/Reason:\s*(.+)$/i);
+        const dateMatch = line.match(/\[REALLOCATION REQUEST\s+([^\]]+?)\s*UTC\]/i);
+        const reqComm = reqMatch?.[1]?.trim() || 'Requested';
+        const reqPort = reqMatch?.[2]?.trim() || '';
+        const reasonText = reasonMatch?.[1]?.trim() || '';
+        const key = `${String(d.email || '').toLowerCase()}|${reqComm}|${reasonText}`;
+        if (seenReallocKeys.has(key)) continue;
+        seenReallocKeys.add(key);
+        parsedLegacyReallocs.push({
+          id: `REALLOC-LEG-${d.regId || d.id}-${parsedLegacyReallocs.length + 1}`,
+          regId: d.regId || d.id || '',
+          fullName: d.fullName || d.name || 'Delegate',
+          email: d.email || '',
+          currentCommittee: curMatch?.[1]?.trim() || d.allocatedCommittee || 'Unassigned',
+          currentPortfolio: curMatch?.[2]?.trim() || d.allocatedCountry || '',
+          requestedCommittee: reqComm,
+          requestedPortfolio: reqPort,
+          reason: reasonText,
+          status: 'PENDING',
+          createdAt: dateMatch?.[1] ? `${dateMatch[1].replace(' ', 'T')}:00Z` : d.timestamp || '',
+        });
+      }
+    }
+    const reallocationRequests = [...rawStructuredReallocs, ...parsedLegacyReallocs];
+
     const resultPayload = {
       status: 'success',
       settings: liveSettings,
       siteSettings: liveSettings,
       emailQuota,
+      reallocationRequests,
       registrations: munRegistrations,
       socialsPasses: mergedSocialsPasses,
       delegations: mergedDelegations,
@@ -3362,6 +3403,106 @@ export async function POST(request) {
       }
 
       return NextResponse.json({ status: 'error', message: `Unknown bulkType: ${bulkType}` }, { status: 400 });
+    }
+
+    // HANDLE REALLOCATION REQUEST (Approve & Allot OR Decline)
+    if (action === 'HANDLE_REALLOCATION') {
+      const reqId = String(body.requestId || '').trim();
+      const decision = String(body.decision || '').toUpperCase().trim(); // 'APPROVED' | 'DECLINED'
+      const targetEmail = String(body.email || '').trim().toLowerCase();
+      const targetRegId = String(body.regId || '').trim();
+      const fullName = String(body.fullName || 'Delegate').trim();
+      const newCommittee = String(body.committee || body.requestedCommittee || '').trim();
+      const newPortfolio = String(body.portfolio || body.requestedPortfolio || '').trim();
+
+      if (!targetEmail || !['APPROVED', 'DECLINED'].includes(decision)) {
+        return NextResponse.json({ status: 'error', message: 'Valid email and decision (APPROVED/DECLINED) required.' }, { status: 400 });
+      }
+
+      if (supabase) {
+        if (decision === 'APPROVED' && newCommittee) {
+          await Promise.allSettled([
+            supabase
+              .from('delegates')
+              .update({ allocated_committee: newCommittee, allocated_country: newPortfolio || 'Delegate' })
+              .ilike('email', targetEmail),
+            supabase
+              .from('delegate_applications')
+              .update({
+                allocated_committee: newCommittee,
+                allocated_country: newPortfolio || 'Delegate',
+                updated_at: new Date().toISOString(),
+              })
+              .ilike('email', targetEmail),
+          ]);
+        }
+
+        const { data: sysRow } = await supabase
+          .from('system_settings')
+          .select('committee_documents')
+          .eq('id', 'global')
+          .maybeSingle();
+        const docs = (sysRow?.committee_documents && typeof sysRow.committee_documents === 'object')
+          ? { ...sysRow.committee_documents }
+          : {};
+        const list = Array.isArray(docs.__reallocationRequests) ? [...docs.__reallocationRequests] : [];
+        let updated = false;
+        const nextList = list.map((r) => {
+          if (r.id === reqId || (String(r.email || '').toLowerCase() === targetEmail && r.status === 'PENDING')) {
+            updated = true;
+            return {
+              ...r,
+              status: decision,
+              approvedCommittee: decision === 'APPROVED' ? newCommittee : r.approvedCommittee,
+              approvedPortfolio: decision === 'APPROVED' ? newPortfolio : r.approvedPortfolio,
+              resolvedAt: new Date().toISOString(),
+            };
+          }
+          return r;
+        });
+        if (!updated) {
+          nextList.unshift({
+            id: reqId || `REALLOC-${Date.now()}`,
+            regId: targetRegId,
+            fullName,
+            email: targetEmail,
+            requestedCommittee: newCommittee,
+            requestedPortfolio: newPortfolio,
+            status: decision,
+            resolvedAt: new Date().toISOString(),
+          });
+        }
+        docs.__reallocationRequests = nextList.slice(0, 300);
+        await supabase.from('system_settings').update({ committee_documents: docs }).eq('id', 'global');
+      }
+
+      adminDataCache = null;
+
+      await sendTransactionalEmail({
+        to: targetEmail,
+        name: fullName,
+        subject:
+          decision === 'APPROVED'
+            ? `Reallocation Approved — ${newCommittee} (${newPortfolio || 'Delegate'}) | Resolve MUN 2.0`
+            : `Reallocation Request Update | Resolve MUN 2.0`,
+        eyebrow: decision === 'APPROVED' ? 'Reallocation Approved' : 'Reallocation Update',
+        title: decision === 'APPROVED' ? `New Allotment: ${newCommittee}` : 'Reallocation Request Declined',
+        text:
+          decision === 'APPROVED'
+            ? `Your reallocation request has been approved! Your updated allotment is ${newCommittee}${newPortfolio ? ` — ${newPortfolio}` : ''}. Your Digital Gate Pass on resolvemun.in/dashboard has been updated automatically.`
+            : `Thank you for reaching out. Unfortunately, due to seat availability in the requested committee, we are unable to approve your reallocation request. Your existing committee allotment remains active and binding.`,
+        ctaLabel: 'Open Delegate Dashboard',
+        ctaUrl: 'https://resolvemun.in/dashboard',
+        highlightBox:
+          decision === 'APPROVED'
+            ? { label: 'Updated Allotment', value: `${newCommittee}${newPortfolio ? ` · ${newPortfolio}` : ''}` }
+            : null,
+      }).catch(() => {});
+
+      return NextResponse.json({
+        status: 'success',
+        message: decision === 'APPROVED' ? `Reallocated ${fullName} to ${newCommittee}.` : `Declined reallocation for ${fullName}.`,
+      });
     }
 
     // Generic forward to Apps Script

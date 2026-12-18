@@ -418,6 +418,35 @@ export async function POST(request) {
               .update({ additional_info: combinedInfo, updated_at: new Date().toISOString() })
               .eq('id', existing.id);
           }
+
+          // Also store structured entry in system_settings.committee_documents.__reallocationRequests for the Admin Panel
+          const { data: sysRow } = await supabase
+            .from('system_settings')
+            .select('committee_documents')
+            .eq('id', 'global')
+            .maybeSingle();
+          const docs = (sysRow?.committee_documents && typeof sysRow.committee_documents === 'object')
+            ? { ...sysRow.committee_documents }
+            : {};
+          const prevReqs = Array.isArray(docs.__reallocationRequests) ? [...docs.__reallocationRequests] : [];
+          prevReqs.unshift({
+            id: `REALLOC-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+            regId: regId || '',
+            fullName,
+            email,
+            currentCommittee: currentCommittee || 'Unassigned',
+            currentPortfolio: currentPortfolio || '',
+            requestedCommittee,
+            requestedPortfolio: requestedPortfolio || '',
+            reason,
+            status: 'PENDING',
+            createdAt: new Date().toISOString(),
+          });
+          docs.__reallocationRequests = prevReqs.slice(0, 300);
+          await supabase
+            .from('system_settings')
+            .update({ committee_documents: docs })
+            .eq('id', 'global');
         } catch (dbErr) {
           console.warn('[delegate] reallocation DB update notice:', dbErr?.message);
         }

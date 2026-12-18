@@ -203,6 +203,8 @@ export default function SuperAdminPage() {
   const [ocApplications, setOcApplications] = useState([]);
   const [secApplications, setSecApplications] = useState([]);
   const [transferRequests, setTransferRequests] = useState([]);
+  const [reallocationRequests, setReallocationRequests] = useState([]);
+  const [reallocBusyId, setReallocBusyId] = useState("");
   const [secretariatRoster, setSecretariatRoster] = useState([]);
   const [secRosterForm, setSecRosterForm] = useState({
     fullName: "",
@@ -651,6 +653,7 @@ export default function SuperAdminPage() {
           setOcApplications(json.ocApplicants || []);
           setSecApplications(json.secretariatApplicants || []);
           setSecretariatRoster(json.secretariatRoster || []);
+          setReallocationRequests(Array.isArray(json.reallocationRequests) ? json.reallocationRequests : []);
           setEbApplications(json.ebApplicants || []);
           setSiteUsers(normalizedUsers);
 
@@ -1530,10 +1533,11 @@ export default function SuperAdminPage() {
       oc: ocApplications.length,
       applications: secApplications.length + ebApplications.length,
       transfers: transferRequests.filter((t) => t.status === "Pending Approval").length || transferRequests.length,
+      reallocations: reallocationRequests.filter((r) => String(r.status || "PENDING").toUpperCase() === "PENDING").length || reallocationRequests.length,
       secretariatRoster: secretariatRoster.length,
       users: siteUsers.length,
     }),
-    [registrations, socialsPasses, delegations, abandonedLeads, ocApplications, secApplications, ebApplications, transferRequests, secretariatRoster, siteUsers]
+    [registrations, socialsPasses, delegations, abandonedLeads, ocApplications, secApplications, ebApplications, transferRequests, reallocationRequests, secretariatRoster, siteUsers]
   );
 
   // Real Daily Delegates Intake Chart (actual delegates per IST calendar day, last 14 days)
@@ -2119,6 +2123,7 @@ export default function SuperAdminPage() {
               { id: "oc", label: "OC Team", count: navCounts.oc },
               { id: "applications", label: "EB & Sec", count: navCounts.applications },
               { id: "transfers", label: "Transfers", count: navCounts.transfers },
+              { id: "reallocations", label: "Reallocations", count: navCounts.reallocations },
               { id: "referrals", label: "Referrals" },
               { id: "users", label: "Accounts", count: navCounts.users },
               { id: "crm", label: "CRM" },
@@ -6248,6 +6253,159 @@ export default function SuperAdminPage() {
           {/* ===============================================================
               TAB: ALLOCATION TRANSFERS (PRE-APPROVAL QUEUE · RESEND STYLE)
               =============================================================== */}
+          {/* ===============================================================
+              TAB: REALLOCATION REQUESTS (APPROVE & ALLOT OR DECLINE)
+              =============================================================== */}
+          {activeTab === "reallocations" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="m-0 text-lg font-semibold tracking-tight text-white">
+                    Reallocation Requests ({reallocationRequests.length})
+                  </h2>
+                  <p className="m-0 text-xs text-zinc-500 mt-0.5">
+                    Review delegate reallocation requests. Approving automatically updates their committee &amp; portfolio and emails them.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fetchDashboardData(true)}
+                  className="h-8 border-[#26262a] bg-black text-zinc-300 hover:text-white text-xs cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                  Refresh
+                </Button>
+              </div>
+
+              <div className="rounded-lg border border-[#1c1c20] bg-black overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#18181b] text-[11px] text-zinc-500 font-medium">
+                        <th className="py-3 px-4 font-medium">Delegate</th>
+                        <th className="py-3 px-4 font-medium">Current Allotment</th>
+                        <th className="py-3 px-4 font-medium">Requested Change</th>
+                        <th className="py-3 px-4 font-medium">Reason</th>
+                        <th className="py-3 px-4 font-medium">Status</th>
+                        <th className="py-3 px-4 text-right font-medium">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#141418]">
+                      {reallocationRequests.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-12 text-center text-zinc-500">
+                            No reallocation requests submitted yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        reallocationRequests.map((req, idx) => {
+                          const st = String(req.status || "PENDING").toUpperCase();
+                          const isBusy = reallocBusyId === (req.id || req.email);
+                          const handleDecision = async (decision) => {
+                            setReallocBusyId(req.id || req.email);
+                            try {
+                              const res = await fetch("/api/admin/", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "HANDLE_REALLOCATION",
+                                  requestId: req.id,
+                                  decision,
+                                  email: req.email,
+                                  regId: req.regId,
+                                  fullName: req.fullName,
+                                  committee: req.requestedCommittee,
+                                  portfolio: req.requestedPortfolio || "Delegate",
+                                }),
+                              });
+                              const j = await res.json();
+                              if (res.ok && j.status === "success") {
+                                setReallocationRequests((prev) =>
+                                  prev.map((x) => (x.id === req.id ? { ...x, status: decision } : x))
+                                );
+                                notify(j.message || `Reallocation ${decision.toLowerCase()}.`);
+                              } else {
+                                notify(j.message || "Failed to update reallocation.", "error");
+                              }
+                            } catch (e) {
+                              notify(e.message || "Network error.", "error");
+                            } finally {
+                              setReallocBusyId("");
+                            }
+                          };
+
+                          return (
+                            <tr key={req.id || idx} className="hover:bg-[#08080b] transition-colors">
+                              <td className="py-3.5 px-4 align-top">
+                                <div className="font-medium text-white">{req.fullName || "Delegate"}</div>
+                                <div className="text-[11px] text-zinc-400">{req.email}</div>
+                                <div className="text-[10px] font-mono text-zinc-500 mt-0.5">
+                                  {req.regId || "—"} {req.createdAt ? `· ${formatDisplayDate(req.createdAt)}` : ""}
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-4 align-top">
+                                <div className="text-zinc-300 font-medium">{req.currentCommittee || "Unassigned"}</div>
+                                <div className="text-[11px] text-zinc-500">{req.currentPortfolio || "—"}</div>
+                              </td>
+                              <td className="py-3.5 px-4 align-top">
+                                <div className="text-white font-semibold">{req.requestedCommittee || "—"}</div>
+                                <div className="text-[11px] text-emerald-400">{req.requestedPortfolio || "Any available"}</div>
+                              </td>
+                              <td className="py-3.5 px-4 align-top max-w-[260px]">
+                                <p className="m-0 text-zinc-300 leading-relaxed whitespace-pre-wrap">{req.reason || "—"}</p>
+                              </td>
+                              <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1.5 text-[11px] font-medium",
+                                    st === "APPROVED" ? "text-emerald-400" : st === "DECLINED" ? "text-red-400" : "text-amber-400"
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "h-1.5 w-1.5 rounded-full",
+                                      st === "APPROVED" ? "bg-emerald-400" : st === "DECLINED" ? "bg-red-400" : "bg-amber-400"
+                                    )}
+                                  />
+                                  {st === "APPROVED" ? "Approved" : st === "DECLINED" ? "Declined" : "Pending"}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {st !== "APPROVED" && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleDecision("APPROVED")}
+                                      className="h-7 px-2.5 rounded-md bg-white text-black text-[11px] font-semibold hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
+                                    >
+                                      {isBusy ? "..." : "Approve & Allot"}
+                                    </button>
+                                  )}
+                                  {st !== "DECLINED" && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleDecision("DECLINED")}
+                                      className="h-7 px-2.5 rounded-md border border-[#26262a] bg-black text-zinc-300 hover:text-red-400 hover:border-red-500/40 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                                    >
+                                      Decline
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === "transfers" && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
