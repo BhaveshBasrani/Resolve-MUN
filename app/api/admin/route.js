@@ -3519,7 +3519,22 @@ export async function POST(request) {
         } catch (_) {}
       }
 
-      const pricing = computeExpectedForTimestamp(submittedAt, referralCode, liveCodes);
+      const extractPaymentMs = (utrStr, fallbackIso) => {
+        const m = String(utrStr || '').trim().toUpperCase().match(/^T(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);
+        if (m) {
+          const [, yy, mm, dd, hh, mi, ss] = m;
+          const mo = Number(mm), da = Number(dd), hr = Number(hh), mn = Number(mi), sc = Number(ss);
+          if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31 && hr <= 23 && mn <= 59 && sc <= 59) {
+            const parsed = Date.parse(`20${yy}-${mm}-${dd}T${hh}:${mi}:${ss}+05:30`);
+            if (Number.isFinite(parsed)) return parsed;
+          }
+        }
+        const fb = fallbackIso ? Date.parse(fallbackIso) : Date.now();
+        return Number.isFinite(fb) ? fb : Date.now();
+      };
+
+      const effectivePaymentMs = extractPaymentMs(typedUtr, submittedAt);
+      const pricing = computeExpectedForTimestamp(new Date(effectivePaymentMs).toISOString(), referralCode, liveCodes);
       const detectedAmount = recordedFee || pricing.expectedFee;
       const diff = Number(detectedAmount || 0) - pricing.expectedFee;
       let verdict = 'MATCH';
@@ -3559,11 +3574,25 @@ export async function POST(request) {
       const round1Start = Date.parse('2026-12-13T18:30:00.000Z'); // 14 Dec 00:00 IST
       const round3Start = Date.parse('2026-12-18T09:30:00.000Z'); // 18 Dec 3:00 PM IST
 
+      const extractPaymentMs = (utrStr, fallbackIso) => {
+        const m = String(utrStr || '').trim().toUpperCase().match(/^T(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);
+        if (m) {
+          const [, yy, mm, dd, hh, mi, ss] = m;
+          const mo = Number(mm), da = Number(dd), hr = Number(hh), mn = Number(mi), sc = Number(ss);
+          if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31 && hr <= 23 && mn <= 59 && sc <= 59) {
+            const parsed = Date.parse(`20${yy}-${mm}-${dd}T${hh}:${mi}:${ss}+05:30`);
+            if (Number.isFinite(parsed)) return parsed;
+          }
+        }
+        const fb = fallbackIso ? Date.parse(fallbackIso) : Date.now();
+        return Number.isFinite(fb) ? fb : Date.now();
+      };
+
       const calcFeeForRow = (row) => {
         const regId = String(row.reg_id || '').toUpperCase();
         if (regId.includes('LMN')) return 2000;
         if (regId.includes('SOC')) return 499;
-        const t = Date.parse(row.created_at || row.timestamp || '') || Date.now();
+        const t = extractPaymentMs(row.payment_utr, row.created_at || row.timestamp);
         let baseFee = 2999;
         let referralsAllowed = true;
         if (t >= fs1Start && t <= fs1End) {
@@ -3587,8 +3616,8 @@ export async function POST(request) {
       };
 
       const [delRes, appRes] = await Promise.all([
-        supabase.from('delegates').select('id, reg_id, email, referral, registration_fee, created_at'),
-        supabase.from('delegate_applications').select('id, reg_id, email, referral, registration_fee, created_at'),
+        supabase.from('delegates').select('id, reg_id, email, referral, payment_utr, registration_fee, created_at'),
+        supabase.from('delegate_applications').select('id, reg_id, email, referral, payment_utr, registration_fee, created_at'),
       ]);
 
       let updatedCount = 0;

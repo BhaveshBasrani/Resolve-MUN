@@ -2959,8 +2959,29 @@ export default function SuperAdminPage() {
                             return { key: "PRIO", label: "Priority Round · Archived Pricing (₹2,500 Base · Before 14 Dec 2026)", base: 2500, allowRef: true, tone: "zinc" };
                           };
 
-                          return filteredDelegates.map((d) => {
-                            const regTs = new Date(d.createdAt || d.timestamp || 0).getTime();
+                          const extractPaymentTs = (utrStr, fallbackIso) => {
+                            const m = String(utrStr || "").trim().toUpperCase().match(/^T(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);
+                            if (m) {
+                              const [, yy, mm, dd, hh, mi, ss] = m;
+                              const mo = Number(mm), da = Number(dd), hr = Number(hh), mn = Number(mi), sc = Number(ss);
+                              if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31 && hr <= 23 && mn <= 59 && sc <= 59) {
+                                const parsed = Date.parse(`20${yy}-${mm}-${dd}T${hh}:${mi}:${ss}+05:30`);
+                                if (Number.isFinite(parsed)) return parsed;
+                              }
+                            }
+                            return new Date(fallbackIso || 0).getTime();
+                          };
+
+                          const sortedForRender = isDateSorted
+                            ? [...filteredDelegates].sort((a, b) => {
+                                const ta = extractPaymentTs(a.paymentUTR, a.createdAt || a.timestamp);
+                                const tb = extractPaymentTs(b.paymentUTR, b.createdAt || b.timestamp);
+                                return delegateSortBy === "DATE_ASC" ? ta - tb : tb - ta;
+                              })
+                            : filteredDelegates;
+
+                          return sortedForRender.map((d) => {
+                            const regTs = extractPaymentTs(d.paymentUTR, d.createdAt || d.timestamp);
                             const win = getWindowMeta(regTs);
                             const showWindowHeader = isDateSorted && win.key !== lastWindowKey;
                             if (showWindowHeader) lastWindowKey = win.key;
