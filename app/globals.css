@@ -6669,7 +6669,7 @@ body.loaded .hero-actions { opacity: 1; transform: translateY(0); }
 
   #main-container, main, section {
     max-width: 100vw !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     width: 100% !important;
   }
 
