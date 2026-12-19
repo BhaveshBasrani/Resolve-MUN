@@ -575,7 +575,7 @@ export async function GET(request) {
             baseFee,
             maxDiscount: 0,
             finalFee: baseFee,
-            message: `24-Hr Flash Sale active (₹${baseFee.toLocaleString('en-IN')} flat) — referral codes are paused for Delegate passes.`,
+            message: `Delegate passes are flat ₹${baseFee.toLocaleString('en-IN')} — referral codes are currently disabled.`,
           },
           { headers: { 'Cache-Control': 'no-store' } }
         );

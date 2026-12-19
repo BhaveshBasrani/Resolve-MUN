@@ -1394,11 +1394,13 @@ export default function Home() {
           if (delegateRefsDisabled) {
             regRefInput.value = "";
             regRefInput.disabled = true;
-            regRefInput.placeholder = `Paused during 24-Hr Flash Sale (₹${delFee.toLocaleString("en-IN")} flat)`;
+            regRefInput.placeholder = `Referral codes disabled (₹${delFee.toLocaleString("en-IN")} flat)`;
             regRefInput.style.opacity = "0.55";
             regRefInput.style.cursor = "not-allowed";
             if (regRefFeedback) {
-              regRefFeedback.innerText = `⚡ 24-Hr Flash Sale active — flat ₹${delFee.toLocaleString("en-IN")} (was ₹${regularFee.toLocaleString("en-IN")}). Referral codes are paused for Delegate passes for 24 hrs.`;
+              regRefFeedback.innerText = regularFee > delFee
+                ? `Delegate passes are flat ₹${delFee.toLocaleString("en-IN")} (was ₹${regularFee.toLocaleString("en-IN")}). Referral codes are disabled.`
+                : `Delegate passes are flat ₹${delFee.toLocaleString("en-IN")}. Referral codes are disabled.`;
               regRefFeedback.style.color = "#fbbf24";
             }
           } else {
@@ -1411,8 +1413,8 @@ export default function Home() {
 
         const regFeeEl = document.getElementById("regFeeDisplay");
         if (regFeeEl && (delegateRefsDisabled || !document.getElementById("regReferral")?.value?.trim())) {
-          regFeeEl.innerText = flashSaleActive
-            ? `Registration Fee: ₹${delFee.toLocaleString("en-IN")} (24-Hr Flash Sale · was ₹${regularFee.toLocaleString("en-IN")})`
+          regFeeEl.innerText = flashSaleActive && regularFee > delFee
+            ? `Registration Fee: ₹${delFee.toLocaleString("en-IN")} (was ₹${regularFee.toLocaleString("en-IN")})`
             : `Registration Fee: ₹${delFee.toLocaleString("en-IN")}`;
         }
         const scanLbl = document.getElementById("paymentQRScanLabel");
@@ -2260,9 +2262,11 @@ export default function Home() {
             refInput.value = "";
             refInput.disabled = true;
           }
-          applyFeeToPaymentControls(baseFee, `24-Hr Flash Sale · was ₹${regularFee.toLocaleString("en-IN")}`);
+          applyFeeToPaymentControls(baseFee, regularFee > baseFee ? `Flat Price · was ₹${regularFee.toLocaleString("en-IN")}` : "Flat Price");
           if (feedbackEl) {
-            feedbackEl.innerText = `⚡ 24-Hr Flash Sale active — flat ₹${baseFee.toLocaleString("en-IN")} (was ₹${regularFee.toLocaleString("en-IN")}). Referral codes are paused for Delegate passes for 24 hrs.`;
+            feedbackEl.innerText = regularFee > baseFee
+              ? `Delegate passes are flat ₹${baseFee.toLocaleString("en-IN")} (was ₹${regularFee.toLocaleString("en-IN")}). Referral codes are disabled.`
+              : `Delegate passes are flat ₹${baseFee.toLocaleString("en-IN")}. Referral codes are disabled.`;
             feedbackEl.style.color = "#fbbf24";
           }
           return;
