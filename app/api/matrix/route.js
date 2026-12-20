@@ -4,7 +4,6 @@ import { supabase } from '@/lib/supabase';
 export const dynamic = 'force-dynamic';
 
 const SHEET_ID = '1XnQWEz3p5finzlaTR4DjPqKwMN3mTCins5EnhE7sKXI';
-const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit?usp=sharing`;
 
 const COMMITTEE_TABS = [
   { key: 'DISEC', gid: '1167976843' },
@@ -282,7 +281,6 @@ export async function GET(request) {
     const payload = {
       status: 'success',
       updatedAt: new Date().toISOString(),
-      sheetUrl: SHEET_URL,
       committees,
     };
 

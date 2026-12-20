@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { X, ArrowUpRight, RefreshCw, Search, ExternalLink } from "lucide-react";
+import { X, ArrowUpRight, RefreshCw, Search } from "lucide-react";
 import GlassFolder from "./ui/glass-folder";
 import { COMMITTEE_AGENDAS } from "@/lib/committeeAgendas";
 
@@ -224,10 +224,10 @@ export default function CommitteesSection() {
         ))}
       </div>
 
-      {/* Live Allocation Matrix Modal */}
+      {/* Live Allocation Matrix Modal — Minimal, Committee-Focused */}
       {selectedMatrixComm && (
         <div
-          className="fixed inset-0 z-[100060] bg-black/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-[100060] bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label={`${selectedMatrixComm.label} Allocation Matrix`}
@@ -235,109 +235,57 @@ export default function CommitteesSection() {
             if (e.target === e.currentTarget) setSelectedMatrixComm(null);
           }}
         >
-          <div className="relative w-full max-w-4xl max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#050507] text-white shadow-[0_32px_90px_rgba(0,0,0,0.95)]">
-            {/* Header */}
-            <div className="p-4 sm:p-6 border-b border-white/10 flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-400">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      Live Allocation Matrix
-                    </span>
-                    {matrixData?.sheetUrl && (
-                      <a
-                        href={matrixData.sheetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[10px] font-mono text-zinc-400 hover:text-white underline underline-offset-2"
-                      >
-                        <span>Google Sheet</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </a>
-                    )}
-                  </div>
-                  <h3
-                    className="m-0 mt-1 text-2xl sm:text-3xl font-bold uppercase tracking-tight text-white"
-                    style={{ fontFamily: "'Oswald', sans-serif" }}
-                  >
-                    {selectedMatrixComm.label} · {selectedMatrixComm.fullName}
+          <div className="relative w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#070709] text-white shadow-[0_32px_90px_rgba(0,0,0,0.95)]">
+            {/* Minimal Header */}
+            <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-white/[0.08] space-y-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="m-0 text-xl sm:text-2xl font-semibold tracking-tight text-white truncate">
+                    {selectedMatrixComm.label}
                   </h3>
+                  <p className="m-0 mt-0.5 text-xs text-zinc-400 truncate">
+                    {selectedMatrixComm.fullName}
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => loadMatrix(true)}
                     disabled={matrixLoading}
-                    title="Refresh live matrix"
-                    className="h-9 px-3 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/10 text-xs font-mono text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    title="Refresh"
+                    className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors disabled:opacity-40"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${matrixLoading ? "animate-spin" : ""}`} />
-                    <span className="hidden sm:inline">Refresh</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedMatrixComm(null)}
                     aria-label="Close"
-                    className="w-9 h-9 rounded-lg border border-white/20 bg-black hover:bg-white hover:text-black text-white flex items-center justify-center cursor-pointer transition-colors"
+                    className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white hover:text-black text-zinc-300 flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              {/* Committee Switcher Tabs */}
-              <div className="flex flex-wrap gap-1.5">
-                {COMMITTEES.map((c) => {
-                  const active = c.id === selectedMatrixComm.id;
-                  const info = matrixData?.committees?.[c.key];
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedMatrixComm(c);
-                        setMatrixSearch("");
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer border ${
-                        active
-                          ? "bg-white text-black border-white font-bold"
-                          : "bg-white/[0.03] text-zinc-300 border-white/10 hover:bg-white/10"
-                      }`}
-                    >
-                      {c.label}
-                      {info && info.total > 0 ? ` (${info.available})` : ""}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Stats + Search + Filter Bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.05] border border-white/10 text-zinc-200">
-                    <span className="w-2 h-2 rounded-full bg-zinc-400" />
-                    Available: <strong className="text-white">{currentMatrixInfo?.available ?? "—"}</strong>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    Taken: <strong className="text-emerald-200">{currentMatrixInfo?.taken ?? "—"}</strong>
-                  </span>
-                  <div className="inline-flex rounded-md border border-white/10 overflow-hidden">
+              {/* Clean Single-Row Controls */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                  <div className="inline-flex items-center rounded-lg bg-white/[0.04] p-0.5 border border-white/[0.08]">
                     {[
-                      { id: "all", label: "All" },
-                      { id: "available", label: "Available" },
-                      { id: "taken", label: "Taken" },
+                      { id: "all", label: `All${currentMatrixInfo?.total ? ` · ${currentMatrixInfo.total}` : ""}` },
+                      { id: "available", label: `Open · ${currentMatrixInfo?.available ?? 0}` },
+                      { id: "taken", label: `Taken · ${currentMatrixInfo?.taken ?? 0}` },
                     ].map((f) => (
                       <button
                         key={f.id}
                         type="button"
                         onClick={() => setMatrixFilter(f.id)}
-                        className={`px-2.5 py-1 text-[10px] font-mono uppercase cursor-pointer transition-colors ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-all ${
                           matrixFilter === f.id
-                            ? "bg-white text-black font-bold"
-                            : "bg-transparent text-zinc-400 hover:text-white"
+                            ? "bg-white text-black shadow-sm"
+                            : "text-zinc-400 hover:text-white"
                         }`}
                       >
                         {f.label}
@@ -346,36 +294,36 @@ export default function CommitteesSection() {
                   </div>
                 </div>
 
-                <div className="relative w-full sm:w-56">
-                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <div className="relative w-full sm:w-52">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={matrixSearch}
                     onChange={(e) => setMatrixSearch(e.target.value)}
-                    placeholder="Search portfolio..."
-                    className="w-full h-8 pl-8 pr-3 rounded-lg bg-white/[0.04] border border-white/15 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/40"
+                    placeholder="Search..."
+                    className="w-full h-8 pl-8 pr-3 rounded-lg bg-white/[0.03] border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30 transition-colors"
                   />
                 </div>
               </div>
             </div>
 
             {/* Matrix Grid Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
               {matrixLoading && !currentMatrixInfo ? (
-                <div className="py-16 text-center text-xs font-mono text-zinc-400">
-                  Loading live allocation matrix...
+                <div className="py-16 text-center text-xs text-zinc-500">
+                  Loading allocation matrix...
                 </div>
               ) : !currentMatrixInfo || currentMatrixInfo.total === 0 ? (
-                <div className="py-16 text-center space-y-2">
-                  <p className="text-sm font-mono text-zinc-300">
-                    {selectedMatrixComm.label} portfolio matrix is being finalized.
+                <div className="py-16 text-center space-y-1.5">
+                  <p className="text-sm text-zinc-300 font-medium">
+                    {selectedMatrixComm.label} matrix is being finalized.
                   </p>
                   <p className="text-xs text-zinc-500">
-                    You can still register and enter your preferred {selectedMatrixComm.id === "marvel" ? "characters" : "portfolios"} — updates sync live from the sheet.
+                    You can still register and enter your preferred {selectedMatrixComm.id === "marvel" ? "characters" : "portfolios"}.
                   </p>
                 </div>
               ) : filteredPortfolios.length === 0 ? (
-                <div className="py-12 text-center text-xs font-mono text-zinc-500">
+                <div className="py-12 text-center text-xs text-zinc-500">
                   No portfolios match &ldquo;{matrixSearch}&rdquo;.
                 </div>
               ) : (
@@ -383,22 +331,25 @@ export default function CommitteesSection() {
                   {filteredPortfolios.map((p, idx) => (
                     <div
                       key={`${p.name}-${idx}`}
-                      className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-xs transition-colors ${
+                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border text-xs transition-colors ${
                         p.taken
-                          ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-100"
-                          : "bg-white/[0.03] border-white/10 text-zinc-100"
+                          ? "bg-emerald-500/[0.12] border-emerald-500/35 text-emerald-100"
+                          : "bg-white/[0.02] border-white/[0.08] text-zinc-200 hover:border-white/20"
                       }`}
                     >
                       <span className="truncate font-medium" title={p.name}>
                         {p.name}
                       </span>
                       <span
-                        className={`shrink-0 text-[10px] font-mono uppercase px-1.5 py-0.5 rounded ${
-                          p.taken
-                            ? "bg-emerald-500/25 text-emerald-300 font-bold"
-                            : "bg-white/[0.06] text-zinc-400"
+                        className={`shrink-0 inline-flex items-center gap-1.5 text-[10px] font-medium ${
+                          p.taken ? "text-emerald-400" : "text-zinc-500"
                         }`}
                       >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            p.taken ? "bg-emerald-400" : "bg-zinc-600"
+                          }`}
+                        />
                         {p.taken ? "Taken" : "Open"}
                       </span>
                     </div>
@@ -407,17 +358,18 @@ export default function CommitteesSection() {
               )}
             </div>
 
-            {/* Footer */}
-            <div className="p-4 sm:px-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 bg-black/60">
-              <span className="text-[11px] font-mono text-zinc-500">
-                Green = Already Taken · Updates live from allocations
-              </span>
+            {/* Minimal Footer */}
+            <div className="px-5 py-3.5 sm:px-6 border-t border-white/[0.08] flex items-center justify-between gap-3 bg-black/40">
+              <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>Green indicates taken</span>
+              </div>
               <button
                 type="button"
                 onClick={openDelegateReg}
-                className="h-9 px-4 rounded-lg bg-white text-black hover:bg-zinc-200 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="h-8 px-4 rounded-lg bg-white text-black hover:bg-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <span>Register for {selectedMatrixComm.label}</span>
+                <span>Register</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
