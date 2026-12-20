@@ -113,8 +113,6 @@ const COMMITTEES = [
   "UNCSW",
   "UNHRC",
   "DISEC",
-  "DISEC (Lumen)",
-  "IP",
   "Lok Sabha",
   "Marvel",
   "IFI",
@@ -124,8 +122,6 @@ const COMMITTEES_CONFIG = [
   { id: "UNCSW", name: "UN Commission on the Status of Women", totalSeats: 60, type: "Gender Equality & Global Rights" },
   { id: "UNHRC", name: "United Nations Human Rights Council", totalSeats: 70, type: "Human Rights & Global Law" },
   { id: "DISEC", name: "Disarmament & International Security", totalSeats: 80, type: "Security & Disarmament" },
-  { id: "DISEC (Lumen)", name: "Disarmament & International Security (Lumen)", totalSeats: 60, type: "Lumen Delegates · Admin-Only Committee" },
-  { id: "IP", name: "International Press Corps", totalSeats: 30, type: "Journalism & Media Oversight" },
   { id: "Lok Sabha", name: "Lok Sabha (Indian Parliament)", totalSeats: 85, type: "National Parliamentary Crisis" },
   { id: "Marvel", name: "Marvel Crisis Committee", totalSeats: 50, type: "Continuous Crisis & Tactical Multiverse" },
   { id: "IFI", name: "Indian Film Industry (IFI)", totalSeats: 50, type: "Indian Cinema & Media Crisis" },
@@ -1717,7 +1713,7 @@ export default function SuperAdminPage() {
     };
 
     const map = new Map();
-    const baseComms = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel", "IFI"];
+    const baseComms = ["UNCSW", "UNHRC", "DISEC", "Lok Sabha", "Marvel", "IFI"];
     baseComms.forEach((c) => map.set(c, { committee: c, pref1: 0, pref2: 0, pref3: 0, total: 0 }));
 
     registrations.forEach((d) => {
@@ -3883,7 +3879,7 @@ export default function SuperAdminPage() {
                       Lumen Delegates ({lumenList.length})
                     </CardTitle>
                     <CardDescription className="text-xs text-zinc-400 mt-0.5">
-                      {allottedLumen} allotted · {disecLumenCount} in DISEC (Lumen) · Admin-only committee allocation, dossier &amp; pass controls
+                      {allottedLumen} allotted · Committee allocation, dossier &amp; pass controls
                     </CardDescription>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -3946,8 +3942,7 @@ export default function SuperAdminPage() {
                       className="h-9 px-3 rounded-lg border border-[#262626] bg-black text-xs text-zinc-200 font-mono focus:outline-none"
                     >
                       <option value="ALL">All Committees</option>
-                      <option value="DISEC (Lumen)">DISEC (Lumen)</option>
-                      {COMMITTEES.filter((c) => c !== "DISEC (Lumen)").map((c) => (
+                      {COMMITTEES.map((c) => (
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
@@ -4060,14 +4055,14 @@ export default function SuperAdminPage() {
                                       onClick={() => {
                                         setAllottingDelegate(d);
                                         setAllotForm({
-                                          committee: "DISEC (Lumen)",
+                                          committee: d.pref1_committee || "DISEC",
                                           country: (d.pref1_country || "").split("/")[0]?.trim() || "",
                                           sendEmail: false,
                                         });
                                       }}
                                       className="text-[11px] font-mono text-sky-400 hover:text-white underline decoration-sky-700 underline-offset-2 cursor-pointer"
                                     >
-                                      + Assign (DISEC Lumen)
+                                      + Assign
                                     </button>
                                   )}
                                 </td>
@@ -4131,7 +4126,7 @@ export default function SuperAdminPage() {
                                       onClick={() => {
                                         setAllottingDelegate(d);
                                         setAllotForm({
-                                          committee: d.allocatedCommittee || "DISEC (Lumen)",
+                                          committee: d.allocatedCommittee || d.pref1_committee || "DISEC",
                                           country: d.allocatedCountry || (d.pref1_country || "").split("/")[0]?.trim() || "",
                                           sendEmail: false,
                                         });

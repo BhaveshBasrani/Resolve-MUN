@@ -61,7 +61,7 @@ export const homeHtml = `
         <div class="selection-card-body" style="padding: 8px 0;">
           <h3 style="font-size: 1.25rem; color: #ffffff;">INDIVIDUAL DELEGATE</h3>
           <p style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.78); line-height: 1.45;">
-            Represent a portfolio across 7 dynamic committees (UNCSW, UNHRC, DISEC, IP, Lok Sabha, Marvel, IFI).
+            Represent a portfolio across 6 dynamic committees (UNCSW, UNHRC, DISEC, Lok Sabha, Marvel, IFI).
           </p>
         </div>
         <div class="selection-card-action">
@@ -246,9 +246,9 @@ export const homeHtml = `
 
       <!-- STEP 2: COMMITTEE PREFERENCE -->
       <div class="form-step" id="step2">
-        <a href="#" onclick="showCustomAlert('Country Matrix Coming Soon!', 'default')" class="btn-matrix">
+        <a href="javascript:void(0)" onclick="window.openAllocationMatrix && window.openAllocationMatrix()" class="btn-matrix">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          Country Matrices
+          Live Allocation Matrices (Green = Taken)
         </a>
 
         <!-- Preference 1 -->
@@ -259,8 +259,7 @@ export const homeHtml = `
             <option value="UNCSW">UNCSW</option>
             <option value="UNHRC">UNHRC</option>
             <option value="DISEC">DISEC</option>
-            <option value="IP">IP (International Press)</option>
-            <option value="Lok Sabha">Lok Sabha</option>
+                        <option value="Lok Sabha">Lok Sabha</option>
             <option value="Marvel">Marvel</option>
             <option value="IFI">IFI (Indian Film Industry)</option>
           </select>
@@ -269,6 +268,7 @@ export const homeHtml = `
               <input type="text" id="pref1_port1" placeholder="Portfolio / Country Preference 1" required data-required="true">
               <input type="text" id="pref1_port2" placeholder="Portfolio / Country Preference 2" required data-required="true">
             </div>
+            <div id="pref1_matrix_picker" style="margin-top: 8px;"></div>
             <select id="pref1_role" style="display: none;">
               <option value="" disabled selected>Select IP Role</option>
               <option value="Reporter">Reporter (Journalist)</option>
@@ -285,8 +285,7 @@ export const homeHtml = `
             <option value="UNCSW">UNCSW</option>
             <option value="UNHRC">UNHRC</option>
             <option value="DISEC">DISEC</option>
-            <option value="IP">IP (International Press)</option>
-            <option value="Lok Sabha">Lok Sabha</option>
+                        <option value="Lok Sabha">Lok Sabha</option>
             <option value="Marvel">Marvel</option>
             <option value="IFI">IFI (Indian Film Industry)</option>
           </select>
@@ -295,6 +294,7 @@ export const homeHtml = `
               <input type="text" id="pref2_port1" placeholder="Portfolio / Country Preference 1" required data-required="true">
               <input type="text" id="pref2_port2" placeholder="Portfolio / Country Preference 2" required data-required="true">
             </div>
+            <div id="pref2_matrix_picker" style="margin-top: 8px;"></div>
             <select id="pref2_role" style="display: none;">
               <option value="" disabled selected>Select IP Role</option>
               <option value="Reporter">Reporter (Journalist)</option>
@@ -311,8 +311,7 @@ export const homeHtml = `
             <option value="UNCSW">UNCSW</option>
             <option value="UNHRC">UNHRC</option>
             <option value="DISEC">DISEC</option>
-            <option value="IP">IP (International Press)</option>
-            <option value="Lok Sabha">Lok Sabha</option>
+                        <option value="Lok Sabha">Lok Sabha</option>
             <option value="Marvel">Marvel</option>
             <option value="IFI">IFI (Indian Film Industry)</option>
           </select>
@@ -321,6 +320,7 @@ export const homeHtml = `
               <input type="text" id="pref3_port1" placeholder="Portfolio / Country Preference 1" required data-required="true">
               <input type="text" id="pref3_port2" placeholder="Portfolio / Country Preference 2" required data-required="true">
             </div>
+            <div id="pref3_matrix_picker" style="margin-top: 8px;"></div>
             <select id="pref3_role" style="display: none;">
               <option value="" disabled selected>Select IP Role</option>
               <option value="Reporter">Reporter (Journalist)</option>
@@ -2070,8 +2070,7 @@ export const homeHtml = `
               <option value="UNCSW">UNCSW</option>
               <option value="UNHRC">UNHRC</option>
               <option value="DISEC">DISEC</option>
-              <option value="IP">IP (International Press)</option>
-              <option value="Lok Sabha">Lok Sabha</option>
+                            <option value="Lok Sabha">Lok Sabha</option>
               <option value="Marvel">Marvel</option>
               <option value="IFI">IFI (Indian Film Industry)</option>
             </select>
@@ -2083,8 +2082,7 @@ export const homeHtml = `
               <option value="UNCSW">UNCSW</option>
               <option value="UNHRC">UNHRC</option>
               <option value="DISEC">DISEC</option>
-              <option value="IP">IP (International Press)</option>
-              <option value="Lok Sabha">Lok Sabha</option>
+                            <option value="Lok Sabha">Lok Sabha</option>
               <option value="Marvel">Marvel</option>
               <option value="IFI">IFI (Indian Film Industry)</option>
             </select>

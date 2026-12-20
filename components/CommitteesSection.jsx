@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, ArrowUpRight } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { X, ArrowUpRight, RefreshCw, Search, ExternalLink } from "lucide-react";
 import GlassFolder from "./ui/glass-folder";
 import { COMMITTEE_AGENDAS } from "@/lib/committeeAgendas";
 
@@ -12,7 +12,6 @@ const SHORT_SUBTITLES = {
   loksabha: "Indian Parliament",
   marvel: "Crisis Committee",
   ifi: "Indian Film Industry",
-  ip: "International Press",
 };
 
 const COMMITTEES = COMMITTEE_AGENDAS.map((c) => ({
@@ -21,7 +20,7 @@ const COMMITTEES = COMMITTEE_AGENDAS.map((c) => ({
   files: [
     { id: "bg", name: "Background Guide", meta: "Coming Soon" },
     { id: "eb", name: "EB Information", meta: "Coming Soon" },
-    { id: "matrix", name: "Allocation Matrix", meta: "Coming Soon" },
+    { id: "matrix", name: "Allocation Matrix", meta: "Live Matrix" },
     {
       id: "agenda",
       name: "Agenda",
@@ -34,14 +33,36 @@ const COMMITTEES = COMMITTEE_AGENDAS.map((c) => ({
 export default function CommitteesSection() {
   const [activeFolder, setActiveFolder] = useState(null);
   const [selectedAgendaComm, setSelectedAgendaComm] = useState(null);
+  const [selectedMatrixComm, setSelectedMatrixComm] = useState(null);
+  const [matrixData, setMatrixData] = useState(null);
+  const [matrixLoading, setMatrixLoading] = useState(false);
+  const [matrixSearch, setMatrixSearch] = useState("");
+  const [matrixFilter, setMatrixFilter] = useState("all"); // 'all' | 'available' | 'taken'
   const [folderWidth, setFolderWidth] = useState(310);
+
+  const loadMatrix = useCallback(async (force = false) => {
+    setMatrixLoading(true);
+    try {
+      const res = await fetch(`/api/matrix${force ? "?fresh=1" : ""}`, { cache: "no-store" });
+      const data = await res.json();
+      if (data?.status === "success") {
+        setMatrixData(data);
+        if (typeof window !== "undefined") {
+          window.__liveMatrixData = data;
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch allocation matrix:", err);
+    } finally {
+      setMatrixLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const check = () => {
         const w = window.innerWidth;
         if (w < 640) {
-          // Compact 2-per-row glass folders on phones
           const colW = Math.floor((w - 38) / 2);
           setFolderWidth(Math.max(146, Math.min(182, colW)));
         } else if (w < 1024) {
@@ -52,22 +73,54 @@ export default function CommitteesSection() {
       };
       check();
       window.addEventListener("resize", check);
-      return () => window.removeEventListener("resize", check);
+
+      // Global trigger so Registration Modal ("Live Allocation Matrices") can open this modal
+      window.openAllocationMatrix = (commKey) => {
+        const match =
+          COMMITTEES.find(
+            (c) =>
+              c.key.toLowerCase() === String(commKey || "").toLowerCase() ||
+              c.id.toLowerCase() === String(commKey || "").toLowerCase()
+          ) || COMMITTEES[0];
+        setMatrixSearch("");
+        setMatrixFilter("all");
+        setSelectedMatrixComm(match);
+        loadMatrix(false);
+      };
+
+      return () => {
+        window.removeEventListener("resize", check);
+        delete window.openAllocationMatrix;
+      };
     }
-  }, []);
+  }, [loadMatrix]);
 
   useEffect(() => {
-    if (!selectedAgendaComm) return;
+    if (!selectedAgendaComm && !selectedMatrixComm) return;
     const onKey = (e) => {
-      if (e.key === "Escape") setSelectedAgendaComm(null);
+      if (e.key === "Escape") {
+        setSelectedAgendaComm(null);
+        setSelectedMatrixComm(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedAgendaComm]);
+  }, [selectedAgendaComm, selectedMatrixComm]);
+
+  const openMatrixFor = (comm) => {
+    setMatrixSearch("");
+    setMatrixFilter("all");
+    setSelectedMatrixComm(comm);
+    loadMatrix(false);
+  };
 
   const handleFileSelect = (file, comm) => {
     if (file?.id === "agenda") {
       setSelectedAgendaComm(comm);
+      return;
+    }
+    if (file?.id === "matrix") {
+      openMatrixFor(comm);
       return;
     }
     if (typeof window !== "undefined" && window.showCustomAlert) {
@@ -77,10 +130,24 @@ export default function CommitteesSection() {
 
   const openDelegateReg = () => {
     setSelectedAgendaComm(null);
+    setSelectedMatrixComm(null);
     if (typeof window !== "undefined" && window.selectPathway) {
       window.selectPathway("delegate");
     }
   };
+
+  const currentMatrixInfo = selectedMatrixComm
+    ? matrixData?.committees?.[selectedMatrixComm.key] || null
+    : null;
+
+  const filteredPortfolios = (currentMatrixInfo?.portfolios || []).filter((p) => {
+    if (matrixFilter === "available" && p.taken) return false;
+    if (matrixFilter === "taken" && !p.taken) return false;
+    if (matrixSearch.trim()) {
+      return p.name.toLowerCase().includes(matrixSearch.trim().toLowerCase());
+    }
+    return true;
+  });
 
   return (
     <section
@@ -108,7 +175,7 @@ export default function CommitteesSection() {
           Where the Debate Happens
         </h2>
         <p className="font-['Oswald'] text-xs sm:text-sm font-normal text-zinc-400 max-w-xl mx-auto tracking-wide uppercase leading-relaxed text-center">
-          Seven committees. Tap any folder to open its Agenda, Allocation Matrix, EB Info &amp; Background Guide.
+          Six committees. Tap any folder to open its Live Allocation Matrix, Agenda, EB Info &amp; Background Guide.
         </p>
       </div>
 
@@ -136,6 +203,10 @@ export default function CommitteesSection() {
               onFileSelect={(file) => handleFileSelect(file, comm)}
               menu={[
                 {
+                  label: "Open Live Allocation Matrix",
+                  onSelect: () => openMatrixFor(comm),
+                },
+                {
                   label: comm.videoUrl ? "Open Agenda & Video" : "Open Agenda",
                   onSelect: () => setSelectedAgendaComm(comm),
                 },
@@ -152,6 +223,207 @@ export default function CommitteesSection() {
           </div>
         ))}
       </div>
+
+      {/* Live Allocation Matrix Modal */}
+      {selectedMatrixComm && (
+        <div
+          className="fixed inset-0 z-[100060] bg-black/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${selectedMatrixComm.label} Allocation Matrix`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedMatrixComm(null);
+          }}
+        >
+          <div className="relative w-full max-w-4xl max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#050507] text-white shadow-[0_32px_90px_rgba(0,0,0,0.95)]">
+            {/* Header */}
+            <div className="p-4 sm:p-6 border-b border-white/10 flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Live Allocation Matrix
+                    </span>
+                    {matrixData?.sheetUrl && (
+                      <a
+                        href={matrixData.sheetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[10px] font-mono text-zinc-400 hover:text-white underline underline-offset-2"
+                      >
+                        <span>Google Sheet</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    )}
+                  </div>
+                  <h3
+                    className="m-0 mt-1 text-2xl sm:text-3xl font-bold uppercase tracking-tight text-white"
+                    style={{ fontFamily: "'Oswald', sans-serif" }}
+                  >
+                    {selectedMatrixComm.label} · {selectedMatrixComm.fullName}
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => loadMatrix(true)}
+                    disabled={matrixLoading}
+                    title="Refresh live matrix"
+                    className="h-9 px-3 rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/10 text-xs font-mono text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${matrixLoading ? "animate-spin" : ""}`} />
+                    <span className="hidden sm:inline">Refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMatrixComm(null)}
+                    aria-label="Close"
+                    className="w-9 h-9 rounded-lg border border-white/20 bg-black hover:bg-white hover:text-black text-white flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Committee Switcher Tabs */}
+              <div className="flex flex-wrap gap-1.5">
+                {COMMITTEES.map((c) => {
+                  const active = c.id === selectedMatrixComm.id;
+                  const info = matrixData?.committees?.[c.key];
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedMatrixComm(c);
+                        setMatrixSearch("");
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-mono uppercase tracking-wider transition-colors cursor-pointer border ${
+                        active
+                          ? "bg-white text-black border-white font-bold"
+                          : "bg-white/[0.03] text-zinc-300 border-white/10 hover:bg-white/10"
+                      }`}
+                    >
+                      {c.label}
+                      {info && info.total > 0 ? ` (${info.available})` : ""}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Stats + Search + Filter Bar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.05] border border-white/10 text-zinc-200">
+                    <span className="w-2 h-2 rounded-full bg-zinc-400" />
+                    Available: <strong className="text-white">{currentMatrixInfo?.available ?? "—"}</strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    Taken: <strong className="text-emerald-200">{currentMatrixInfo?.taken ?? "—"}</strong>
+                  </span>
+                  <div className="inline-flex rounded-md border border-white/10 overflow-hidden">
+                    {[
+                      { id: "all", label: "All" },
+                      { id: "available", label: "Available" },
+                      { id: "taken", label: "Taken" },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setMatrixFilter(f.id)}
+                        className={`px-2.5 py-1 text-[10px] font-mono uppercase cursor-pointer transition-colors ${
+                          matrixFilter === f.id
+                            ? "bg-white text-black font-bold"
+                            : "bg-transparent text-zinc-400 hover:text-white"
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative w-full sm:w-56">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={matrixSearch}
+                    onChange={(e) => setMatrixSearch(e.target.value)}
+                    placeholder="Search portfolio..."
+                    className="w-full h-8 pl-8 pr-3 rounded-lg bg-white/[0.04] border border-white/15 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/40"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Matrix Grid Body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              {matrixLoading && !currentMatrixInfo ? (
+                <div className="py-16 text-center text-xs font-mono text-zinc-400">
+                  Loading live allocation matrix...
+                </div>
+              ) : !currentMatrixInfo || currentMatrixInfo.total === 0 ? (
+                <div className="py-16 text-center space-y-2">
+                  <p className="text-sm font-mono text-zinc-300">
+                    {selectedMatrixComm.label} portfolio matrix is being finalized.
+                  </p>
+                  <p className="text-xs text-zinc-500">
+                    You can still register and enter your preferred {selectedMatrixComm.id === "marvel" ? "characters" : "portfolios"} — updates sync live from the sheet.
+                  </p>
+                </div>
+              ) : filteredPortfolios.length === 0 ? (
+                <div className="py-12 text-center text-xs font-mono text-zinc-500">
+                  No portfolios match &ldquo;{matrixSearch}&rdquo;.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {filteredPortfolios.map((p, idx) => (
+                    <div
+                      key={`${p.name}-${idx}`}
+                      className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-xs transition-colors ${
+                        p.taken
+                          ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-100"
+                          : "bg-white/[0.03] border-white/10 text-zinc-100"
+                      }`}
+                    >
+                      <span className="truncate font-medium" title={p.name}>
+                        {p.name}
+                      </span>
+                      <span
+                        className={`shrink-0 text-[10px] font-mono uppercase px-1.5 py-0.5 rounded ${
+                          p.taken
+                            ? "bg-emerald-500/25 text-emerald-300 font-bold"
+                            : "bg-white/[0.06] text-zinc-400"
+                        }`}
+                      >
+                        {p.taken ? "Taken" : "Open"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 sm:px-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 bg-black/60">
+              <span className="text-[11px] font-mono text-zinc-500">
+                Green = Already Taken · Updates live from allocations
+              </span>
+              <button
+                type="button"
+                onClick={openDelegateReg}
+                className="h-9 px-4 rounded-lg bg-white text-black hover:bg-zinc-200 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>Register for {selectedMatrixComm.label}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Agenda & Reveal Video Modal */}
       {selectedAgendaComm && (

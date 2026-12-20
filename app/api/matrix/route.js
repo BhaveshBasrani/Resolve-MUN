@@ -1,0 +1,302 @@
+import { NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+
+export const dynamic = 'force-dynamic';
+
+const SHEET_ID = '1XnQWEz3p5finzlaTR4DjPqKwMN3mTCins5EnhE7sKXI';
+const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit?usp=sharing`;
+
+const COMMITTEE_TABS = [
+  { key: 'DISEC', gid: '1167976843' },
+  { key: 'UNHRC', gid: '0' },
+  { key: 'UNCSW', gid: '2044649445' },
+  { key: 'Lok Sabha', gid: '1180806157' },
+  { key: 'Marvel', gid: '1805064392' },
+  { key: 'IFI', gid: '273836606' },
+];
+
+// Lightweight 30-second server cache for instant responses + real-time freshness
+let cachedPayload = null;
+let cachedAt = 0;
+const CACHE_TTL_MS = 30 * 1000;
+
+function parseCsvLine(line) {
+  const cells = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+function normalizeCommitteeKey(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.includes('disec')) return 'DISEC';
+  if (s.includes('unhrc')) return 'UNHRC';
+  if (s.includes('uncsw')) return 'UNCSW';
+  if (s.includes('lok sabha') || s.includes('loksabha')) return 'Lok Sabha';
+  if (s.includes('marvel')) return 'Marvel';
+  if (s.includes('ifi') || s.includes('film')) return 'IFI';
+  return '';
+}
+
+const ALIAS_MAP = {
+  usa: 'united states of america',
+  us: 'united states of america',
+  'united states': 'united states of america',
+  uk: 'united kingdom',
+  britain: 'united kingdom',
+  'great britain': 'united kingdom',
+  dprk: 'democratic peoples republic of korea',
+  'north korea': 'democratic peoples republic of korea',
+  'south korea': 'republic of korea',
+  rok: 'republic of korea',
+  drc: 'democratic republic of the congo',
+  'democratic republic of congo': 'democratic republic of the congo',
+  uae: 'united arab emirates',
+  russia: 'russian federation',
+  'russian federation': 'russian federation',
+  china: 'peoples republic of china',
+  prc: 'peoples republic of china',
+  srk: 'shah rukh khan',
+  'kiren rijuju': 'kiren rijiju',
+  afghanisthan: 'afghanistan',
+  turkey: 'turkiye',
+  'dr shashi tharoor': 'shashi tharoor',
+  'ss rajamouli': 's s rajamouli',
+  'jr ntr': 'jr ntr',
+  'ntr jr': 'jr ntr',
+  'dil raju': 'dil raju',
+  czechia: 'czech republic',
+  'czech republic': 'czech republic',
+};
+
+function canonicalizePortfolio(raw) {
+  const cleaned = String(raw || '')
+    .toLowerCase()
+    .replace(/\(.*?\)/g, ' ') // drop parenthetical abbreviations like (USA), (DPRK)
+    .replace(/[–—-]\s*[a-z0-9()\/\s]+$/i, (m, offset, str) => {
+      // Strip Lok Sabha party suffix like "– BJP", "– INC", "– NCP-SP"
+      return offset > 2 ? '' : m;
+    })
+    .replace(/['’`.]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return '';
+  if (ALIAS_MAP[cleaned]) return ALIAS_MAP[cleaned];
+  // Also strip leading "dr " honorific
+  const noDr = cleaned.replace(/^dr\s+/, '');
+  if (ALIAS_MAP[noDr]) return ALIAS_MAP[noDr];
+  return noDr;
+}
+
+function buildPortfolioKeys(raw) {
+  const keys = new Set();
+  const full = String(raw || '').trim();
+  if (!full) return keys;
+
+  const base = canonicalizePortfolio(full);
+  if (base) keys.add(base);
+
+  // Also capture anything inside parentheses (e.g. "USA", "SRK", "DPRK")
+  const parenMatches = full.match(/\(([^)]+)\)/g) || [];
+  for (const pm of parenMatches) {
+    const inner = pm.slice(1, -1).toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+    if (inner) {
+      keys.add(ALIAS_MAP[inner] || inner);
+    }
+  }
+
+  // Raw alphanumeric lowercase without stripping dashes (for exact matches)
+  const rawSimple = full.toLowerCase().replace(/['’`.]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (rawSimple) keys.add(ALIAS_MAP[rawSimple] || rawSimple);
+
+  return keys;
+}
+
+async function fetchSheetTab(tab) {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${tab.gid}`;
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) return [];
+  const csv = await res.text();
+  const lines = csv.split(/\r?\n/);
+  const items = [];
+  const seen = new Set();
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const cols = parseCsvLine(line);
+    const name = (cols[0] || '').trim();
+    if (!name) continue;
+    const lower = name.toLowerCase();
+    // Skip header rows
+    if (
+      i === 0 &&
+      (lower === 'allocations' ||
+        lower === 'allocation' ||
+        lower === 'portfolio' ||
+        lower === 'portfolios' ||
+        lower === 'country' ||
+        lower === 'countries' ||
+        lower === 'character' ||
+        lower === 'name')
+    ) {
+      continue;
+    }
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+
+    // If column B (status/delegate) has a non-empty value other than "available"/"open", mark taken
+    const colB = (cols[1] || '').trim().toLowerCase();
+    const sheetTaken =
+      Boolean(colB) &&
+      !['available', 'open', 'vacant', 'no', 'false', '-', 'n/a', 'na'].includes(colB);
+
+    items.push({
+      name,
+      sheetTaken,
+    });
+  }
+  return items;
+}
+
+export async function GET(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const force = searchParams.get('fresh') === '1';
+
+    if (!force && cachedPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
+      return NextResponse.json(cachedPayload, {
+        headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+      });
+    }
+
+    // 1. Fetch all 6 committee tabs from Google Sheets + live Supabase allocations in parallel
+    const [sheetResults, dbRes] = await Promise.all([
+      Promise.allSettled(COMMITTEE_TABS.map((t) => fetchSheetTab(t))),
+      supabase
+        ? supabase
+            .from('delegates')
+            .select('allocated_committee, allocated_country, payment_status')
+            .not('allocated_committee', 'is', null)
+            .not('allocated_country', 'is', null)
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    // 2. Build live taken lookup map per committee from Supabase allocations
+    const takenKeysByComm = {};
+    const rawAllocationsByComm = {};
+    for (const tab of COMMITTEE_TABS) {
+      takenKeysByComm[tab.key] = new Set();
+      rawAllocationsByComm[tab.key] = [];
+    }
+
+    const dbRows = Array.isArray(dbRes?.data) ? dbRes.data : [];
+    for (const row of dbRows) {
+      const ps = String(row.payment_status || '').toLowerCase();
+      if (ps === 'rejected' || ps === 'cancelled') continue;
+      const comm = normalizeCommitteeKey(row.allocated_committee);
+      const country = String(row.allocated_country || '').trim();
+      if (!comm || !country || !takenKeysByComm[comm]) continue;
+
+      rawAllocationsByComm[comm].push(country);
+      for (const k of buildPortfolioKeys(country)) {
+        takenKeysByComm[comm].add(k);
+      }
+    }
+
+    // 3. Merge Google Sheet portfolios with live taken status
+    const committees = {};
+    COMMITTEE_TABS.forEach((tab, idx) => {
+      const r = sheetResults[idx];
+      const sheetItems = r.status === 'fulfilled' ? r.value : [];
+      const takenSet = takenKeysByComm[tab.key];
+
+      const portfolios = sheetItems.map((item) => {
+        const itemKeys = buildPortfolioKeys(item.name);
+        let isTaken = item.sheetTaken;
+        if (!isTaken) {
+          for (const k of itemKeys) {
+            if (takenSet.has(k)) {
+              isTaken = true;
+              break;
+            }
+          }
+        }
+        return {
+          name: item.name,
+          taken: isTaken,
+        };
+      });
+
+      // Also include any Supabase-allocated portfolio not present in the sheet yet
+      const existingKeys = new Set();
+      portfolios.forEach((p) => {
+        for (const k of buildPortfolioKeys(p.name)) existingKeys.add(k);
+      });
+      for (const allocName of rawAllocationsByComm[tab.key]) {
+        const allocKeys = buildPortfolioKeys(allocName);
+        let found = false;
+        for (const k of allocKeys) {
+          if (existingKeys.has(k)) {
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          portfolios.push({ name: allocName, taken: true });
+          for (const k of allocKeys) existingKeys.add(k);
+        }
+      }
+
+      const takenCount = portfolios.filter((p) => p.taken).length;
+      committees[tab.key] = {
+        key: tab.key,
+        gid: tab.gid,
+        total: portfolios.length,
+        taken: takenCount,
+        available: Math.max(0, portfolios.length - takenCount),
+        portfolios,
+      };
+    });
+
+    const payload = {
+      status: 'success',
+      updatedAt: new Date().toISOString(),
+      sheetUrl: SHEET_URL,
+      committees,
+    };
+
+    cachedPayload = payload;
+    cachedAt = Date.now();
+
+    return NextResponse.json(payload, {
+      headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+    });
+  } catch (err) {
+    console.error('[GET /api/matrix] Error:', err);
+    return NextResponse.json(
+      { status: 'error', message: err?.message || 'Failed to load allocation matrix', committees: {} },
+      { status: 500 }
+    );
+  }
+}

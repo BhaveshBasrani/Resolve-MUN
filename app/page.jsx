@@ -2886,6 +2886,75 @@ export default function Home() {
         } catch (_) { }
       };
 
+      const renderLiveMatrixPicker = async (prefNum, committee) => {
+        const pickerEl = document.getElementById(`pref${prefNum}_matrix_picker`);
+        if (!pickerEl) return;
+        if (!committee) {
+          pickerEl.innerHTML = "";
+          return;
+        }
+        try {
+          if (!window.__liveMatrixData) {
+            pickerEl.innerHTML = `<div style="font-size:11px;color:#94a3b8;font-family:monospace;padding:6px 0;">Loading live ${committee} portfolios...</div>`;
+            const res = await fetch("/api/matrix", { cache: "no-store" });
+            const json = await res.json();
+            if (json?.status === "success") window.__liveMatrixData = json;
+          }
+          const info = window.__liveMatrixData?.committees?.[committee];
+          if (!info || !Array.isArray(info.portfolios) || info.portfolios.length === 0) {
+            pickerEl.innerHTML = `<div style="font-size:11px;color:#94a3b8;font-family:monospace;padding:4px 0;">Type any ${committee === "Marvel" ? "Marvel character" : "portfolio"} preference above.</div>`;
+            return;
+          }
+          const esc = (s) =>
+            String(s || "")
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;");
+
+          const chipsHtml = info.portfolios
+            .map((p) => {
+              if (p.taken) {
+                return `<span title="Already taken" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;font-size:11px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;cursor:not-allowed;user-select:none;">✓ ${esc(p.name)}</span>`;
+              }
+              return `<button type="button" data-pick-pref="${prefNum}" data-pick-val="${esc(p.name)}" style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;font-size:11px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);color:#e2e8f0;cursor:pointer;transition:background 0.15s;">${esc(p.name)}</button>`;
+            })
+            .join("");
+
+          pickerEl.innerHTML = `
+            <div style="border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(255,255,255,0.02);padding:8px 10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:11px;font-family:monospace;">
+                <span style="color:#cbd5e1;"><strong>${info.available}</strong> Available · <span style="color:#6ee7b7;"><strong>${info.taken}</strong> Taken (Green)</span></span>
+                <span style="color:#94a3b8;">Tap any open portfolio to select</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;max-height:132px;overflow-y:auto;padding-right:2px;">
+                ${chipsHtml}
+              </div>
+            </div>
+          `;
+
+          pickerEl.querySelectorAll("button[data-pick-pref]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const val = btn.getAttribute("data-pick-val") || "";
+              const p1 = document.getElementById(`pref${prefNum}_port1`);
+              const p2 = document.getElementById(`pref${prefNum}_port2`);
+              if (p1 && !p1.value.trim()) {
+                p1.value = val;
+                p1.dispatchEvent(new Event("input", { bubbles: true }));
+              } else if (p2 && p1?.value.trim().toLowerCase() !== val.toLowerCase()) {
+                p2.value = val;
+                p2.dispatchEvent(new Event("input", { bubbles: true }));
+              } else if (p1) {
+                p1.value = val;
+                p1.dispatchEvent(new Event("input", { bubbles: true }));
+              }
+            });
+          });
+        } catch (err) {
+          console.error("Matrix picker error:", err);
+        }
+      };
+
       window.updatePortfolioOptions = function (prefNum) {
         const selectEl = document.getElementById(`pref${prefNum}_committee`);
         const container = document.getElementById(`pref${prefNum}_container`);
@@ -2896,18 +2965,7 @@ export default function Home() {
         const committee = selectEl.value;
         if (container) container.style.display = committee ? "block" : "none";
 
-        if (committee === "IP") {
-          if (portfolioDiv) {
-            portfolioDiv.style.display = "none";
-            portfolioDiv.querySelectorAll("input").forEach((inp) => {
-              inp.required = false;
-            });
-          }
-          if (roleSelect) {
-            roleSelect.style.display = "block";
-            roleSelect.required = true;
-          }
-        } else if (committee) {
+        if (committee) {
           if (portfolioDiv) {
             portfolioDiv.style.display = "grid";
             portfolioDiv.querySelectorAll("input").forEach((inp) => {
@@ -2928,6 +2986,9 @@ export default function Home() {
             roleSelect.style.display = "none";
             roleSelect.required = false;
           }
+          renderLiveMatrixPicker(prefNum, committee);
+        } else {
+          renderLiveMatrixPicker(prefNum, "");
         }
 
         const allSelects = [
@@ -3514,7 +3575,7 @@ export default function Home() {
             <div className="hero-meta-divider" />
             <div className="hero-meta-item">
               <span className="label">Committees</span>
-              <span className="value" data-target="7">7</span>
+              <span className="value" data-target="6">6</span>
             </div>
             <div className="hero-meta-divider" />
             <div className="hero-meta-item">
@@ -3565,7 +3626,7 @@ export default function Home() {
             <span className="ticker-sep">/</span>
             <span className="ticker-item ticker-highlight">YOU BETTER PULL UP</span>
             <span className="ticker-sep">✦</span>
-            <span className="ticker-item">7 DYNAMIC COMMITTEES</span>
+            <span className="ticker-item">6 DYNAMIC COMMITTEES</span>
             <span className="ticker-sep">/</span>
             <span className="ticker-item">EXECUTIVE BOARD OF DISTINCTION</span>
             <span className="ticker-sep">✦</span>
@@ -3590,7 +3651,7 @@ export default function Home() {
             <span className="ticker-sep">/</span>
             <span className="ticker-item ticker-highlight">YOU BETTER PULL UP</span>
             <span className="ticker-sep">✦</span>
-            <span className="ticker-item">7 DYNAMIC COMMITTEES</span>
+            <span className="ticker-item">6 DYNAMIC COMMITTEES</span>
             <span className="ticker-sep">/</span>
             <span className="ticker-item">EXECUTIVE BOARD OF DISTINCTION</span>
             <span className="ticker-sep">✦</span>

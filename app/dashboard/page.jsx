@@ -2707,7 +2707,6 @@ export default function DelegateDashboard() {
                       <option value="UNCSW">UNCSW</option>
                       <option value="UNHRC">UNHRC</option>
                       <option value="DISEC">DISEC</option>
-                      <option value="IP">International Press (IP)</option>
                       <option value="Lok Sabha">Lok Sabha</option>
                       <option value="Marvel">Marvel Crisis Committee</option>
                       <option value="IFI">IFI (Indian Film Industry)</option>
@@ -3016,7 +3015,6 @@ export default function DelegateDashboard() {
                             <option value="UNCSW">UNCSW</option>
                             <option value="UNHRC">UNHRC</option>
                             <option value="DISEC">DISEC</option>
-                            <option value="IP">IP (International Press)</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
                             <option value="IFI">IFI (Indian Film Industry)</option>
@@ -3053,7 +3051,6 @@ export default function DelegateDashboard() {
                             <option value="UNCSW">UNCSW</option>
                             <option value="UNHRC">UNHRC</option>
                             <option value="DISEC">DISEC</option>
-                            <option value="IP">IP (International Press)</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
                             <option value="IFI">IFI (Indian Film Industry)</option>
@@ -3090,7 +3087,6 @@ export default function DelegateDashboard() {
                             <option value="UNCSW">UNCSW</option>
                             <option value="UNHRC">UNHRC</option>
                             <option value="DISEC">DISEC</option>
-                            <option value="IP">IP (International Press)</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
                             <option value="IFI">IFI (Indian Film Industry)</option>

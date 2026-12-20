@@ -30,7 +30,6 @@ const COMMITTEES = [
   "UNCSW",
   "UNHRC",
   "DISEC",
-  "IP",
   "Lok Sabha",
   "Marvel",
   "IFI",
