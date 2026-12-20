@@ -18,23 +18,16 @@ const REGISTRATION_MODES = [
   {
     id: "Individual Delegate (Resolve MUN)",
     title: "Individual Delegate",
-    subtitle: "Registered directly on resolvemun.in (₹2,670 or Referral code)",
+    subtitle: "Registered directly on resolvemun.in",
     badge: "Standard Pass",
     note: "Eligible for full allocation transfer upon Secretariat approval. Transport option (if opted) is reviewed during approval.",
   },
   {
-    id: "Acquired Lumen MUN Delegate",
-    title: "Acquired Lumen MUN Delegate",
-    subtitle: "Transferred from Lumen MUN (RM-LMN-...)",
-    badge: "No Transport · Special Terms",
-    note: "IMPORTANT: Lumen MUN transfer passes do NOT include bus transport and cannot be upgraded to transport upon transfer. Original Lumen transaction proof must already be verified.",
-  },
-  {
-    id: "School / Institutional Delegation (15+)",
+    id: "School / Institutional Delegation (8+)",
     title: "School / Institutional Delegation",
-    subtitle: "Part of a 15+ school or college contingent",
+    subtitle: "Part of an 8+ school or college delegation",
     badge: "Advisor Sign-off Required",
-    note: "Requires written confirmation from your Faculty Advisor or Head Delegate before the Secretariat can reassign the contingent seat.",
+    note: "Requires written confirmation from your Faculty Advisor or Head Delegate before the Secretariat can reassign the delegation seat.",
   },
   {
     id: "Organizing Committee (OC)",
@@ -45,7 +38,7 @@ const REGISTRATION_MODES = [
   },
 ];
 
-const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "IP", "Lok Sabha", "Marvel", "IFI"];
+const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "Lok Sabha", "Marvel", "IFI"];
 
 export default function AllocationTransferPage() {
   const [user, setUser] = useState(null);
@@ -104,6 +97,25 @@ export default function AllocationTransferPage() {
           sellerEmail: prev.sellerEmail || u.email || "",
         }));
         loadExistingRequests(u.email);
+        // Auto-fill current registrant's Reg ID, phone & allocation if already registered
+        fetch(`/api/delegate/?email=${encodeURIComponent(u.email)}`, { cache: "no-store" })
+          .then((r) => r.json())
+          .then((d) => {
+            const del = d?.delegate;
+            if (del) {
+              const alloc = [del.allocated_committee || del.allocatedCommittee, del.allocated_country || del.allocatedCountry]
+                .filter(Boolean)
+                .join(" — ");
+              setForm((prev) => ({
+                ...prev,
+                sellerName: prev.sellerName || del.full_name || del.name || u.displayName || "",
+                sellerPhone: prev.sellerPhone || del.phone || "",
+                sellerRegId: prev.sellerRegId || del.reg_id || del.regId || "",
+                currentAllocation: prev.currentAllocation || alloc || "",
+              }));
+            }
+          })
+          .catch(() => {});
       }
     });
     return () => unsub();
@@ -113,19 +125,43 @@ export default function AllocationTransferPage() {
     e.preventDefault();
     setFeedback({ type: "", text: "" });
 
+    const fail = (text) => {
+      setFeedback({ type: "error", text });
+      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
     if (!form.acceptPolicy) {
-      setFeedback({ type: "error", text: "You must accept the Mandatory Pre-Approval & No-Refund Declaration before submitting." });
+      fail("You must accept the Mandatory Pre-Approval & No-Refund Declaration before submitting.");
+      return;
+    }
+
+    const sellerEmailClean = String(form.sellerEmail || "").trim().toLowerCase();
+    const buyerEmailClean = String(form.buyerEmail || "").trim().toLowerCase();
+    if (sellerEmailClean === buyerEmailClean) {
+      fail("Incoming delegate email cannot be the same as your own registered email.");
+      return;
+    }
+
+    const cleanSellerPh = String(form.sellerPhone || "").replace(/\D/g, "").slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanSellerPh)) {
+      fail("Please enter a valid 10-digit Indian mobile number for your WhatsApp phone.");
       return;
     }
 
     const cleanBuyerPh = String(form.buyerPhone || "").replace(/\D/g, "").slice(-10);
     const cleanBuyerEmg = String(form.buyerEmergencyPhone || "").replace(/\D/g, "").slice(-10);
     if (!/^[6-9]\d{9}$/.test(cleanBuyerPh) || !/^[6-9]\d{9}$/.test(cleanBuyerEmg)) {
-      setFeedback({ type: "error", text: "Please enter valid 10-digit Indian mobile numbers for the incoming delegate and their parent/guardian." });
+      fail("Please enter valid 10-digit Indian mobile numbers for the incoming delegate and their parent/guardian.");
       return;
     }
     if (cleanBuyerPh === cleanBuyerEmg) {
-      setFeedback({ type: "error", text: "Incoming delegate Parent / Emergency phone cannot be the same as their own phone number." });
+      fail("Incoming delegate Parent / Emergency phone cannot be the same as their own phone number.");
+      return;
+    }
+
+    const prefs = [form.buyerPref1, form.buyerPref2, form.buyerPref3].filter(Boolean);
+    if (new Set(prefs).size < 3) {
+      fail("Please pick 3 different committees for the incoming delegate's preferences.");
       return;
     }
 
@@ -298,7 +334,7 @@ export default function AllocationTransferPage() {
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {REGISTRATION_MODES.map((m) => {
                   const active = form.registrationMode === m.id;
                   return (

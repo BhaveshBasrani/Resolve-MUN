@@ -87,9 +87,23 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!emailRe.test(sellerEmail) || !emailRe.test(buyerEmail)) {
+      return NextResponse.json(
+        { success: false, message: 'Please enter valid email addresses for both the current pass holder and the incoming delegate.' },
+        { status: 400 }
+      );
+    }
     if (sellerEmail === buyerEmail) {
       return NextResponse.json(
         { success: false, message: 'Incoming delegate email cannot be the same as the current pass holder email.' },
+        { status: 400 }
+      );
+    }
+    const cleanSellerPh = sellerPhone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(cleanSellerPh)) {
+      return NextResponse.json(
+        { success: false, message: 'Please provide a valid 10-digit Indian mobile number for the current pass holder.' },
         { status: 400 }
       );
     }
@@ -106,6 +120,44 @@ export async function POST(request) {
         { success: false, message: 'Incoming delegate Parent / Emergency phone cannot be the same as their own phone number.' },
         { status: 400 }
       );
+    }
+    const prefs = [buyerPref1, buyerPref2, buyerPref3].filter(Boolean).map((p) => p.toLowerCase());
+    if (prefs.length === 3 && new Set(prefs).size < 3) {
+      return NextResponse.json(
+        { success: false, message: 'Please select 3 different committees for the incoming delegate preferences.' },
+        { status: 400 }
+      );
+    }
+
+    if (supabase) {
+      // Prevent duplicate pending transfer requests for the same pass
+      const { data: existingPending } = await supabase
+        .from('allocation_transfers')
+        .select('request_id')
+        .eq('status', 'Pending Approval')
+        .or(`seller_reg_id.eq.${sellerRegId},seller_email.ilike.${sellerEmail}`)
+        .limit(1)
+        .maybeSingle();
+      if (existingPending?.request_id) {
+        return NextResponse.json(
+          { success: false, message: `A transfer request (${existingPending.request_id}) is already pending approval for this registration.` },
+          { status: 409 }
+        );
+      }
+
+      // Prevent transferring onto an email that already holds an active delegate registration
+      const { data: existingBuyer } = await supabase
+        .from('delegates')
+        .select('reg_id')
+        .ilike('email', buyerEmail)
+        .limit(1)
+        .maybeSingle();
+      if (existingBuyer?.reg_id) {
+        return NextResponse.json(
+          { success: false, message: `Incoming delegate email (${buyerEmail}) is already registered (${existingBuyer.reg_id}). Please use an unregistered email.` },
+          { status: 409 }
+        );
+      }
     }
 
     const requestId = `RM-TRF-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -232,43 +284,66 @@ export async function PATCH(request) {
       const { error: updErr } = await uq;
       if (updErr) return NextResponse.json({ success: false, message: updErr.message }, { status: 500 });
 
-      // When Approved: immediately remove seller from delegate_applications and replace with incoming buyer
+      // When Approved: immediately remove seller from BOTH delegates AND delegate_applications and replace with incoming buyer
       if (row && newStatus === 'Approved') {
         try {
           const sellerRegId = String(row.seller_reg_id || '').trim();
           const sellerEmail = String(row.seller_email || '').trim().toLowerCase();
           const buyerEmail = String(row.buyer_email || '').trim().toLowerCase();
+          const buyerName = String(row.buyer_name || '').trim() || 'Transferred Delegate';
+          const buyerSchool = String(row.buyer_school || '').trim() || 'Individual';
+          const isLumenTransfer =
+            String(row.registration_mode || '').toLowerCase().includes('lumen') ||
+            sellerRegId.toUpperCase().startsWith('RM-LMN-');
 
-          let sellerDelRow = null;
-          if (sellerRegId) {
-            const { data } = await supabase
-              .from('delegate_applications')
-              .select('*')
-              .eq('reg_id', sellerRegId)
-              .limit(1)
-              .maybeSingle();
-            sellerDelRow = data;
-          }
-          if (!sellerDelRow && sellerEmail) {
-            const { data } = await supabase
-              .from('delegate_applications')
-              .select('*')
-              .ilike('email', sellerEmail)
-              .limit(1)
-              .maybeSingle();
-            sellerDelRow = data;
-          }
+          const findSellerRow = async (table) => {
+            if (sellerRegId) {
+              const { data } = await supabase
+                .from(table)
+                .select('*')
+                .eq('reg_id', sellerRegId)
+                .limit(1)
+                .maybeSingle();
+              if (data) return data;
+            }
+            if (sellerEmail) {
+              const { data } = await supabase
+                .from(table)
+                .select('*')
+                .ilike('email', sellerEmail)
+                .limit(1)
+                .maybeSingle();
+              if (data) return data;
+            }
+            return null;
+          };
+
+          const [sellerDelApp, sellerDel] = await Promise.all([
+            findSellerRow('delegate_applications'),
+            findSellerRow('delegates'),
+          ]);
 
           const transferNote = `Transferred from ${row.seller_name || sellerEmail} (${sellerEmail}) via ${row.request_id}`;
-          const buyerPatch = {
-            name: String(row.buyer_name || '').trim() || 'Transferred Delegate',
+          const resolvedTransport = String(
+            row.buyer_transport || sellerDel?.transport || sellerDelApp?.transport || 'No'
+          ).trim();
+          const resolvedRegId =
+            sellerDel?.reg_id ||
+            sellerDelApp?.reg_id ||
+            sellerRegId ||
+            (isLumenTransfer
+              ? `RM-LMN-${Math.floor(1000 + Math.random() * 9000)}`
+              : `RM-${Math.floor(1000 + Math.random() * 9000)}`);
+
+          const delAppPatch = {
+            name: buyerName,
             email: buyerEmail,
             phone: String(row.buyer_phone || '').trim(),
-            institute: String(row.buyer_school || '').trim() || 'Individual',
+            institute: buyerSchool,
             grade: String(row.buyer_grade || '').trim(),
             dob: String(row.buyer_dob || '').trim(),
             address: String(row.buyer_address || '').trim(),
-            transport: String(row.buyer_transport || sellerDelRow?.transport || 'No').trim(),
+            transport: resolvedTransport,
             emergency_name: String(row.buyer_emergency_name || '').trim(),
             emergency_phone: String(row.buyer_emergency_phone || '').trim(),
             pref1_committee: String(row.buyer_pref1 || '').trim(),
@@ -281,24 +356,59 @@ export async function PATCH(request) {
             updated_at: new Date().toISOString(),
           };
 
-          if (sellerDelRow?.id) {
-            await supabase
-              .from('delegate_applications')
-              .update(buyerPatch)
-              .eq('id', sellerDelRow.id);
+          const delegatesPatch = {
+            full_name: buyerName,
+            name: buyerName,
+            email: buyerEmail,
+            phone: String(row.buyer_phone || '').trim(),
+            school: buyerSchool,
+            institute: buyerSchool,
+            grade: String(row.buyer_grade || '').trim(),
+            dob: String(row.buyer_dob || '').trim(),
+            address: String(row.buyer_address || '').trim(),
+            transport: resolvedTransport,
+            emergency_name: String(row.buyer_emergency_name || '').trim(),
+            emergency_phone: String(row.buyer_emergency_phone || '').trim(),
+            pref1_committee: String(row.buyer_pref1 || '').trim(),
+            pref1_country: '',
+            pref2_committee: String(row.buyer_pref2 || '').trim(),
+            pref2_country: '',
+            pref3_committee: String(row.buyer_pref3 || '').trim(),
+            pref3_country: '',
+            updated_at: new Date().toISOString(),
+          };
+
+          if (sellerDelApp?.id) {
+            await supabase.from('delegate_applications').update(delAppPatch).eq('id', sellerDelApp.id);
           } else if (buyerEmail) {
-            const isLumenTransfer = String(row.registration_mode || '').toLowerCase().includes('lumen') || sellerRegId.toUpperCase().startsWith('RM-LMN-');
-            await supabase.from('delegate_applications').insert([{
-              reg_id: sellerRegId || (isLumenTransfer ? `RM-LMN-${Math.floor(1000 + Math.random() * 9000)}` : `RM-${Math.floor(1000 + Math.random() * 9000)}`),
-              ...buyerPatch,
-              registration_fee: isLumenTransfer ? 0 : 2500,
-              payment_utr: isLumenTransfer ? 'LUMEN-ACQUIRED' : `TRANSFER-${row.request_id}`,
-              payment_status: 'VERIFIED',
-              status: 'VERIFIED',
-            }]);
+            await supabase.from('delegate_applications').insert([
+              {
+                reg_id: resolvedRegId,
+                ...delAppPatch,
+                registration_fee: isLumenTransfer ? 0 : 2100,
+                payment_utr: isLumenTransfer ? 'LUMEN-ACQUIRED' : `TRANSFER-${row.request_id}`,
+                payment_status: 'VERIFIED',
+                status: 'VERIFIED',
+              },
+            ]);
+          }
+
+          if (sellerDel?.id) {
+            await supabase.from('delegates').update(delegatesPatch).eq('id', sellerDel.id);
+          } else if (buyerEmail) {
+            await supabase.from('delegates').insert([
+              {
+                reg_id: resolvedRegId,
+                ...delegatesPatch,
+                registration_fee: isLumenTransfer ? 0 : 2100,
+                payment_utr: isLumenTransfer ? 'LUMEN-ACQUIRED' : `TRANSFER-${row.request_id}`,
+                payment_status: 'VERIFIED',
+                status: 'VERIFIED',
+              },
+            ]);
           }
         } catch (swapErr) {
-          console.error('[transfer] delegate_applications swap error:', swapErr?.message);
+          console.error('[transfer] delegate swap error:', swapErr?.message);
         }
       }
     }
