@@ -151,7 +151,7 @@ export async function GET(request) {
             pref3_committee: delRow.pref3_committee || '',
             pref3_country: delRow.pref3_country || delRow.pref3_portfolio1 || '',
             preferencesUpdatedCount: Number(delRow.preferences_updated_count || 0),
-            preferencesLocked: Number(delRow.preferences_updated_count || 0) >= 1,
+            preferencesLocked: Boolean(String(delRow.allocated_committee || '').trim()),
             pref1: delRow.pref1_committee
               ? `${delRow.pref1_committee} · ${[delRow.pref1_portfolio1 || delRow.pref1_country, delRow.pref1_portfolio2].filter(Boolean).join(' / ') || 'General'}`
               : null,
@@ -592,12 +592,7 @@ export async function POST(request) {
     }
 
     const currentPrefCount = Number(currentRow?.preferences_updated_count || 0);
-    const curPrefs = [
-      String(currentRow?.pref1_committee || '').trim().toUpperCase(),
-      String(currentRow?.pref2_committee || '').trim().toUpperCase(),
-      String(currentRow?.pref3_committee || '').trim().toUpperCase(),
-    ].filter(Boolean);
-    const hasDuplicateExistingPrefs = curPrefs.length >= 2 && new Set(curPrefs).size < curPrefs.length;
+    const isAlreadyAllocated = Boolean(String(currentRow?.allocated_committee || '').trim());
 
     const isChangingPrefs =
       currentRow &&
@@ -608,12 +603,12 @@ export async function POST(request) {
         (body.pref3_committee !== undefined && String(body.pref3_committee || '') !== String(currentRow.pref3_committee || '')) ||
         (body.pref3_country !== undefined && String(body.pref3_country || '').trim() !== String(currentRow.pref3_country || '').trim()));
 
-    if (isChangingPrefs && currentPrefCount >= 1 && !hasDuplicateExistingPrefs) {
+    if (isChangingPrefs && isAlreadyAllocated) {
       return NextResponse.json(
         {
           success: false,
           preferencesLocked: true,
-          message: 'Committee and country preferences can only be changed once. Your one-time preference update has already been used.',
+          message: 'Your committee has already been allotted. Use "Request Reallocation" on your dashboard to request a change.',
         },
         { status: 403 }
       );
@@ -636,7 +631,7 @@ export async function POST(request) {
       }
     }
 
-    if (currentPrefCount < 1 || hasDuplicateExistingPrefs) {
+    if (!isAlreadyAllocated) {
       if (body.pref1_committee !== undefined) updatePayload.pref1_committee = body.pref1_committee;
       if (body.pref1_country !== undefined) updatePayload.pref1_country = String(body.pref1_country || '').trim();
       if (body.pref2_committee !== undefined) updatePayload.pref2_committee = body.pref2_committee;
@@ -644,7 +639,7 @@ export async function POST(request) {
       if (body.pref3_committee !== undefined) updatePayload.pref3_committee = body.pref3_committee;
       if (body.pref3_country !== undefined) updatePayload.pref3_country = String(body.pref3_country || '').trim();
       if (isChangingPrefs) {
-        updatePayload.preferences_updated_count = 1;
+        updatePayload.preferences_updated_count = currentPrefCount + 1;
       }
     }
 
@@ -677,10 +672,10 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
-      preferencesUpdatedCount: isChangingPrefs ? 1 : currentPrefCount,
-      preferencesLocked: isChangingPrefs || currentPrefCount >= 1,
+      preferencesUpdatedCount: isChangingPrefs ? currentPrefCount + 1 : currentPrefCount,
+      preferencesLocked: isAlreadyAllocated,
       message: isChangingPrefs
-        ? 'Preferences updated and locked (1/1 one-time change used).'
+        ? 'Preferences updated successfully.'
         : 'Delegate details updated successfully.',
       updated: updatePayload,
     });

@@ -1653,10 +1653,10 @@ export default function DelegateDashboard() {
 
                 {/* Committee Preferences */}
                 {(() => {
-                  const isPrefsLocked = Boolean(
-                    delegateRecord.preferencesLocked ||
-                    Number(delegateRecord.preferencesUpdatedCount ?? delegateRecord.preferences_updated_count ?? 0) >= 1
+                  const isAllocated = Boolean(
+                    String(delegateRecord.allocatedCommittee || delegateRecord.allocated_committee || "").trim()
                   );
+                  const isPrefsLocked = isAllocated;
                   return (
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1671,28 +1671,36 @@ export default function DelegateDashboard() {
                                 : "bg-white text-black"
                             }`}
                           >
-                            {isPrefsLocked ? "Locked · 1/1 Change Used" : "1 One-Time Change Available"}
+                            {isPrefsLocked ? "Locked · Allocated" : "Editable Until Allocated"}
                           </span>
                         </div>
                         {!isPrefsLocked && (
-                          <button
-                            type="button"
-                            onClick={openEditProfileModal}
-                            className="text-[11px] font-mono text-white hover:underline flex items-center gap-1 cursor-pointer"
-                          >
-                            <Pencil className="w-3 h-3" /> Change Choices (Once Only)
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <Link
+                              href="/matrix"
+                              className="text-[11px] font-mono text-emerald-400 hover:underline"
+                            >
+                              Check Open Portfolios →
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={openEditProfileModal}
+                              className="text-[11px] font-mono text-white hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" /> Change Preferences
+                            </button>
+                          </div>
                         )}
                       </div>
 
                       <div className="px-3.5 py-2.5 rounded-md border border-[#262626] bg-[#070707] text-[11.5px] text-zinc-400">
                         {isPrefsLocked ? (
                           <span>
-                            <strong className="text-white">Preferences Locked:</strong> You have already used your one-time committee preference update. Contact the Secretariat if you require an administrative override.
+                            <strong className="text-white">Preferences Locked:</strong> Your committee has already been allotted. Use <strong className="text-white">Request Reallocation</strong> above if you need a change.
                           </span>
                         ) : (
                           <span>
-                            <strong className="text-white">Note:</strong> You can update your committee and country preferences <strong className="text-white">only once</strong> after registration. Once saved, your choices will be permanently locked.
+                            <strong className="text-white">Note:</strong> You can update your committee and portfolio preferences anytime before your allocation is finalized. Check <Link href="/matrix" className="text-emerald-400 underline">open portfolios</Link> first.
                           </span>
                         )}
                       </div>
@@ -2950,24 +2958,9 @@ export default function DelegateDashboard() {
 
                   {/* 4. Committee & Portfolio Preferences */}
                   {(() => {
-                    const existingPrefsList = [
-                      String(delegateRecord?.pref1_committee || "").trim().toUpperCase(),
-                      String(delegateRecord?.pref2_committee || "").trim().toUpperCase(),
-                      String(delegateRecord?.pref3_committee || "").trim().toUpperCase(),
-                    ].filter(Boolean);
-                    const hasRedundantExisting =
-                      existingPrefsList.length >= 2 &&
-                      new Set(existingPrefsList).size < existingPrefsList.length;
-                    const isPrefsLocked =
-                      !hasRedundantExisting &&
-                      Boolean(
-                        delegateRecord?.preferencesLocked ||
-                          Number(
-                            delegateRecord?.preferencesUpdatedCount ??
-                              delegateRecord?.preferences_updated_count ??
-                              0
-                          ) >= 1
-                      );
+                    const isPrefsLocked = Boolean(
+                      String(delegateRecord?.allocatedCommittee || delegateRecord?.allocated_committee || "").trim()
+                    );
                     return (
                   <div className="pt-2 border-t border-white/10">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -2981,18 +2974,18 @@ export default function DelegateDashboard() {
                             : "bg-white text-black"
                         }`}
                       >
-                        {isPrefsLocked ? "Locked (1/1 Change Used)" : "One-Time Change Only"}
+                        {isPrefsLocked ? "Locked (Allocated)" : "Editable Until Allocated"}
                       </span>
                     </div>
 
                     <div className="p-3 mb-3 rounded-lg border border-white/15 bg-black text-xs text-zinc-300 leading-relaxed">
                       {isPrefsLocked ? (
                         <span>
-                          <strong className="text-white">Preferences Locked:</strong> You have already used your one-time committee preference update. Your committee choices below cannot be modified again.
+                          <strong className="text-white">Preferences Locked:</strong> Your committee has already been allotted. Close this modal and use <strong className="text-white">Request Reallocation</strong> if you need a change.
                         </span>
                       ) : (
                         <span>
-                          <strong className="text-white">Important — One-Time Change Limit:</strong> You may modify your committee and country preferences <strong className="text-white">only once</strong>. As soon as you save any change to your choices below, they will be permanently locked.
+                          <strong className="text-white">Open Before Allocation:</strong> You can update your 3 committee and portfolio choices anytime until you are allotted. Check <Link href="/matrix" target="_blank" className="text-emerald-400 underline">open portfolios here</Link>.
                         </span>
                       )}
                     </div>
