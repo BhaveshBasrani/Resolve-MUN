@@ -225,10 +225,10 @@ export default function CommitteesSection() {
         ))}
       </div>
 
-      {/* Live Allocation Matrix Modal — Minimal, Mobile-First, Contraction Only */}
+      {/* Live Allocation Matrix Modal — Editorial Minimal, Zero Clutter */}
       {selectedMatrixComm && (
         <div
-          className="fixed inset-0 z-[100060] bg-black/92 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-6"
+          className="fixed inset-0 z-[100060] bg-black/92 backdrop-blur-xl flex items-end sm:items-center justify-center sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label={`${selectedMatrixComm.label} Allocation Matrix`}
@@ -236,89 +236,104 @@ export default function CommitteesSection() {
             if (e.target === e.currentTarget) setSelectedMatrixComm(null);
           }}
         >
-          <div className="relative w-full sm:max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border-t sm:border border-white/12 bg-[#070709] text-white shadow-[0_32px_90px_rgba(0,0,0,0.95)]">
-            {/* Top Controls + FluidType Contraction Header */}
-            <div className="relative px-4 pt-3.5 pb-3.5 sm:px-6 sm:pt-4 sm:pb-4 border-b border-white/[0.08] space-y-3">
-              {/* Action Buttons Top Right */}
-              <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => loadMatrix(true)}
-                  disabled={matrixLoading}
-                  title="Refresh"
-                  className="w-8 h-8 rounded-lg border border-white/10 bg-black/70 hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors disabled:opacity-40"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${matrixLoading ? "animate-spin" : ""}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMatrixComm(null)}
-                  aria-label="Close"
-                  className="w-8 h-8 rounded-lg border border-white/10 bg-black/70 hover:bg-white hover:text-black text-zinc-300 flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+          <div className="relative w-full sm:max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/[0.1] bg-[#040405] text-white shadow-[0_40px_120px_rgba(0,0,0,0.98)]">
+            {/* Subtle top hairline glow */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
-              {/* FluidType Contraction Name */}
+            {/* Floating top-right controls */}
+            <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => loadMatrix(true)}
+                disabled={matrixLoading}
+                title="Refresh"
+                className="w-8 h-8 rounded-full border border-white/10 bg-white/[0.03] hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors disabled:opacity-40"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${matrixLoading ? "animate-spin" : ""}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedMatrixComm(null)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-full border border-white/10 bg-white/[0.03] hover:bg-white hover:text-black text-zinc-300 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Centered FluidType Contraction Header */}
+            <div className="px-5 pt-5 pb-3 sm:px-7 sm:pt-6 sm:pb-4 border-b border-white/[0.07] space-y-4">
               <div
-                className="w-full h-[64px] sm:h-[88px] pr-20 font-bold tracking-tight select-none"
+                className="w-full h-[76px] sm:h-[108px] font-bold tracking-tight select-none"
                 style={{ fontFamily: "'Oswald', sans-serif" }}
               >
                 <FluidType
                   key={selectedMatrixComm.label}
                   lines={[selectedMatrixComm.label.toUpperCase()]}
                   colors={["#0a45ff", "#22d3ee", "#e8321f", "#ff8a1f"]}
-                  outline="rgba(255,255,255,0.28)"
-                  spill={0.14}
-                  linger={1.0}
+                  outline="rgba(255,255,255,0.45)"
+                  spill={0.18}
+                  linger={1.1}
                 />
               </div>
 
-              {/* Mobile-First Controls: Segmented Filter + Search */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="grid grid-cols-3 sm:inline-flex items-center rounded-xl bg-white/[0.04] p-0.5 border border-white/[0.08]">
+              {/* Razor-Clean Toolbar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-5 border-b sm:border-b-0 border-white/[0.06] pb-2 sm:pb-0">
                   {[
-                    { id: "all", label: `All (${currentMatrixInfo?.total ?? 0})` },
-                    { id: "available", label: `Open (${currentMatrixInfo?.available ?? 0})` },
-                    { id: "taken", label: `Taken (${currentMatrixInfo?.taken ?? 0})` },
-                  ].map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setMatrixFilter(f.id)}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer transition-all text-center whitespace-nowrap ${
-                        matrixFilter === f.id
-                          ? "bg-white text-black shadow-sm"
-                          : "text-zinc-400 hover:text-white"
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
+                    { id: "all", label: "All", count: currentMatrixInfo?.total ?? 0 },
+                    { id: "available", label: "Open", count: currentMatrixInfo?.available ?? 0 },
+                    { id: "taken", label: "Taken", count: currentMatrixInfo?.taken ?? 0, accent: true },
+                  ].map((f) => {
+                    const active = matrixFilter === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setMatrixFilter(f.id)}
+                        className={`relative pb-1 text-xs font-medium cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+                          active
+                            ? f.accent
+                              ? "text-emerald-400"
+                              : "text-white"
+                            : "text-zinc-500 hover:text-zinc-300"
+                        }`}
+                      >
+                        <span>{f.label}</span>
+                        <span className="font-mono text-[11px] opacity-60">{f.count}</span>
+                        {active && (
+                          <span
+                            className={`absolute inset-x-0 -bottom-[1px] h-[1.5px] rounded-full ${
+                              f.accent ? "bg-emerald-400" : "bg-white"
+                            }`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="relative w-full sm:w-52">
-                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={matrixSearch}
                     onChange={(e) => setMatrixSearch(e.target.value)}
-                    placeholder="Search..."
-                    className="w-full h-9 sm:h-8 pl-8 pr-3 rounded-xl sm:rounded-lg bg-white/[0.03] border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30 transition-colors"
+                    placeholder="Filter..."
+                    className="w-full h-8 pl-8 pr-3 rounded-lg bg-white/[0.03] border border-white/[0.08] text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/25 transition-colors"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Matrix Grid Body */}
-            <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-6 sm:py-5" style={{ WebkitOverflowScrolling: "touch" }}>
+            {/* Clean Hairline Matrix Grid (No Box-Soup, No Repeated Labels) */}
+            <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: "touch" }}>
               {matrixLoading && !currentMatrixInfo ? (
-                <div className="py-14 text-center text-xs text-zinc-500">
+                <div className="py-16 text-center text-xs text-zinc-500">
                   Loading...
                 </div>
               ) : !currentMatrixInfo || currentMatrixInfo.total === 0 ? (
-                <div className="py-14 text-center space-y-1.5">
+                <div className="py-16 px-6 text-center space-y-1.5">
                   <p className="text-sm text-zinc-300 font-medium">
                     {selectedMatrixComm.label} matrix coming soon.
                   </p>
@@ -327,35 +342,31 @@ export default function CommitteesSection() {
                   </p>
                 </div>
               ) : filteredPortfolios.length === 0 ? (
-                <div className="py-12 text-center text-xs text-zinc-500">
+                <div className="py-14 text-center text-xs text-zinc-500">
                   No match for &ldquo;{matrixSearch}&rdquo;.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 bg-white/[0.06] gap-px">
                   {filteredPortfolios.map((p, idx) => (
                     <div
                       key={`${p.name}-${idx}`}
-                      className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs transition-colors ${
+                      className={`flex items-center justify-between gap-3 px-4 py-3 text-[13px] transition-colors ${
                         p.taken
-                          ? "bg-emerald-500/[0.12] border-emerald-500/35 text-emerald-100"
-                          : "bg-white/[0.02] border-white/[0.08] text-zinc-200"
+                          ? "bg-[#06130d] text-emerald-300"
+                          : "bg-[#040405] text-zinc-200 hover:bg-white/[0.03]"
                       }`}
                     >
-                      <span className="truncate font-medium" title={p.name}>
+                      <span className="truncate font-normal tracking-[-0.01em]" title={p.name}>
                         {p.name}
                       </span>
                       <span
-                        className={`shrink-0 inline-flex items-center gap-1.5 text-[10px] font-medium ${
-                          p.taken ? "text-emerald-400" : "text-zinc-500"
+                        className={`shrink-0 w-1.5 h-1.5 rounded-full ${
+                          p.taken
+                            ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                            : "bg-zinc-700"
                         }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            p.taken ? "bg-emerald-400" : "bg-zinc-600"
-                          }`}
-                        />
-                        {p.taken ? "Taken" : "Open"}
-                      </span>
+                        title={p.taken ? "Taken" : "Open"}
+                      />
                     </div>
                   ))}
                 </div>
@@ -363,15 +374,21 @@ export default function CommitteesSection() {
             </div>
 
             {/* Minimal Footer */}
-            <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-white/[0.08] flex items-center justify-between gap-3 bg-black/50 pb-[max(12px,env(safe-area-inset-bottom))]">
-              <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Green = Taken</span>
+            <div className="px-5 py-3.5 sm:px-7 border-t border-white/[0.07] flex items-center justify-between gap-3 bg-[#040405] pb-[max(14px,env(safe-area-inset-bottom))]">
+              <div className="flex items-center gap-4 text-[11px] text-zinc-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+                  <span className="text-emerald-400/90">Taken</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-700" />
+                  <span>Open</span>
+                </span>
               </div>
               <button
                 type="button"
                 onClick={openDelegateReg}
-                className="h-8 px-4 rounded-lg bg-white text-black hover:bg-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="h-8 px-4 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span>Register</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
