@@ -210,23 +210,17 @@ export const homeHtml = `
           <textarea id="regAddress" name="address" placeholder="Enter your full residential address (used for transport route mapping if opted)" required data-required="true" style="resize: vertical; min-height: 54px;"></textarea>
         </div>
 
-        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-          <div>
-            <label for="regTransport">Do you require transportation? <span style="color:#f87171;">*</span></label>
-            <select id="regTransport" name="transport" required data-required="true">
-              <option value="" disabled selected>Select an option</option>
-              <option value="Yes">Yes</option>
-              <option value="No">No</option>
-            </select>
-            <p style="margin: 6px 0 0 0; font-size: 11px; line-height: 1.45; color: #737373; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;">
-              For informational and planning purposes only. Conference transport will operate exclusively from designated pickup points; delegates selecting &ldquo;Yes&rdquo; will be eligible to board from those points.
-            </p>
-          </div>
-          <div>
-            <label for="regReferral">Referral / Discount Code</label>
-            <input type="text" id="regReferral" name="referralCode" placeholder="Discount codes disabled (₹2,100 flat)" autocomplete="off" disabled style="opacity:0.55; cursor:not-allowed;">
-            <div id="referralFeedback" class="referral-feedback" style="font-size:0.75rem; margin-top:4px; color:#fbbf24;">Delegate passes are flat ₹2,100. Discount &amp; referral codes are disabled.</div>
-          </div>
+        <div class="form-group">
+          <label for="regTransport">Do you require transportation? <span style="color:#f87171;">*</span></label>
+          <select id="regTransport" name="transport" required data-required="true">
+            <option value="" disabled selected>Select an option</option>
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+          </select>
+          <p style="margin: 6px 0 0 0; font-size: 11px; line-height: 1.45; color: #737373; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;">
+            For informational and planning purposes only. Conference transport will operate exclusively from designated pickup points; delegates selecting &ldquo;Yes&rdquo; will be eligible to board from those points.
+          </p>
+          <input type="hidden" id="regReferral" name="referralCode" value="">
         </div>
 
         <div class="form-group">
