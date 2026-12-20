@@ -3426,12 +3426,17 @@ export async function POST(request) {
         const fs2End = Date.parse('2026-12-18T14:35:00.000Z');   // 18 Dec 8:05 PM IST
         const round1Start = Date.parse('2026-12-13T18:30:00.000Z'); // 14 Dec 00:00 IST
         const round3Start = Date.parse('2026-12-18T09:30:00.000Z'); // 18 Dec 3:00 PM IST
+        const special2100Start = Date.parse('2026-12-19T15:30:00.000Z'); // 19 Dec 9:00 PM IST
 
-        let windowLabel = 'Round 3';
-        let baseFee = 2999;
-        let referralsAllowed = true;
+        let windowLabel = 'Special Offer';
+        let baseFee = 2100;
+        let referralsAllowed = false;
 
-        if (t >= fs1Start && t <= fs1End) {
+        if (t >= special2100Start) {
+          windowLabel = 'Special Offer (₹2,100 Flat · From 19 Dec 9 PM IST)';
+          baseFee = 2100;
+          referralsAllowed = false;
+        } else if (t >= fs1Start && t <= fs1End) {
           windowLabel = '15–16 Dec 24-Hr Flash Sale';
           baseFee = 2300;
           referralsAllowed = false;
@@ -3446,6 +3451,10 @@ export async function POST(request) {
         } else if (t < round3Start) {
           windowLabel = 'Round 1';
           baseFee = 2670;
+          referralsAllowed = true;
+        } else {
+          windowLabel = 'Round 3';
+          baseFee = 2999;
           referralsAllowed = true;
         }
 
@@ -3573,6 +3582,7 @@ export async function POST(request) {
       const fs2End = Date.parse('2026-12-18T14:35:00.000Z');   // 18 Dec 8:05 PM IST
       const round1Start = Date.parse('2026-12-13T18:30:00.000Z'); // 14 Dec 00:00 IST
       const round3Start = Date.parse('2026-12-18T09:30:00.000Z'); // 18 Dec 3:00 PM IST
+      const special2100Start = Date.parse('2026-12-19T15:30:00.000Z'); // 19 Dec 9:00 PM IST
 
       const extractPaymentMs = (utrStr, fallbackIso) => {
         const m = String(utrStr || '').trim().toUpperCase().match(/^T(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);
@@ -3593,9 +3603,12 @@ export async function POST(request) {
         if (regId.includes('LMN')) return 2000;
         if (regId.includes('SOC')) return 499;
         const t = extractPaymentMs(row.payment_utr, row.created_at || row.timestamp);
-        let baseFee = 2999;
-        let referralsAllowed = true;
-        if (t >= fs1Start && t <= fs1End) {
+        let baseFee = 2100;
+        let referralsAllowed = false;
+        if (t >= special2100Start) {
+          baseFee = 2100;
+          referralsAllowed = false;
+        } else if (t >= fs1Start && t <= fs1End) {
           baseFee = 2300;
           referralsAllowed = false;
         } else if (t >= fs2Start && t <= fs2End) {
@@ -3603,8 +3616,13 @@ export async function POST(request) {
           referralsAllowed = false;
         } else if (t < round1Start) {
           baseFee = 2500;
+          referralsAllowed = true;
         } else if (t < round3Start) {
           baseFee = 2670;
+          referralsAllowed = true;
+        } else {
+          baseFee = 2999;
+          referralsAllowed = true;
         }
         const ref = String(row.referral || '').trim().toUpperCase();
         let disc = 0;

@@ -2936,15 +2936,19 @@ export default function SuperAdminPage() {
                           const ROUND_3_START_MS = Date.parse("2026-12-18T09:30:00.000Z"); // 18 Dec 3:00 PM IST
                           const FS2_START_MS = Date.parse("2026-12-18T10:25:00.000Z"); // 18 Dec 3:55 PM IST
                           const FS2_END_MS = Date.parse("2026-12-18T14:35:00.000Z");   // 18 Dec 8:05 PM IST
+                          const SPECIAL_2100_START_MS = Date.parse("2026-12-19T15:30:00.000Z"); // 19 Dec 9:00 PM IST
                           const isDateSorted = delegateSortBy === "DATE_DESC" || delegateSortBy === "DATE_ASC";
                           let lastWindowKey = "";
 
                           const getWindowMeta = (ts) => {
+                            if (Number.isFinite(ts) && ts >= SPECIAL_2100_START_MS) {
+                              return { key: "SP2100", label: "Special Offer · ₹2,100 Flat · No Discount Codes (From 19 Dec, 9 PM IST)", base: 2100, allowRef: false, tone: "emerald" };
+                            }
                             if (Number.isFinite(ts) && ts >= FS2_START_MS && ts <= FS2_END_MS) {
                               return { key: "FS2", label: "2K Followers Flash Sale · ₹2,500 Flat · No Discount Codes (18 Dec, 4–8 PM IST)", base: 2500, allowRef: false, tone: "amber" };
                             }
                             if (Number.isFinite(ts) && ts >= ROUND_3_START_MS) {
-                              return { key: "R3", label: "Round 3 · ₹2,999 Base · Max Pool ₹300 (From 18 Dec 2026)", base: 2999, allowRef: true, tone: "purple" };
+                              return { key: "R3", label: "Round 3 · ₹2,999 Base · Max Pool ₹300 (18–19 Dec 2026)", base: 2999, allowRef: true, tone: "purple" };
                             }
                             if (Number.isFinite(ts) && ts >= FS1_START_MS && ts <= FS1_END_MS) {
                               return { key: "FS1", label: "24-Hr Flash Sale · ₹2,300 Flat · No Discount Codes (15–16 Dec 2026)", base: 2300, allowRef: false, tone: "amber" };
