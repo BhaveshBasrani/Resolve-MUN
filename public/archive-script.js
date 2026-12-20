@@ -160,11 +160,11 @@
     if (typeof window !== 'undefined' && typeof window.__resolveGetDelegateFee === 'function') {
       return window.__resolveGetDelegateFee();
     }
-    const referralInput = document.getElementById('regReferral');
-    const normalizedCode = normalizeReferralCode(referralInput ? referralInput.value : '');
-    const legacyFee = REFERRAL_CODE_PRICING[normalizedCode];
-    const minFloor = Math.max(0, DELEGATE_BASE_FEE - 300);
-    return legacyFee ? Math.max(minFloor, legacyFee) : DELEGATE_BASE_FEE;
+    const baseFee = Number(window.__siteSettings?.delegateFee || 2100);
+    if (window.__siteSettings?.delegateReferralsDisabled !== false) {
+      return baseFee;
+    }
+    return baseFee;
   }
 
   function updateDelegatePaymentUI() {

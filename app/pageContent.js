@@ -223,9 +223,9 @@ export const homeHtml = `
             </p>
           </div>
           <div>
-            <label for="regReferral">Referral Code (If applicable)</label>
-            <input type="text" id="regReferral" name="referralCode" placeholder="e.g. RES-123" autocomplete="off">
-            <div id="referralFeedback" class="referral-feedback" style="font-size:0.75rem; margin-top:4px; color:var(--muted);"></div>
+            <label for="regReferral">Referral / Discount Code</label>
+            <input type="text" id="regReferral" name="referralCode" placeholder="Discount codes disabled (₹2,100 flat)" autocomplete="off" disabled style="opacity:0.55; cursor:not-allowed;">
+            <div id="referralFeedback" class="referral-feedback" style="font-size:0.75rem; margin-top:4px; color:#fbbf24;">Delegate passes are flat ₹2,100. Discount &amp; referral codes are disabled.</div>
           </div>
         </div>
 
