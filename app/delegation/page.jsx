@@ -12,7 +12,6 @@ const COMMITTEES = [
   "UNHRC",
   "UNCSW",
   "Lok Sabha",
-  "IP",
   "Marvel",
   "IFI",
 ];
@@ -57,7 +56,7 @@ export default function DelegationCriteriaPage() {
 
           <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-w-6xl mx-auto">
             <p className="m-0 text-xs sm:text-sm text-zinc-400 tracking-wide">
-              Resolve MUN 2.0 · 26–27 Dec 2026 · Northfield International School · 3 Trophies · ₹15,000 Cash Prize
+              Resolve MUN 2.0 · 26–27 Dec 2026 · Northfield International School · 1 Best Delegation Trophy · ₹15,000 Cash Prize
             </p>
             <div className="flex items-center gap-3 shrink-0">
               <button
@@ -82,20 +81,20 @@ export default function DelegationCriteriaPage() {
         {/* ARCHITECTURAL GAPLESS GLOSSY BENTO GRID */}
         <section className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-24">
           <div className="border border-white/[0.12] bg-white/[0.12] grid grid-cols-1 lg:grid-cols-12 gap-px">
-            {/* 1. BEST OVERALL DELEGATION */}
-            <div className={`${CELL} lg:col-span-6 flex flex-col justify-between min-h-[250px]`}>
+            {/* 1. BEST DELEGATION (ONLY 1 TROPHY) */}
+            <div className={`${CELL} lg:col-span-8 flex flex-col justify-between min-h-[250px]`}>
               <div>
                 <span className="block text-[10px] font-mono uppercase tracking-[0.24em] text-zinc-500">
-                  01 / Top Prize
+                  01 / Only 1 Best Delegation Trophy
                 </span>
                 <h2
                   className="m-0 text-2xl sm:text-3xl font-bold uppercase tracking-tight text-white mt-2"
                   style={{ fontFamily: "'Oswald', sans-serif" }}
                 >
-                  Best Overall Delegation
+                  Best Delegation
                 </h2>
-                <p className="m-0 text-xs sm:text-sm text-zinc-400 mt-2.5 leading-relaxed max-w-md">
-                  Goes to the #1 highest-scoring delegation across the whole conference — school or private.
+                <p className="m-0 text-xs sm:text-sm text-zinc-400 mt-2.5 leading-relaxed max-w-xl">
+                  Only <strong className="text-white">one</strong> Best Delegation Trophy is awarded across the entire conference. Both school/college and private delegations compete head-to-head for the single top title and cash prize.
                 </p>
               </div>
               <div className="mt-10 flex items-baseline justify-between gap-4 border-t border-white/[0.08] pt-5">
@@ -106,52 +105,30 @@ export default function DelegationCriteriaPage() {
                   ₹15,000
                 </span>
                 <span className="text-[11px] font-mono uppercase tracking-widest text-zinc-400">
-                  Trophy + Cash Prize
+                  1 Trophy + Cash Prize
                 </span>
               </div>
             </div>
 
-            {/* 2. BEST INSTITUTIONAL DELEGATION */}
-            <div className={`${CELL} lg:col-span-3 flex flex-col justify-between min-h-[250px]`}>
+            {/* 2. ELIGIBILITY */}
+            <div className={`${CELL} lg:col-span-4 flex flex-col justify-between min-h-[250px]`}>
               <div>
                 <span className="block text-[10px] font-mono uppercase tracking-[0.24em] text-zinc-500">
-                  02 / School &amp; College
+                  02 / Who Can Compete
                 </span>
                 <h3
                   className="m-0 text-xl font-bold uppercase tracking-tight text-white mt-2"
                   style={{ fontFamily: "'Oswald', sans-serif" }}
                 >
-                  Best Institutional
+                  School &amp; Private Teams
                 </h3>
                 <p className="m-0 text-xs text-zinc-400 mt-2.5 leading-relaxed">
-                  Everyone in the delegation is from the same school or college (checked via ID).
+                  Open to both official school/college delegations and private friend groups under one Head Delegate.
                 </p>
               </div>
               <div className="mt-8 border-t border-white/[0.08] pt-4 flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                <span>Min. 8 People</span>
-                <span className="text-white">Trophy</span>
-              </div>
-            </div>
-
-            {/* 3. BEST PRIVATE DELEGATION */}
-            <div className={`${CELL} lg:col-span-3 flex flex-col justify-between min-h-[250px]`}>
-              <div>
-                <span className="block text-[10px] font-mono uppercase tracking-[0.24em] text-zinc-500">
-                  03 / Private Group
-                </span>
-                <h3
-                  className="m-0 text-xl font-bold uppercase tracking-tight text-white mt-2"
-                  style={{ fontFamily: "'Oswald', sans-serif" }}
-                >
-                  Best Private
-                </h3>
-                <p className="m-0 text-xs text-zinc-400 mt-2.5 leading-relaxed">
-                  Friends or mixed-school delegations competing together under one head.
-                </p>
-              </div>
-              <div className="mt-8 border-t border-white/[0.08] pt-4 flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                <span>Min. 8 People</span>
-                <span className="text-white">Trophy</span>
+                <span>Min. 8 Delegates</span>
+                <span className="text-white">All 6 Committees</span>
               </div>
             </div>
 
@@ -206,7 +183,7 @@ export default function DelegationCriteriaPage() {
                   Points Are NOT Averaged
                 </h2>
                 <p className="m-0 text-xs sm:text-sm text-zinc-400 mt-2 leading-relaxed">
-                  We just add up all your awards — we don&apos;t divide by team size. If you top the whole conference, you sweep both your category trophy (Institutional or Private) AND Best Overall Delegation + ₹15,000.
+                  We just add up all your awards — we don&apos;t divide by team size. The single highest-scoring delegation overall takes home the Best Delegation Trophy + ₹15,000.
                 </p>
               </div>
 

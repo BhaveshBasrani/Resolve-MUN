@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import SecMouComposerModal from "@/components/admin/SecMouComposerModal";
 import {
@@ -259,13 +259,34 @@ export default function SuperAdminPage() {
     country: "",
     sendEmail: false,
   });
+  const [liveMatrix, setLiveMatrix] = useState(null);
+  const [liveMatrixLoading, setLiveMatrixLoading] = useState(false);
+  const [allotMatrixSearch, setAllotMatrixSearch] = useState("");
+
+  const refreshLiveMatrix = useCallback(async () => {
+    setLiveMatrixLoading(true);
+    try {
+      const res = await fetch("/api/matrix?fresh=1", { cache: "no-store" });
+      const data = await res.json();
+      if (data?.status === "success") setLiveMatrix(data);
+    } catch (_) {}
+    finally {
+      setLiveMatrixLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (allottingDelegate) {
+      setAllotMatrixSearch("");
+      refreshLiveMatrix();
+    }
+  }, [allottingDelegate, refreshLiveMatrix]);
 
   // Committee Capacities & Dossier Files
   const [committeeCapacities, setCommitteeCapacities] = useState({
     "UNCSW": 60,
     "UNHRC": 70,
     "DISEC": 80,
-    "IP": 30,
     "Lok Sabha": 85,
     "LOK SABHA": 85,
     "Marvel": 50,
@@ -1009,6 +1030,7 @@ export default function SuperAdminPage() {
       }
       const mailNote = data.dispatchStatus ? ` · Email: ${data.dispatchStatus}` : "";
       notify(`Allotted ${chosenCountry} in ${chosenComm} to ${targetName}${mailNote}`);
+      refreshLiveMatrix();
     } catch (err) {
       notify("Network error saving allocation — please refresh and retry", "error");
     }
@@ -8382,7 +8404,7 @@ export default function SuperAdminPage() {
           onClick={() => setAllottingDelegate(null)}
         >
           <div
-            className="relative max-w-md w-full rounded-2xl border border-white/15 bg-zinc-950 p-6 shadow-2xl space-y-5"
+            className="relative max-w-xl w-full max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/15 bg-zinc-950 p-6 shadow-2xl space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
@@ -8400,12 +8422,34 @@ export default function SuperAdminPage() {
               </button>
             </div>
 
+            {/* Submitted Preferences Reference */}
+            {(allottingDelegate.pref1_committee || allottingDelegate.pref2_committee || allottingDelegate.pref3_committee) && (
+              <div className="rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-[11px] text-zinc-400 space-y-0.5">
+                <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">Submitted Preferences</span>
+                {[1, 2, 3].map((n) => {
+                  const c = allottingDelegate[`pref${n}_committee`];
+                  const p = allottingDelegate[`pref${n}_country`];
+                  if (!c) return null;
+                  return (
+                    <div key={n} className="truncate">
+                      <span className="text-zinc-500">{n}.</span>{" "}
+                      <strong className="text-zinc-200">{c}</strong>
+                      {p ? <span className="text-zinc-400"> · {p}</span> : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <form onSubmit={handleQuickAllotSubmit} className="space-y-4 text-xs font-sans">
               <div>
                 <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Committee</label>
                 <select
                   value={allotForm.committee}
-                  onChange={(e) => setAllotForm({ ...allotForm, committee: e.target.value })}
+                  onChange={(e) => {
+                    setAllotForm({ ...allotForm, committee: e.target.value });
+                    setAllotMatrixSearch("");
+                  }}
                   className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-white focus:outline-none font-mono"
                 >
                   {COMMITTEES.map((c) => (
@@ -8419,12 +8463,96 @@ export default function SuperAdminPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. United States of America, Narendra Modi..."
+                  placeholder="Type or click an open portfolio below..."
                   value={allotForm.country}
                   onChange={(e) => setAllotForm({ ...allotForm, country: e.target.value })}
                   className="w-full h-9 px-3 rounded-lg border border-white/15 bg-zinc-900 text-white focus:outline-none"
                 />
               </div>
+
+              {/* Live Allocation Matrix Picker for Selected Committee */}
+              {(() => {
+                const commInfo = liveMatrix?.committees?.[allotForm.committee];
+                const allPorts = commInfo?.portfolios || [];
+                const q = allotMatrixSearch.trim().toLowerCase();
+                const shown = q ? allPorts.filter((p) => p.name.toLowerCase().includes(q)) : allPorts;
+                return (
+                  <div className="rounded-xl border border-white/10 bg-[#050507] overflow-hidden">
+                    <div className="px-3 py-2 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[11px] font-mono">
+                        <span className="text-zinc-300">
+                          Open: <strong className="text-white">{commInfo?.available ?? "—"}</strong>
+                        </span>
+                        <span className="text-emerald-400">
+                          Taken: <strong>{commInfo?.taken ?? "—"}</strong>
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={allotMatrixSearch}
+                          onChange={(e) => setAllotMatrixSearch(e.target.value)}
+                          placeholder="Filter matrix..."
+                          className="h-7 w-36 px-2.5 rounded-md border border-white/10 bg-black text-[11px] text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/30"
+                        />
+                        <button
+                          type="button"
+                          onClick={refreshLiveMatrix}
+                          disabled={liveMatrixLoading}
+                          title="Refresh live matrix"
+                          className="h-7 px-2 rounded-md border border-white/10 text-zinc-400 hover:text-white text-[10px] font-mono cursor-pointer disabled:opacity-40"
+                        >
+                          {liveMatrixLoading ? "..." : "Sync"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-44 overflow-y-auto">
+                      {liveMatrixLoading && !commInfo ? (
+                        <div className="py-6 text-center text-[11px] text-zinc-500">Loading live {allotForm.committee} matrix...</div>
+                      ) : allPorts.length === 0 ? (
+                        <div className="py-5 text-center text-[11px] text-zinc-500">
+                          No matrix rows yet for {allotForm.committee} — type any portfolio above.
+                        </div>
+                      ) : shown.length === 0 ? (
+                        <div className="py-5 text-center text-[11px] text-zinc-500">No portfolios match &ldquo;{allotMatrixSearch}&rdquo;.</div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-px bg-white/[0.06]">
+                          {shown.map((p, idx) => {
+                            const isSelected = String(allotForm.country || "").trim().toLowerCase() === p.name.toLowerCase();
+                            return (
+                              <button
+                                key={`${p.name}-${idx}`}
+                                type="button"
+                                onClick={() => setAllotForm((prev) => ({ ...prev, country: p.name }))}
+                                className={`flex items-center justify-between gap-2 px-2.5 py-2 text-left text-[11px] transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? "bg-white text-black font-semibold"
+                                    : p.taken
+                                    ? "bg-[#06130d] text-emerald-300/90 hover:bg-[#0a2217]"
+                                    : "bg-[#050507] text-zinc-200 hover:bg-white/[0.06]"
+                                }`}
+                              >
+                                <span className="truncate" title={p.name}>{p.name}</span>
+                                <span
+                                  className={`shrink-0 w-1.5 h-1.5 rounded-full ${
+                                    isSelected
+                                      ? "bg-black"
+                                      : p.taken
+                                      ? "bg-emerald-400"
+                                      : "bg-zinc-700"
+                                  }`}
+                                  title={p.taken ? "Already taken" : "Open"}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center gap-2 pt-1">
                 <input
