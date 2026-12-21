@@ -19,28 +19,37 @@ let cachedPayload = null;
 let cachedAt = 0;
 const CACHE_TTL_MS = 30 * 1000;
 
-function parseCsvLine(line) {
-  const cells = [];
+function parseCsvRows(csvText) {
+  const rows = [];
+  let row = [];
   let cur = '';
   let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
     if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
+      if (inQuotes && csvText[i + 1] === '"') {
         cur += '"';
         i++;
       } else {
         inQuotes = !inQuotes;
       }
     } else if (ch === ',' && !inQuotes) {
-      cells.push(cur.trim());
+      row.push(cur.trim());
+      cur = '';
+    } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+      if (ch === '\r' && csvText[i + 1] === '\n') i++;
+      row.push(cur.trim());
+      if (row.some((cell) => cell.length > 0)) rows.push(row);
+      row = [];
       cur = '';
     } else {
       cur += ch;
     }
   }
-  cells.push(cur.trim());
-  return cells;
+  row.push(cur.trim());
+  if (row.some((cell) => cell.length > 0)) rows.push(row);
+  return rows;
 }
 
 function normalizeCommitteeKey(raw) {
@@ -136,44 +145,49 @@ async function fetchSheetTab(tab) {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) return [];
   const csv = await res.text();
-  const lines = csv.split(/\r?\n/);
+  const rows = parseCsvRows(csv);
   const items = [];
   const seen = new Set();
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const cols = parseCsvLine(line);
-    const name = (cols[0] || '').trim();
-    if (!name) continue;
-    const lower = name.toLowerCase();
-    // Skip header rows
-    if (
-      i === 0 &&
-      (lower === 'allocations' ||
-        lower === 'allocation' ||
-        lower === 'portfolio' ||
-        lower === 'portfolios' ||
-        lower === 'country' ||
-        lower === 'countries' ||
-        lower === 'character' ||
-        lower === 'name')
-    ) {
-      continue;
-    }
-    if (seen.has(lower)) continue;
-    seen.add(lower);
+  for (let i = 0; i < rows.length; i++) {
+    const cols = rows[i];
+    const rawCell = (cols[0] || '').trim();
+    if (!rawCell) continue;
 
-    // If column B (status/delegate) has a non-empty value other than "available"/"open", mark taken
+    // Handle multi-line pasted cells (e.g. IFI rows 88-129 pasted into one cell with trailing ",\")
+    const subLines = rawCell
+      .split(/\r?\n/)
+      .map((s) => s.replace(/[,\\]+$/g, '').replace(/^["']+|["']+$/g, '').trim())
+      .filter(Boolean);
+
+    // Only mark sheetTaken if column B explicitly says taken/allocated/allotted/yes
     const colB = (cols[1] || '').trim().toLowerCase();
-    const sheetTaken =
-      Boolean(colB) &&
-      !['available', 'open', 'vacant', 'no', 'false', '-', 'n/a', 'na'].includes(colB);
+    const explicitSheetTaken =
+      subLines.length === 1 &&
+      ['taken', 'allocated', 'allotted', 'assigned', 'yes', 'booked'].includes(colB);
 
-    items.push({
-      name,
-      sheetTaken,
-    });
+    for (const name of subLines) {
+      const lower = name.toLowerCase();
+      if (
+        i === 0 &&
+        (lower === 'allocations' ||
+          lower === 'allocation' ||
+          lower === 'portfolio' ||
+          lower === 'portfolios' ||
+          lower === 'country' ||
+          lower === 'countries' ||
+          lower === 'character' ||
+          lower === 'name')
+      ) {
+        continue;
+      }
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      items.push({
+        name,
+        sheetTaken: explicitSheetTaken,
+      });
+    }
   }
   return items;
 }
