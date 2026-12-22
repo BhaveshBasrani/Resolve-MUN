@@ -118,6 +118,21 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
   );
   const accessLevel = isHighCommand ? "ALL ACCESS · EXEC" : "SECRETARIAT";
 
+  const roleText = String(item.role || "").trim();
+  const nameText = String(item.name || "").trim();
+  const roleFontSize =
+    roleText.length >= 23
+      ? "1.08em"
+      : roleText.length >= 16
+      ? "1.28em"
+      : "1.52em";
+  const nameFontSize =
+    nameText.length >= 26
+      ? "1.14em"
+      : nameText.length >= 19
+      ? "1.26em"
+      : "1.42em";
+
   if (face === "back") {
     return (
       <div
@@ -273,18 +288,25 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
         </div>
       </div>
 
-      {/* Name & Big Role */}
-      <div className="relative z-10 my-auto w-full text-center px-[0.25em] py-[0.6em]">
-        <div className="text-[1.45em] font-bold leading-[1.12] tracking-tight text-white line-clamp-2">
+      {/* Name & Big Role (auto-scaled so every role fits with zero truncation) */}
+      <div className="relative z-10 my-auto w-full text-center px-[0.2em] py-[0.45em]">
+        <div
+          className="font-bold leading-[1.12] tracking-tight text-white [text-wrap:balance]"
+          style={{ fontSize: nameFontSize }}
+        >
           {item.name}
         </div>
         <div
-          className="mt-[0.42em] text-[1.55em] font-extrabold uppercase tracking-[0.04em] leading-[1.06] line-clamp-2"
-          style={{ color: toneColor, fontFamily: "'Oswald', sans-serif" }}
+          className="mt-[0.38em] font-extrabold uppercase tracking-[0.03em] leading-[1.08] [text-wrap:balance]"
+          style={{
+            color: toneColor,
+            fontFamily: "'Oswald', sans-serif",
+            fontSize: roleFontSize,
+          }}
         >
           {item.role}
         </div>
-        <div className="mt-[0.85em] font-mono text-[0.58em] font-semibold uppercase tracking-[0.26em] text-zinc-400">
+        <div className="mt-[0.72em] font-mono text-[0.56em] font-semibold uppercase tracking-[0.26em] text-zinc-400">
           {item.team || "Resolve MUN 2.0"}
         </div>
       </div>
