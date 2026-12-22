@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import TeamLanyardRail from "./ui/team-lanyard-rail";
 
-const BASE_MEMBERS = [
+export const BASE_MEMBERS = [
   {
     id: "cofounder-niveditt",
     name: "Niveditt Basrani",
@@ -378,7 +378,7 @@ function getMemberEmails(member) {
   return list;
 }
 
-const KNOWN_MEMBER_EMAILS = new Set(
+export const KNOWN_MEMBER_EMAILS = new Set(
   BASE_MEMBERS.flatMap((m) => getMemberEmails(m))
 );
 
@@ -411,7 +411,7 @@ function isExactPersonNameMatch(memberName, candidateName) {
   return false;
 }
 
-function matchOverrideForMember(member, bios) {
+export function matchOverrideForMember(member, bios) {
   if (!Array.isArray(bios) || bios.length === 0) return null;
   const emails = getMemberEmails(member);
 
@@ -435,7 +435,7 @@ function matchOverrideForMember(member, bios) {
   return null;
 }
 
-function matchReferralForMember(member, topCodes) {
+export function matchReferralForMember(member, topCodes) {
   if (!Array.isArray(topCodes) || topCodes.length === 0) return null;
   const emails = getMemberEmails(member);
 

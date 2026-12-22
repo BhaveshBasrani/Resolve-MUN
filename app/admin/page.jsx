@@ -4947,9 +4947,20 @@ export default function SuperAdminPage() {
                   {/* Link 1: Secretariat Members */}
                   <Card>
                     <CardHeader className="pb-3">
-                      <CardTitle className="text-sm font-semibold">
-                        1. Secretariat Members Link
-                      </CardTitle>
+                      <div className="flex items-center justify-between gap-2">
+                        <CardTitle className="text-sm font-semibold">
+                          1. Secretariat Members Link
+                        </CardTitle>
+                        <a
+                          href="/secretariat/cards"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="h-7 px-2.5 rounded-md bg-white text-black hover:bg-zinc-200 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                        >
+                          <Printer className="h-3 w-3" />
+                          <span>Print ID Cards</span>
+                        </a>
+                      </div>
                       <CardDescription className="text-xs text-zinc-400">
                         Secretariat members sign in, enter their allotted role &amp; UPI ID, and set up their custom referral code (₹300 cash pool).
                       </CardDescription>
