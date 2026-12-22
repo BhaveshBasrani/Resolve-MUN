@@ -255,7 +255,7 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
 
       {/* Portrait */}
       <div
-        className="relative z-10 mt-[2.05em] block size-[6.35em] shrink-0 rounded-full bg-[#0b0b0f] p-[0.24em]"
+        className="relative z-10 mt-[2.15em] block size-[7.1em] shrink-0 rounded-full bg-[#0b0b0f] p-[0.26em]"
         style={{
           boxShadow: `0 0.25em 0.9em rgba(0,0,0,0.75), 0 0 0 0.08em ${toneColor}`,
         }}
@@ -274,45 +274,18 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
       </div>
 
       {/* Name & Big Role */}
-      <div className="relative z-10 mt-[0.75em] w-full text-center px-[0.2em]">
-        <div className="text-[1.22em] font-bold leading-[1.1] tracking-tight text-white line-clamp-2">
+      <div className="relative z-10 my-auto w-full text-center px-[0.25em] py-[0.6em]">
+        <div className="text-[1.45em] font-bold leading-[1.12] tracking-tight text-white line-clamp-2">
           {item.name}
         </div>
         <div
-          className="mt-[0.38em] text-[1.28em] font-extrabold uppercase tracking-[0.04em] leading-[1.08] line-clamp-2"
+          className="mt-[0.42em] text-[1.55em] font-extrabold uppercase tracking-[0.04em] leading-[1.06] line-clamp-2"
           style={{ color: toneColor, fontFamily: "'Oswald', sans-serif" }}
         >
           {item.role}
         </div>
-      </div>
-
-      {/* Architectural Conference Spec Block */}
-      <div className="relative z-10 mt-[0.95em] mb-[0.65em] w-full rounded-[0.6em] border border-white/[0.1] bg-white/[0.025] overflow-hidden">
-        <div className="flex items-center justify-between px-[0.75em] py-[0.44em] border-b border-white/[0.08] bg-white/[0.03]">
-          <span className="font-mono text-[0.52em] font-bold uppercase tracking-[0.18em] text-white">
-            Resolve MUN 2.0
-          </span>
-          <span className="font-mono text-[0.46em] uppercase tracking-[0.14em] text-zinc-400">
-            Hyderabad
-          </span>
-        </div>
-        <div className="grid grid-cols-2 divide-x divide-white/[0.08] text-left">
-          <div className="px-[0.7em] py-[0.48em]">
-            <span className="block font-mono text-[0.42em] uppercase tracking-[0.16em] text-zinc-500">
-              Dates
-            </span>
-            <span className="mt-[0.12em] block text-[0.58em] font-semibold text-zinc-100">
-              26–27 Dec 2026
-            </span>
-          </div>
-          <div className="px-[0.7em] py-[0.48em]">
-            <span className="block font-mono text-[0.42em] uppercase tracking-[0.16em] text-zinc-500">
-              Venue
-            </span>
-            <span className="mt-[0.12em] block truncate text-[0.58em] font-semibold text-zinc-100">
-              Northfield Int&apos;l
-            </span>
-          </div>
+        <div className="mt-[0.85em] font-mono text-[0.58em] font-semibold uppercase tracking-[0.26em] text-zinc-400">
+          {item.team || "Resolve MUN 2.0"}
         </div>
       </div>
 
