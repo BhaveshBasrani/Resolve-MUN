@@ -801,7 +801,7 @@ export default function SuperAdminPage() {
   };
 
   // Delegate Mutation: Allocate Committee & Portfolio (Optimistic + verified cloud sync)
-  const handleUpdateAllocation = async (regId, comm, port, email = "", fullName = "") => {
+  const handleUpdateAllocation = async (regId, comm, port, email = "", fullName = "", dbId = "") => {
     const cleanComm = String(comm || "").trim();
     const cleanPort = String(port || "").trim() || "Delegate";
     if (!cleanComm) {
@@ -809,10 +809,13 @@ export default function SuperAdminPage() {
       return;
     }
 
+    const matchRow = (d) =>
+      dbId ? d.id === dbId : (d.regId === regId && (!email || (d.email || "").toLowerCase() === email.toLowerCase())) || d.id === regId;
+
     // 1. Optimistic update
     setRegistrations((prev) =>
       prev.map((d) =>
-        d.regId === regId || d.id === regId
+        matchRow(d)
           ? { ...d, allocatedCommittee: cleanComm, allocatedCountry: cleanPort, status: "ALLOTTED" }
           : d
       )
@@ -824,6 +827,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_ALLOT_COMMITTEE",
+          id: dbId || undefined,
           regId,
           email,
           fullName,
@@ -845,21 +849,24 @@ export default function SuperAdminPage() {
   };
 
   // Delegate Mutation: Clear / Remove Allocation (Optimistic & Zero Lag)
-  const handleClearAllocation = async (regId, fullName, email) => {
+  const handleClearAllocation = async (regId, fullName, email, dbId = "") => {
     if (!window.confirm(`Are you sure you want to remove the committee and portfolio allocation for ${fullName || regId}?`)) {
       return;
     }
 
+    const matchRow = (d) =>
+      dbId ? d.id === dbId : (d.regId === regId && (!email || (d.email || "").toLowerCase() === email.toLowerCase())) || d.id === regId;
+
     // 1. Optimistic update
     setRegistrations((prev) =>
       prev.map((d) =>
-        d.regId === regId || d.id === regId
+        matchRow(d)
           ? { ...d, allocatedCommittee: "", allocatedCountry: "", status: "PENDING" }
           : d
       )
     );
     notify(`Allocation removed for ${fullName || regId}`);
-    if (allottingDelegate && (allottingDelegate.regId === regId || allottingDelegate.id === regId)) {
+    if (allottingDelegate && matchRow(allottingDelegate)) {
       setAllottingDelegate(null);
     }
 
@@ -870,7 +877,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_CLEAR_ALLOCATION",
-          
+          id: dbId || undefined,
           regId,
           email,
         }),
@@ -987,6 +994,7 @@ export default function SuperAdminPage() {
   const handleQuickAllotSubmit = async (e) => {
     e.preventDefault();
     if (!allottingDelegate) return;
+    const dbId = allottingDelegate.id || "";
     const targetId = allottingDelegate.regId || allottingDelegate.id;
     const targetEmail = allottingDelegate.email || "";
     const targetName = allottingDelegate.fullName || allottingDelegate.name || targetId;
@@ -998,10 +1006,10 @@ export default function SuperAdminPage() {
       return;
     }
 
-    // 1. Optimistic update
+    // 1. Optimistic update (strictly match by unique DB id so colliding regIds never cross-update)
     setRegistrations((prev) =>
       prev.map((d) =>
-        d.regId === targetId || d.id === targetId
+        (dbId ? d.id === dbId : d.regId === targetId && (!targetEmail || (d.email || "").toLowerCase() === targetEmail.toLowerCase()))
           ? { ...d, allocatedCommittee: chosenComm, allocatedCountry: chosenCountry, status: "ALLOTTED" }
           : d
       )
@@ -1015,6 +1023,7 @@ export default function SuperAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "ADMIN_ALLOT_COMMITTEE",
+          id: dbId || undefined,
           regId: targetId,
           email: targetEmail,
           fullName: targetName,
@@ -3205,7 +3214,7 @@ export default function SuperAdminPage() {
                                       </span>
                                       <button
                                         type="button"
-                                        onClick={() => handleClearAllocation(d.regId || d.id, d.fullName || d.name, d.email)}
+                                        onClick={() => handleClearAllocation(d.regId || d.id, d.fullName || d.name, d.email, d.id)}
                                         title="Clear Allocation"
                                         className="text-zinc-600 hover:text-red-400 p-0.5 rounded cursor-pointer transition-colors"
                                       >
@@ -4086,7 +4095,7 @@ export default function SuperAdminPage() {
                                         <span className="font-mono text-xs font-bold text-white">{d.allocatedCommittee}</span>
                                         <button
                                           type="button"
-                                          onClick={() => handleClearAllocation(d.regId || d.id, d.fullName || d.name, d.email)}
+                                          onClick={() => handleClearAllocation(d.regId || d.id, d.fullName || d.name, d.email, d.id)}
                                           title="Clear Allocation"
                                           className="text-zinc-600 hover:text-red-400 p-0.5 rounded cursor-pointer transition-colors"
                                         >
@@ -7942,7 +7951,8 @@ export default function SuperAdminPage() {
                         comm,
                         port,
                         viewingDossier.email || "",
-                        viewingDossier.fullName || viewingDossier.name || ""
+                        viewingDossier.fullName || viewingDossier.name || "",
+                        viewingDossier.id || ""
                       );
                       setViewingDossier((prev) =>
                         prev ? { ...prev, allocatedCommittee: comm, allocatedCountry: port } : null
@@ -8594,7 +8604,7 @@ export default function SuperAdminPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => handleClearAllocation(allottingDelegate.regId || allottingDelegate.id, allottingDelegate.fullName || allottingDelegate.name, allottingDelegate.email)}
+                    onClick={() => handleClearAllocation(allottingDelegate.regId || allottingDelegate.id, allottingDelegate.fullName || allottingDelegate.name, allottingDelegate.email, allottingDelegate.id)}
                     className="h-9 px-3 text-xs border-red-500/30 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5 mr-1" />

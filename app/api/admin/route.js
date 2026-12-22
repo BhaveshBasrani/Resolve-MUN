@@ -968,6 +968,19 @@ export async function POST(request) {
       }
 
       let generatedId = body.regId || body.delegateId || body.id || `RM-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (supabase && !body.regId && !body.delegateId && !body.id) {
+        try {
+          for (let attempt = 0; attempt < 8; attempt++) {
+            const { data: clash } = await supabase
+              .from('delegate_applications')
+              .select('id')
+              .eq('reg_id', generatedId)
+              .limit(1);
+            if (!clash || clash.length === 0) break;
+            generatedId = `RM-${Math.floor(1000 + Math.random() * 9000)}`;
+          }
+        } catch (_) {}
+      }
       const cleanEmail = (body.email || '').trim().toLowerCase();
       const delegateName = (body.fullName || body.name || 'Delegate').trim();
       const phone = (body.phone ? String(body.phone) : '').trim();
@@ -2513,11 +2526,14 @@ export async function POST(request) {
 
     // 4. GOD-MODE: ADMIN_ALLOT_COMMITTEE
     if (action === 'ADMIN_ALLOT_COMMITTEE' || action === 'ADMIN_CONFIRM_ALLOTMENT') {
-      const targetId = (body.regId || body.delegateId || body.id || '').trim();
+      const uuidRx = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const rawBodyId = String(body.id || '').trim();
+      const targetId = (body.regId || body.delegateId || rawBodyId || '').trim();
+      const uuidId = uuidRx.test(rawBodyId) ? rawBodyId : (uuidRx.test(targetId) ? targetId : '');
       const targetEmail = (body.email || '').trim().toLowerCase();
 
       // In-memory update
-      const memoryKey = targetId || targetEmail;
+      const memoryKey = uuidId || targetId || targetEmail;
       if (memoryKey) {
         const existing = memoryUpdatedDelegates.get(memoryKey) || {};
         memoryUpdatedDelegates.set(memoryKey, {
@@ -2530,7 +2546,6 @@ export async function POST(request) {
 
       if (supabase) {
         try {
-          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
           const allotPatch = {
             allocated_committee: body.committee,
             allocated_country: body.country,
@@ -2539,10 +2554,10 @@ export async function POST(request) {
           };
 
           let q = supabase.from('delegate_applications').update(allotPatch);
-          if (isUuid) {
-            q = q.eq('id', targetId);
+          if (uuidId) {
+            q = q.eq('id', uuidId);
           } else if (targetId && targetEmail) {
-            q = q.or(`reg_id.eq.${targetId},email.ilike.${targetEmail}`);
+            q = q.eq('reg_id', targetId).ilike('email', targetEmail);
           } else if (targetId) {
             q = q.eq('reg_id', targetId);
           } else if (targetEmail) {
@@ -2643,11 +2658,14 @@ export async function POST(request) {
 
     // 4b. GOD-MODE: ADMIN_CLEAR_ALLOCATION / ADMIN_DEALLOCATE_DELEGATE
     if (action === 'ADMIN_CLEAR_ALLOCATION' || action === 'ADMIN_DEALLOCATE_DELEGATE') {
-      const targetId = (body.regId || body.delegateId || body.id || '').trim();
+      const uuidRx = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const rawBodyId = String(body.id || '').trim();
+      const targetId = (body.regId || body.delegateId || rawBodyId || '').trim();
+      const uuidId = uuidRx.test(rawBodyId) ? rawBodyId : (uuidRx.test(targetId) ? targetId : '');
       const targetEmail = (body.email || '').trim().toLowerCase();
 
       // In-memory update
-      const memoryKey = targetId || targetEmail;
+      const memoryKey = uuidId || targetId || targetEmail;
       if (memoryKey) {
         const existing = memoryUpdatedDelegates.get(memoryKey) || {};
         memoryUpdatedDelegates.set(memoryKey, {
@@ -2660,7 +2678,6 @@ export async function POST(request) {
 
       if (supabase) {
         try {
-          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
           const delegatesClear = {
             allocated_committee: null,
             allocated_country: null,
@@ -2674,12 +2691,12 @@ export async function POST(request) {
           let q1 = supabase.from('delegates').update(delegatesClear);
           let q2 = supabase.from('delegate_applications').update(legacyClear);
 
-          if (isUuid) {
-            q1 = q1.eq('id', targetId);
-            q2 = q2.eq('id', targetId);
+          if (uuidId) {
+            q1 = q1.eq('id', uuidId);
+            q2 = q2.eq('id', uuidId);
           } else if (targetId && targetEmail) {
-            q1 = q1.or(`delegate_id.eq.${targetId},email.ilike.${targetEmail}`);
-            q2 = q2.or(`reg_id.eq.${targetId},email.ilike.${targetEmail}`);
+            q1 = q1.eq('delegate_id', targetId).ilike('email', targetEmail);
+            q2 = q2.eq('reg_id', targetId).ilike('email', targetEmail);
           } else if (targetId) {
             q1 = q1.eq('delegate_id', targetId);
             q2 = q2.eq('reg_id', targetId);
