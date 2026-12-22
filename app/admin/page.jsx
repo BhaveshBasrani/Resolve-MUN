@@ -1729,17 +1729,21 @@ export default function SuperAdminPage() {
       if (up.includes("UNCSW")) return "UNCSW";
       if (up.includes("UNHRC")) return "UNHRC";
       if (up.includes("DISEC")) return "DISEC";
-      if (up === "IP" || up.includes("INTERNATIONAL PRESS")) return "IP";
+      if (up === "IP" || up.includes("INTERNATIONAL PRESS")) return "";
       if (up === "IFI" || up.includes("INDIAN FILM")) return "IFI";
-      return s;
+      return "";
     };
 
     const map = new Map();
     const baseComms = ["UNCSW", "UNHRC", "DISEC", "Lok Sabha", "Marvel", "IFI"];
-    baseComms.forEach((c) => map.set(c, { committee: c, pref1: 0, pref2: 0, pref3: 0, total: 0 }));
+    baseComms.forEach((c) => map.set(c, { committee: c, pref1: 0, pref2: 0, pref3: 0, total: 0, allotted: 0 }));
 
     registrations.forEach((d) => {
       if (isLumenDelegate(d)) return;
+      const allocComm = normalizeComm(d.allocatedCommittee);
+      if (allocComm && map.has(allocComm)) {
+        map.get(allocComm).allotted += 1;
+      }
       const p1 = normalizeComm(d.pref1_committee);
       const p2 = normalizeComm(d.pref2_committee);
       const p3 = normalizeComm(d.pref3_committee);
@@ -1820,9 +1824,11 @@ export default function SuperAdminPage() {
         (d.regId || "").toLowerCase().includes(q) ||
         (d.institution || "").toLowerCase().includes(q);
 
+      const allocUp = String(d.allocatedCommittee || "").trim().toUpperCase();
       const matchComm =
         committeeFilter === "ALL" ||
-        (d.allocatedCommittee || "").toUpperCase() === committeeFilter.toUpperCase();
+        (committeeFilter === "UNALLOCATED" && !allocUp) ||
+        allocUp === committeeFilter.toUpperCase();
 
       const prefTarget = prefCommitteeFilter.toUpperCase();
       const p1 = String(d.pref1_committee || "").trim().toUpperCase();
@@ -2740,58 +2746,56 @@ export default function SuperAdminPage() {
                 {committeePreferenceStats.length > 0 && (
                   <div className="pt-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                      <span className="font-mono uppercase tracking-wider text-zinc-500">
-                        Committee Demand · Most Popular:{" "}
-                        <strong className="text-white">
-                          {committeePreferenceStats[0]?.committee}
-                        </strong>{" "}
-                        ({committeePreferenceStats[0]?.pref1 || 0} first choices · {committeePreferenceStats[0]?.total || 0} total)
-                      </span>
-                      {prefCommitteeFilter !== "ALL" && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono uppercase tracking-wider text-zinc-400">
+                          Quick Committee View · Click any committee to view{" "}
+                          <strong className="text-white">Allotted Delegates</strong>
+                        </span>
+                      </div>
+                      {(committeeFilter !== "ALL" || prefCommitteeFilter !== "ALL") && (
                         <button
                           type="button"
                           onClick={() => {
+                            setCommitteeFilter("ALL");
                             setPrefCommitteeFilter("ALL");
                             setPrefRankFilter("ANY");
                           }}
                           className="text-[11px] font-mono text-zinc-400 hover:text-white underline cursor-pointer"
                         >
-                          Clear preference filter
+                          Clear committee filter
                         </button>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                      {committeePreferenceStats.slice(0, 7).map((stat, idx) => {
-                        const isSelected = prefCommitteeFilter.toUpperCase() === stat.committee.toUpperCase();
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                      {committeePreferenceStats.slice(0, 6).map((stat) => {
+                        const isSelected = committeeFilter.toUpperCase() === stat.committee.toUpperCase();
                         return (
                           <button
                             key={stat.committee}
                             type="button"
                             onClick={() => {
                               if (isSelected) {
+                                setCommitteeFilter("ALL");
+                              } else {
+                                setCommitteeFilter(stat.committee);
                                 setPrefCommitteeFilter("ALL");
                                 setPrefRankFilter("ANY");
-                              } else {
-                                setPrefCommitteeFilter(stat.committee);
                               }
                             }}
                             className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer ${
                               isSelected
                                 ? "border-white bg-white/10"
-                                : idx === 0 && stat.pref1 > 0
-                                ? "border-emerald-500/35 bg-emerald-500/[0.06] hover:border-emerald-400/60"
                                 : "border-[#1f1f24] bg-[#08080a] hover:border-zinc-600"
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-xs font-semibold text-white truncate">{stat.committee}</span>
-                              <span className={`text-[10px] font-mono ${idx === 0 && stat.pref1 > 0 ? "text-emerald-400 font-bold" : "text-zinc-500"}`}>
-                                #{idx + 1}
+                              <span className={`text-[10px] font-mono ${isSelected ? "text-emerald-400 font-bold" : "text-emerald-400/80"}`}>
+                                {stat.allotted || 0} allotted
                               </span>
                             </div>
                             <div className="mt-1 flex items-baseline gap-1.5 font-mono">
-                              <span className="text-sm font-bold text-white">{stat.pref1}</span>
-                              <span className="text-[10px] text-zinc-400">1st · {stat.total} any</span>
+                              <span className="text-[11px] text-zinc-400">{stat.pref1} 1st · {stat.total} prefs</span>
                             </div>
                           </button>
                         );
@@ -2815,10 +2819,18 @@ export default function SuperAdminPage() {
 
                   <select
                     value={committeeFilter}
-                    onChange={(e) => setCommitteeFilter(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCommitteeFilter(val);
+                      if (val !== "ALL") {
+                        setPrefCommitteeFilter("ALL");
+                        setPrefRankFilter("ANY");
+                      }
+                    }}
                     className="h-8 px-2.5 rounded-lg border border-white/10 bg-zinc-900/60 text-xs text-white focus:outline-none"
                   >
                     <option value="ALL">Allotted: All</option>
+                    <option value="UNALLOCATED">Allotted: Unallocated Only</option>
                     {COMMITTEES.map((c) => (
                       <option key={c} value={c}>Allotted: {c}</option>
                     ))}
@@ -2827,7 +2839,13 @@ export default function SuperAdminPage() {
                   <div className="flex items-center gap-1.5">
                     <select
                       value={prefCommitteeFilter}
-                      onChange={(e) => setPrefCommitteeFilter(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPrefCommitteeFilter(val);
+                        if (val !== "ALL") {
+                          setCommitteeFilter("ALL");
+                        }
+                      }}
                       className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-white/10 bg-zinc-900/60 text-xs text-white focus:outline-none"
                     >
                       <option value="ALL">Preference: All</option>
@@ -2858,10 +2876,8 @@ export default function SuperAdminPage() {
                     className="h-8 px-2.5 rounded-md border border-[#262626] bg-black text-xs text-white focus:outline-none"
                   >
                     <option value="ALL">All Delegates</option>
-                    <option value="ORGANIC">Organic Delegates Only (No Referral / Non-Lumen)</option>
-                    <option value="RESOLVE_DIRECT">Resolve Direct Only (Excl. Lumen)</option>
-                    <option value="REFERRED">Referred Delegates Only (Sec / OC / RES)</option>
-                    <option value="LUMEN">Lumen Delegates Only</option>
+                    <option value="ORGANIC">Organic Delegates Only</option>
+                    <option value="REFERRED">Referred Delegates Only</option>
                     <option value="VERIFIED">Verified Only</option>
                     <option value="PENDING">Pending Only</option>
                     <option value="BUS">Bus Transport Opted Only</option>
@@ -2943,7 +2959,10 @@ export default function SuperAdminPage() {
                         <th className="px-3 py-3 text-right sticky right-0 z-10 bg-[#050505] border-l border-[#141414]">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#141414] font-sans">
+                    <tbody
+                      key={`${committeeFilter}|${prefCommitteeFilter}|${prefRankFilter}|${paymentFilter}|${delegateSortBy}`}
+                      className="divide-y divide-[#141414] font-sans"
+                    >
                       {filteredDelegates.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="py-10 text-center text-zinc-500 text-xs">
@@ -3002,7 +3021,7 @@ export default function SuperAdminPage() {
                               })
                             : filteredDelegates;
 
-                          return sortedForRender.map((d) => {
+                          return sortedForRender.map((d, rowIdx) => {
                             const regTs = extractPaymentTs(d.paymentUTR, d.createdAt || d.timestamp);
                             const win = getWindowMeta(regTs);
                             const showWindowHeader = isDateSorted && win.key !== lastWindowKey;
@@ -3049,7 +3068,7 @@ export default function SuperAdminPage() {
                               : Math.max(0, baseFeeNum - refDiscount);
 
                             return (
-                              <React.Fragment key={d.regId}>
+                              <React.Fragment key={`${d.id || d.regId}-${rowIdx}`}>
                                 {showWindowHeader && (
                                   <tr
                                     className={
@@ -3989,7 +4008,10 @@ export default function SuperAdminPage() {
                             <th className="px-3 py-3 text-right sticky right-0 z-10 bg-[#050505] border-l border-[#141414]">Actions</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#141414] font-sans">
+                        <tbody
+                      key={`${committeeFilter}|${prefCommitteeFilter}|${prefRankFilter}|${paymentFilter}|${delegateSortBy}`}
+                      className="divide-y divide-[#141414] font-sans"
+                    >
                           {lumenList.length === 0 ? (
                             <tr>
                               <td colSpan={7} className="py-10 text-center text-zinc-500 text-xs">

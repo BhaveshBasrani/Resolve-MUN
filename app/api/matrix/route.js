@@ -140,9 +140,37 @@ function buildPortfolioKeys(raw) {
   return keys;
 }
 
+async function fetchSheetRedCutoff(tab) {
+  try {
+    const htmlUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/htmlview/sheet?headers=false&gid=${tab.gid}`;
+    const res = await fetch(htmlUrl, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const redClasses = new Set();
+    for (const m of html.matchAll(/\.(s\d+)\{([^}]+)\}/g)) {
+      const bg = (m[2].match(/background-color:\s*([^;]+)/i)?.[1] || '').trim().toLowerCase();
+      if (/^#(ff0000|f00|e06666|ea9999|f4cccc|cc0000|dd7e6b|e00|ff3333|ff1111)/i.test(bg)) {
+        redClasses.add(m[1]);
+      }
+    }
+    if (redClasses.size === 0) return null;
+    // Find the first cell text that carries a red background class
+    for (const m of html.matchAll(/<td class="(s\d+)"[^>]*>([^<]*)<\/td>/g)) {
+      if (redClasses.has(m[1])) {
+        const txt = m[2].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
+        if (txt) return canonicalizePortfolio(txt);
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
 async function fetchSheetTab(tab) {
   const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${tab.gid}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const [res, redCutoffKey] = await Promise.all([
+    fetch(url, { cache: 'no-store' }),
+    fetchSheetRedCutoff(tab),
+  ]);
   if (!res.ok) return [];
   const csv = await res.text();
   const rows = parseCsvRows(csv);
@@ -154,13 +182,12 @@ async function fetchSheetTab(tab) {
     const rawCell = (cols[0] || '').trim();
     if (!rawCell) continue;
 
-    // Handle multi-line pasted cells (e.g. IFI rows 88-129 pasted into one cell with trailing ",\")
+    // Handle multi-line pasted cells cleanly
     const subLines = rawCell
       .split(/\r?\n/)
       .map((s) => s.replace(/[,\\]+$/g, '').replace(/^["']+|["']+$/g, '').trim())
       .filter(Boolean);
 
-    // Only mark sheetTaken if column B explicitly says taken/allocated/allotted/yes
     const colB = (cols[1] || '').trim().toLowerCase();
     const explicitSheetTaken =
       subLines.length === 1 &&
@@ -189,6 +216,18 @@ async function fetchSheetTab(tab) {
       });
     }
   }
+
+  // Apply "red and below are unallocated" rule from the sheet:
+  // If a red divider row exists on this tab, every row strictly ABOVE it is taken.
+  if (redCutoffKey) {
+    const cutoffIdx = items.findIndex((it) => canonicalizePortfolio(it.name) === redCutoffKey);
+    if (cutoffIdx > 0) {
+      for (let idx = 0; idx < cutoffIdx; idx++) {
+        items[idx].sheetTaken = true;
+      }
+    }
+  }
+
   return items;
 }
 
