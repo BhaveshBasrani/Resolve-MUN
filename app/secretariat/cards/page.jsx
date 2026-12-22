@@ -58,12 +58,12 @@ function CardBand({ toneColor, tall }) {
       aria-hidden="true"
       className="absolute inset-x-0 top-0 block"
       style={{
-        height: tall ? "4.3em" : "2.15em",
+        height: tall ? "5.2em" : "2.5em",
         color: toneColor,
-        background: `repeating-linear-gradient(135deg, transparent 0 0.45em, rgba(255,255,255,0.10) 0.45em 0.56em), linear-gradient(180deg, color-mix(in oklab, ${toneColor} 80%, white), ${toneColor} 72%, color-mix(in oklab, ${toneColor} 86%, black))`,
+        background: `repeating-linear-gradient(135deg, transparent 0 0.42em, rgba(255,255,255,0.12) 0.42em 0.54em), linear-gradient(180deg, color-mix(in oklab, ${toneColor} 78%, white), ${toneColor} 68%, color-mix(in oklab, ${toneColor} 82%, black))`,
       }}
     >
-      <span className="absolute inset-x-0 bottom-0 h-px bg-black/20" />
+      <span className="absolute inset-x-0 bottom-0 h-[1px] bg-white/25" />
     </span>
   );
 }
@@ -75,12 +75,12 @@ function CardHole({ visible }) {
       aria-hidden="true"
       className="absolute left-1/2 block -translate-x-1/2 rounded-full"
       style={{
-        top: "0.72em",
+        top: "0.75em",
         height: "0.56em",
-        width: "2.7em",
+        width: "2.8em",
         backgroundColor: "#000000",
         boxShadow:
-          "inset 0 0.09em 0.2em rgba(0,0,0,0.65), 0 0.05em 0 rgba(255,255,255,0.3)",
+          "inset 0 0.09em 0.2em rgba(0,0,0,0.7), 0 0.05em 0 rgba(255,255,255,0.32)",
       }}
     />
   );
@@ -98,25 +98,30 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
     qrTargetUrl
   )}&ecLevel=M&margin=0&dark=ffffff&light=00000000`;
 
-  // Exact 3.65in × 5.45in physical dimensions when printing (1em ≈ 0.2433in at 15em width)
+  // Exact 3.65in × 5.45in physical dimensions in print (15em × 22.4em), and exact 1:1 cqi scaling on screen
   const cardStyle = printExact
     ? {
         width: "3.65in",
         height: "5.45in",
-        fontSize: "0.2433in",
+        fontSize: "0.24333in",
         backgroundColor: "#0b0b0f",
       }
     : {
         width: "100%",
         aspectRatio: "3.65 / 5.45",
-        fontSize: "15.5px",
+        fontSize: "6.6667cqi",
         backgroundColor: "#0b0b0f",
       };
+
+  const isHighCommand = /founder|secretary general|director general|chargé|advisor|chief/i.test(
+    String(item.role || "")
+  );
+  const accessLevel = isHighCommand ? "ALL ACCESS · EXEC" : "SECRETARIAT";
 
   if (face === "back") {
     return (
       <div
-        className="id-card-frame relative overflow-hidden border border-[#27272c] bg-[#0b0b0f] text-white select-none"
+        className="id-card-frame relative flex flex-col overflow-hidden border border-[#27272c] bg-[#0b0b0f] text-white select-none"
         style={{
           ...cardStyle,
           borderRadius: printExact ? "0in" : "0.85em",
@@ -125,47 +130,96 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
         <CardBand toneColor={toneColor} />
         <CardHole visible={showHole} />
 
-        <div className="absolute inset-x-[0.85em] top-[2.7em]">
-          <div className="truncate text-[0.98em] font-semibold leading-tight text-white">
-            {item.name}
-          </div>
-          <div className="truncate text-[0.74em] leading-snug text-zinc-400 mt-[0.12em]">
-            {item.role}
-          </div>
-        </div>
+        {/* Subtle watermark emblem */}
+        <img
+          src="/images/Logo.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[-1.4em] top-[4.5em] w-[8.5em] h-[8.5em] object-contain opacity-[0.045]"
+        />
 
-        {item.bio && (
-          <div className="absolute inset-x-[0.85em] top-[5.25em]">
-            <p className="m-0 text-[0.73em] leading-[1.48] text-zinc-200 line-clamp-6">
-              {item.bio}
+        <div className="relative z-10 flex flex-1 flex-col px-[0.95em] pt-[3.15em] pb-[0.9em]">
+          {/* Header identity */}
+          <div className="flex items-start justify-between gap-[0.6em] pb-[0.75em] border-b border-white/10">
+            <div className="min-w-0">
+              <div className="text-[1.08em] font-bold leading-tight tracking-tight text-white">
+                {item.name}
+              </div>
+              <div
+                className="text-[0.74em] font-semibold leading-snug mt-[0.16em]"
+                style={{ color: toneColor }}
+              >
+                {item.role}
+              </div>
+            </div>
+            <img
+              src="/images/Logo.png"
+              alt="Resolve MUN"
+              className="w-[2.05em] h-[2.05em] shrink-0 object-contain opacity-90"
+            />
+          </div>
+
+          {/* Bio panel */}
+          <div className="mt-[0.85em] rounded-[0.55em] border border-white/[0.08] bg-white/[0.025] p-[0.75em]">
+            <span className="block font-mono text-[0.46em] uppercase tracking-[0.2em] text-zinc-500 mb-[0.35em]">
+              Profile
+            </span>
+            <p className="m-0 text-[0.71em] leading-[1.52] text-zinc-200 line-clamp-6">
+              {item.bio || `${item.role} at Resolve MUN 2.0, Hyderabad.`}
             </p>
           </div>
-        )}
 
-        <div className="absolute bottom-[0.85em] left-[0.85em] right-[4.7em]">
-          <span className="block font-mono text-[0.52em] uppercase tracking-[0.14em] text-zinc-500">
-            Scan to Register
-          </span>
-          {item.referralCode ? (
-            <span className="mt-[0.2em] block truncate font-mono text-[0.68em] font-bold tracking-wider text-white">
-              {item.referralCode}
-            </span>
-          ) : (
-            <span className="mt-[0.2em] block truncate font-mono text-[0.58em] tracking-wider text-zinc-300">
-              resolvemun.in
-            </span>
-          )}
-          <span className="mt-[0.3em] block font-mono text-[0.46em] uppercase tracking-[0.14em] text-zinc-500">
-            26–27 Dec 2026 · Hyderabad
-          </span>
-        </div>
+          {/* Venue & Official Notice */}
+          <div className="mt-[0.75em] grid grid-cols-2 gap-[0.55em] text-[0.58em] font-mono">
+            <div className="rounded-[0.55em] border border-white/[0.08] bg-black/40 px-[0.7em] py-[0.55em]">
+              <span className="block text-[0.76em] uppercase tracking-[0.16em] text-zinc-500">
+                Venue
+              </span>
+              <span className="mt-[0.2em] block text-zinc-200 font-semibold leading-tight">
+                Northfield Int&apos;l School
+              </span>
+            </div>
+            <div className="rounded-[0.55em] border border-white/[0.08] bg-black/40 px-[0.7em] py-[0.55em]">
+              <span className="block text-[0.76em] uppercase tracking-[0.16em] text-zinc-500">
+                Dates
+              </span>
+              <span className="mt-[0.2em] block text-zinc-200 font-semibold leading-tight">
+                26–27 Dec 2026
+              </span>
+            </div>
+          </div>
 
-        <div className="absolute bottom-[0.82em] right-[0.82em] size-[3.45em]">
-          <img
-            src={qrImageSrc}
-            alt={`QR for ${item.name}`}
-            className="block w-full h-full object-contain"
-          />
+          {/* Bottom QR + Referral */}
+          <div className="mt-auto pt-[0.85em] border-t border-dashed border-[#27272c] flex items-end justify-between gap-[0.75em]">
+            <div className="min-w-0">
+              <span className="block font-mono text-[0.5em] uppercase tracking-[0.18em] text-zinc-500">
+                Scan to Register
+              </span>
+              {item.referralCode ? (
+                <span className="mt-[0.22em] block truncate font-mono text-[0.78em] font-bold tracking-wider text-white">
+                  {item.referralCode}
+                </span>
+              ) : (
+                <span className="mt-[0.22em] block truncate font-mono text-[0.72em] font-semibold tracking-wider text-zinc-200">
+                  resolvemun.in
+                </span>
+              )}
+              <span className="mt-[0.35em] block font-mono text-[0.46em] uppercase tracking-[0.14em] text-zinc-500">
+                ID · {digits}
+              </span>
+              <span className="mt-[0.15em] block font-mono text-[0.44em] uppercase tracking-[0.14em] text-zinc-600">
+                Official Property · Resolve MUN
+              </span>
+            </div>
+
+            <div className="shrink-0 size-[4.1em] rounded-[0.45em] border border-white/15 bg-black/70 p-[0.28em]">
+              <img
+                src={qrImageSrc}
+                alt={`QR for ${item.name}`}
+                className="block w-full h-full object-contain"
+              />
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -173,7 +227,7 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
 
   return (
     <div
-      className="id-card-frame relative flex flex-col items-center overflow-hidden border border-[#27272c] bg-[#0b0b0f] px-[0.8em] pb-[0.75em] text-white select-none"
+      className="id-card-frame relative flex flex-col items-center overflow-hidden border border-[#27272c] bg-[#0b0b0f] px-[0.9em] pb-[0.8em] text-white select-none"
       style={{
         ...cardStyle,
         borderRadius: printExact ? "0in" : "0.85em",
@@ -182,9 +236,29 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
       <CardBand toneColor={toneColor} tall />
       <CardHole visible={showHole} />
 
+      {/* Top subtle corner conference stamp on the colored band */}
+      <div className="pointer-events-none absolute inset-x-[0.85em] top-[0.68em] z-10 flex items-center justify-between">
+        <span className="font-mono text-[0.48em] font-bold uppercase tracking-[0.18em] text-black/75">
+          RM 2.0
+        </span>
+        <span className="font-mono text-[0.48em] font-bold uppercase tracking-[0.18em] text-black/75">
+          2026
+        </span>
+      </div>
+
+      {/* Subtle ambient glow behind portrait */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[6.2em] -translate-x-1/2 w-[10em] h-[6em] rounded-full opacity-[0.12] blur-[1.4em]"
+        style={{ backgroundColor: toneColor }}
+      />
+
+      {/* Portrait */}
       <div
-        className="relative mt-[2.05em] block size-[5.3em] shrink-0 rounded-full bg-[#0b0b0f] p-[0.2em]"
-        style={{ boxShadow: "0 0.15em 0.5em rgba(0,0,0,0.6)" }}
+        className="relative z-10 mt-[2.05em] block size-[6.35em] shrink-0 rounded-full bg-[#0b0b0f] p-[0.24em]"
+        style={{
+          boxShadow: `0 0.25em 0.9em rgba(0,0,0,0.75), 0 0 0 0.08em ${toneColor}`,
+        }}
       >
         <div className="relative block w-full h-full overflow-hidden rounded-full bg-zinc-900">
           <Silhouette />
@@ -199,26 +273,76 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
         </div>
       </div>
 
-      <div className="mt-[0.6em] w-full truncate text-center text-[1.06em] font-semibold leading-tight tracking-tight text-white">
-        {item.name}
-      </div>
-      <div className="mt-[0.18em] w-full truncate text-center text-[0.78em] leading-snug text-zinc-400">
-        {item.role}
-      </div>
-      <div className="mt-[0.48em] w-full truncate text-center text-[0.58em] font-medium uppercase tracking-[0.18em] text-zinc-500">
-        {item.team || "Resolve MUN 2.0"}
+      {/* Name, Role & Official Credential Badge */}
+      <div className="relative z-10 mt-[0.72em] w-full text-center px-[0.2em]">
+        <div className="text-[1.18em] font-bold leading-[1.12] tracking-tight text-white line-clamp-2">
+          {item.name}
+        </div>
+        <div
+          className="mt-[0.25em] truncate text-[0.82em] font-semibold leading-snug"
+          style={{ color: toneColor }}
+        >
+          {item.role}
+        </div>
+        <div className="mt-[0.52em] inline-flex items-center gap-[0.38em] rounded-full border border-white/15 bg-white/[0.04] px-[0.75em] py-[0.22em]">
+          <span
+            className="h-[0.38em] w-[0.38em] rounded-full shrink-0"
+            style={{ backgroundColor: toneColor }}
+          />
+          <span className="font-mono text-[0.5em] font-semibold uppercase tracking-[0.2em] text-zinc-200">
+            {accessLevel}
+          </span>
+        </div>
       </div>
 
-      <div className="mt-auto w-full border-t border-dashed border-[#27272c] pt-[0.55em]">
+      {/* Architectural Conference Spec Block (fills the mid-card cleanly) */}
+      <div className="relative z-10 mt-[0.85em] w-full rounded-[0.6em] border border-white/[0.1] bg-white/[0.025] overflow-hidden">
+        <div className="flex items-center justify-between px-[0.75em] py-[0.42em] border-b border-white/[0.08] bg-white/[0.03]">
+          <div className="flex items-center gap-[0.4em]">
+            <img
+              src="/images/Logo.png"
+              alt=""
+              className="w-[1.05em] h-[1.05em] object-contain"
+            />
+            <span className="font-mono text-[0.52em] font-bold uppercase tracking-[0.18em] text-white">
+              Resolve MUN 2.0
+            </span>
+          </div>
+          <span className="font-mono text-[0.46em] uppercase tracking-[0.14em] text-zinc-400">
+            Hyderabad
+          </span>
+        </div>
+        <div className="grid grid-cols-2 divide-x divide-white/[0.08] text-left">
+          <div className="px-[0.7em] py-[0.46em]">
+            <span className="block font-mono text-[0.42em] uppercase tracking-[0.16em] text-zinc-500">
+              Dates
+            </span>
+            <span className="mt-[0.12em] block text-[0.58em] font-semibold text-zinc-100">
+              26–27 Dec 2026
+            </span>
+          </div>
+          <div className="px-[0.7em] py-[0.46em]">
+            <span className="block font-mono text-[0.42em] uppercase tracking-[0.16em] text-zinc-500">
+              Venue
+            </span>
+            <span className="mt-[0.12em] block truncate text-[0.58em] font-semibold text-zinc-100">
+              Northfield Int&apos;l
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Barcode & Serial */}
+      <div className="relative z-10 mt-auto w-full border-t border-dashed border-[#27272c] pt-[0.58em]">
         <svg
           aria-hidden="true"
           viewBox={`0 0 ${bars.width} 20`}
           preserveAspectRatio="none"
-          className="block h-[1.55em] w-full text-white/85"
+          className="block h-[1.55em] w-full text-white/90"
         >
           <path d={bars.d} fill="currentColor" />
         </svg>
-        <div className="mt-[0.28em] text-center font-mono text-[0.52em] tracking-[0.32em] text-zinc-500">
+        <div className="mt-[0.26em] text-center font-mono text-[0.52em] tracking-[0.34em] text-zinc-400">
           {digits}
         </div>
       </div>
@@ -613,12 +737,14 @@ export default function SecretariatIdCardsPage() {
                   <div className="absolute top-3 right-3 z-20 h-6 w-6 rounded-full flex items-center justify-center border border-white/30 bg-black/80">
                     {checked && <Check className="h-3.5 w-3.5 text-emerald-400" />}
                   </div>
-                  <SecretariatIdCard
-                    item={m}
-                    face={previewFace}
-                    showHole={showHole}
-                    printExact={false}
-                  />
+                  <div className="w-full" style={{ containerType: "inline-size" }}>
+                    <SecretariatIdCard
+                      item={m}
+                      face={previewFace}
+                      showHole={showHole}
+                      printExact={false}
+                    />
+                  </div>
                 </div>
                 <div className="flex items-center justify-between px-1 text-[11px] font-mono text-zinc-400">
                   <span className="truncate">{m.name}</span>
