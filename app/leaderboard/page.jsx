@@ -17,7 +17,6 @@ const LOCAL_AVATAR_BY_FIRSTNAME = {
   abhignya: "/images/secretariat/gadhiraju-abhignya-director-general.jpg",
   saanvi: "/images/secretariat/saanvichoudhury-chargedaffairs.jpg",
   abhik: "/images/secretariat/abhik-kumar-chief-advisor.jpg",
-  aarav: "/images/secretariat/aarav-tiwari-special-advisor.jpg",
   nipun: "/images/secretariat/m-nipun-reddy-cheifofoperationa.png",
   methuku: "/images/secretariat/m-nipun-reddy-cheifofoperationa.png",
   likith: "/images/secretariat/sri-venkata-naga-likith-medisetti-conference-lead.jpg",

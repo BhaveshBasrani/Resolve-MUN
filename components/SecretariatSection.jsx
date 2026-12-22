@@ -113,16 +113,6 @@ export const BASE_MEMBERS = [
     tone: 2,
   },
   {
-    id: "special-advisor-aarav",
-    name: "Aarav Tiwari",
-    role: "Special Advisor",
-    team: "Resolve MUN 2.0",
-    image: "/images/secretariat/aarav-tiwari-special-advisor.jpg",
-    bio: "Counseling the Secretariat on committee dynamics, debate rigor, and high-level strategy.",
-    tags: ["Advisory", "Diplomacy"],
-    tone: 3,
-  },
-  {
     id: "coo-nipun",
     name: "M. Nipun Reddy",
     email: "nipunreddy56@gmail.com",
