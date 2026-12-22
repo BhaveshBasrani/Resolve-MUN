@@ -273,47 +273,31 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
         </div>
       </div>
 
-      {/* Name, Role & Official Credential Badge */}
-      <div className="relative z-10 mt-[0.72em] w-full text-center px-[0.2em]">
-        <div className="text-[1.18em] font-bold leading-[1.12] tracking-tight text-white line-clamp-2">
+      {/* Name & Big Role */}
+      <div className="relative z-10 mt-[0.75em] w-full text-center px-[0.2em]">
+        <div className="text-[1.22em] font-bold leading-[1.1] tracking-tight text-white line-clamp-2">
           {item.name}
         </div>
         <div
-          className="mt-[0.25em] truncate text-[0.82em] font-semibold leading-snug"
-          style={{ color: toneColor }}
+          className="mt-[0.38em] text-[1.28em] font-extrabold uppercase tracking-[0.04em] leading-[1.08] line-clamp-2"
+          style={{ color: toneColor, fontFamily: "'Oswald', sans-serif" }}
         >
           {item.role}
         </div>
-        <div className="mt-[0.52em] inline-flex items-center gap-[0.38em] rounded-full border border-white/15 bg-white/[0.04] px-[0.75em] py-[0.22em]">
-          <span
-            className="h-[0.38em] w-[0.38em] rounded-full shrink-0"
-            style={{ backgroundColor: toneColor }}
-          />
-          <span className="font-mono text-[0.5em] font-semibold uppercase tracking-[0.2em] text-zinc-200">
-            {accessLevel}
-          </span>
-        </div>
       </div>
 
-      {/* Architectural Conference Spec Block (fills the mid-card cleanly) */}
-      <div className="relative z-10 mt-[0.85em] w-full rounded-[0.6em] border border-white/[0.1] bg-white/[0.025] overflow-hidden">
-        <div className="flex items-center justify-between px-[0.75em] py-[0.42em] border-b border-white/[0.08] bg-white/[0.03]">
-          <div className="flex items-center gap-[0.4em]">
-            <img
-              src="/images/Logo.png"
-              alt=""
-              className="w-[1.05em] h-[1.05em] object-contain"
-            />
-            <span className="font-mono text-[0.52em] font-bold uppercase tracking-[0.18em] text-white">
-              Resolve MUN 2.0
-            </span>
-          </div>
+      {/* Architectural Conference Spec Block */}
+      <div className="relative z-10 mt-[0.95em] mb-[0.65em] w-full rounded-[0.6em] border border-white/[0.1] bg-white/[0.025] overflow-hidden">
+        <div className="flex items-center justify-between px-[0.75em] py-[0.44em] border-b border-white/[0.08] bg-white/[0.03]">
+          <span className="font-mono text-[0.52em] font-bold uppercase tracking-[0.18em] text-white">
+            Resolve MUN 2.0
+          </span>
           <span className="font-mono text-[0.46em] uppercase tracking-[0.14em] text-zinc-400">
             Hyderabad
           </span>
         </div>
         <div className="grid grid-cols-2 divide-x divide-white/[0.08] text-left">
-          <div className="px-[0.7em] py-[0.46em]">
+          <div className="px-[0.7em] py-[0.48em]">
             <span className="block font-mono text-[0.42em] uppercase tracking-[0.16em] text-zinc-500">
               Dates
             </span>
@@ -321,7 +305,7 @@ function SecretariatIdCard({ item, face = "front", showHole = true, printExact =
               26–27 Dec 2026
             </span>
           </div>
-          <div className="px-[0.7em] py-[0.46em]">
+          <div className="px-[0.7em] py-[0.48em]">
             <span className="block font-mono text-[0.42em] uppercase tracking-[0.16em] text-zinc-500">
               Venue
             </span>
