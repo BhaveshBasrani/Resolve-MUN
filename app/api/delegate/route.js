@@ -577,18 +577,29 @@ export async function POST(request) {
       updatePayload.emergency_phone = emgPh;
     }
 
-    // Committee preferences (Enforce strict one-time preference change limit for delegates)
+    // Committee preferences (Editable freely until allocated)
     let currentRow = null;
     if (supabase) {
       try {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(regId);
+        const uuidRx = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const bodyId = String(body.id || '').trim();
+        const isBodyUuid = uuidRx.test(bodyId);
+        const isRegUuid = uuidRx.test(regId);
         let findQ = supabase.from('delegate_applications').select('*');
-        if (email) findQ = findQ.ilike('email', email);
-        else if (isUuid) findQ = findQ.eq('id', regId);
+        if (isBodyUuid) findQ = findQ.eq('id', bodyId);
+        else if (email) findQ = findQ.ilike('email', email);
+        else if (isRegUuid) findQ = findQ.eq('id', regId);
         else if (regId) findQ = findQ.eq('reg_id', regId);
         const { data: existing } = await findQ.limit(1).maybeSingle();
         currentRow = existing || null;
       } catch (_) {}
+    }
+
+    if (!currentRow) {
+      return NextResponse.json(
+        { success: false, message: 'Could not find your delegate registration record to update.' },
+        { status: 404 }
+      );
     }
 
     const currentPrefCount = Number(currentRow?.preferences_updated_count || 0);

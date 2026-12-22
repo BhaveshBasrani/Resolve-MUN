@@ -426,41 +426,68 @@ export default function DelegateDashboard() {
   const [reallocSaving, setReallocSaving] = useState(false);
   const [reallocFeedback, setReallocFeedback] = useState({ type: "", text: "" });
   const [editSuccessMsg, setEditSuccessMsg] = useState("");
+  const [editErrorMsg, setEditErrorMsg] = useState("");
+
+  const normalizeCommitteeOption = (raw) => {
+    const s = String(raw || "").trim();
+    const u = s.toUpperCase();
+    if (!u || u === "IP" || u.includes("INTERNATIONAL PRESS")) return "";
+    if (u.includes("LOK SABHA")) return "Lok Sabha";
+    if (u.includes("MARVEL")) return "Marvel";
+    if (u.includes("UNCSW")) return "UNCSW";
+    if (u.includes("UNHRC")) return "UNHRC";
+    if (u.includes("DISEC")) return "DISEC";
+    if (u === "IFI" || u.includes("INDIAN FILM")) return "IFI";
+    return s;
+  };
+
+  const normalizeDobInput = (raw) => {
+    const s = String(raw || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    return "";
+  };
 
   const openEditProfileModal = () => {
     if (!delegateRecord) return;
     setEditForm({
-      fullName: delegateRecord.fullName || "",
+      fullName: delegateRecord.fullName || delegateRecord.name || "",
       phone: delegateRecord.phone || "",
       emergencyName: delegateRecord.emergencyName || delegateRecord.emergency_name || "",
       emergencyPhone: delegateRecord.emergencyPhone || delegateRecord.emergency_phone || "",
       institution: delegateRecord.institution || "",
       grade: delegateRecord.grade || "",
-      dob: delegateRecord.dob || "",
+      dob: normalizeDobInput(delegateRecord.dob),
       address: delegateRecord.address || "",
       transport: delegateRecord.transport || "No",
       experience: delegateRecord.experience || "",
-      pref1_committee: delegateRecord.pref1_committee || "",
+      pref1_committee: normalizeCommitteeOption(delegateRecord.pref1_committee),
       pref1_country: delegateRecord.pref1_country || "",
-      pref2_committee: delegateRecord.pref2_committee || "",
+      pref2_committee: normalizeCommitteeOption(delegateRecord.pref2_committee),
       pref2_country: delegateRecord.pref2_country || "",
-      pref3_committee: delegateRecord.pref3_committee || "",
+      pref3_committee: normalizeCommitteeOption(delegateRecord.pref3_committee),
       pref3_country: delegateRecord.pref3_country || "",
     });
     setEditSuccessMsg("");
+    setEditErrorMsg("");
     setIsEditingProfile(true);
   };
 
   const handleSaveProfile = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    setEditErrorMsg("");
+    setEditSuccessMsg("");
+
     const cleanPh = String(editForm.phone || "").replace(/\D/g, "").slice(-10);
-    const cleanEmg = String(editForm.emergencyPhone || "").replace(/\D/g, "").slice(-10);
-    if (cleanEmg && !/^[6-9]\d{9}$/.test(cleanEmg)) {
-      alert("Please enter a valid 10-digit Indian mobile number for Parent / Emergency Phone.");
+    const rawEmg = String(editForm.emergencyPhone || "").trim();
+    const cleanEmg = rawEmg.replace(/\D/g, "").slice(-10);
+    if (rawEmg && cleanEmg.length === 10 && !/^[6-9]\d{9}$/.test(cleanEmg)) {
+      setEditErrorMsg("Please enter a valid 10-digit Indian mobile number for Parent / Emergency Phone.");
       return;
     }
-    if (cleanPh && cleanEmg && cleanPh === cleanEmg) {
-      alert("Parent / Emergency Phone cannot be the same as your own phone number.");
+    if (cleanPh && cleanEmg && cleanPh.length === 10 && cleanPh === cleanEmg) {
+      setEditErrorMsg("Parent / Emergency Phone cannot be the same as your own phone number.");
       return;
     }
     const chosenComms = [
@@ -469,11 +496,10 @@ export default function DelegateDashboard() {
       String(editForm.pref3_committee || "").trim().toUpperCase(),
     ].filter(Boolean);
     if (chosenComms.length >= 2 && new Set(chosenComms).size < chosenComms.length) {
-      alert("Please select 3 distinct committees — duplicate committee preferences are not allowed.");
+      setEditErrorMsg("Please select 3 distinct committees — duplicate committee preferences are not allowed.");
       return;
     }
     setEditSaving(true);
-    setEditSuccessMsg("");
 
     try {
       const targetEmail = (delegateRecord?.email || user?.email || "").trim().toLowerCase();
@@ -484,13 +510,14 @@ export default function DelegateDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...editForm,
+          id: delegateRecord?.id || undefined,
           email: targetEmail,
           regId: targetId,
         }),
       });
 
-      const data = await res.json();
-      if (data && (data.success || data.found !== false)) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.success === true) {
         const updatedPref1 = editForm.pref1_committee
           ? `${editForm.pref1_committee}${editForm.pref1_country ? ' · ' + editForm.pref1_country : ''}`
           : delegateRecord.pref1;
@@ -520,16 +547,16 @@ export default function DelegateDashboard() {
           sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), data: updated }));
         } catch (_) { }
 
-        setEditSuccessMsg(data.message || "Your details have been updated successfully!");
+        setEditSuccessMsg(data.message || "Your preferences and details have been saved!");
         setTimeout(() => {
           setIsEditingProfile(false);
           setEditSuccessMsg("");
         }, 1200);
       } else {
-        alert("Failed to save changes: " + (data.message || "Unknown error"));
+        setEditErrorMsg(data.message || `Could not save changes (HTTP ${res.status}). Please try again.`);
       }
     } catch (err) {
-      alert("Error saving changes. Please check your internet connection.");
+      setEditErrorMsg("Network error saving changes. Please check your internet connection and try again.");
     } finally {
       setEditSaving(false);
     }
@@ -2808,13 +2835,20 @@ export default function DelegateDashboard() {
 
                 {editSuccessMsg && (
                   <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span>{editSuccessMsg}</span>
                   </div>
                 )}
 
+                {editErrorMsg && (
+                  <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/35 text-red-300 text-xs font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                    <span>{editErrorMsg}</span>
+                  </div>
+                )}
+
                 {/* Edit Form */}
-                <form onSubmit={handleSaveProfile} className="space-y-5 text-left">
+                <form onSubmit={handleSaveProfile} noValidate className="space-y-5 text-left">
 
                   {/* 1. Personal & Academic */}
                   <div>
