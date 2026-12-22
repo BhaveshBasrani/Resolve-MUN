@@ -15,10 +15,11 @@ export async function GET(request) {
       return NextResponse.json({ success: true, transfers: [] });
     }
 
-    if (isAdminRequestAuthorized(request)) {
+    if (email) {
       const { data, error } = await supabase
         .from('allocation_transfers')
-        .select('*')
+        .select('id, request_id, registration_mode, seller_reg_id, buyer_name, status, created_at')
+        .or(`seller_email.ilike.${email},buyer_email.ilike.${email}`)
         .order('created_at', { ascending: false });
       if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
       return NextResponse.json(
@@ -27,11 +28,10 @@ export async function GET(request) {
       );
     }
 
-    if (email) {
+    if (isAdminRequestAuthorized(request)) {
       const { data, error } = await supabase
         .from('allocation_transfers')
         .select('*')
-        .or(`seller_email.ilike.${email},buyer_email.ilike.${email}`)
         .order('created_at', { ascending: false });
       if (error) return NextResponse.json({ success: false, message: error.message }, { status: 500 });
       return NextResponse.json(

@@ -6,12 +6,13 @@ import { auth, onAuthStateChanged } from "@/lib/firebase";
 import Footer from "@/components/Footer";
 import {
   ArrowRightLeft,
-  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
   CheckCircle2,
   ShieldAlert,
   FileText,
-  Clock,
-  ArrowRight,
+  AlertCircle,
 } from "lucide-react";
 
 const REGISTRATION_MODES = [
@@ -20,29 +21,39 @@ const REGISTRATION_MODES = [
     title: "Individual Delegate",
     subtitle: "Registered directly on resolvemun.in",
     badge: "Standard Pass",
-    note: "Eligible for full allocation transfer upon Secretariat approval. Transport option (if opted) is reviewed during approval.",
+    note: "Full allocation transfer upon Secretariat approval. Transport option (if opted) is reviewed during approval.",
   },
   {
     id: "School / Institutional Delegation (8+)",
     title: "School / Institutional Delegation",
     subtitle: "Part of an 8+ school or college delegation",
-    badge: "Advisor Sign-off Required",
-    note: "Requires written confirmation from your Faculty Advisor or Head Delegate before the Secretariat can reassign the delegation seat.",
+    badge: "Advisor Sign-off",
+    note: "Requires written confirmation from your Faculty Advisor or Head Delegate before reassigning the seat.",
   },
   {
     id: "Organizing Committee (OC)",
     title: "Organizing Committee (OC)",
     subtitle: "OC Pass (₹1,500 / ₹1,000 / ₹750)",
     badge: "Dept. Head Clearance",
-    note: "OC transfers are strictly subject to Department Head interview & Secretariat clearance. OC fee plans remain non-refundable.",
+    note: "Subject to Department Head & Secretariat clearance. OC fee plans remain non-refundable.",
   },
 ];
 
 const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "Lok Sabha", "Marvel", "IFI"];
 
+const STEPS = [
+  { num: 1, label: "Pass Type" },
+  { num: 2, label: "Current Holder" },
+  { num: 3, label: "New Delegate" },
+  { num: 4, label: "Review" },
+];
+
+const INPUT_CLS =
+  "w-full h-10 px-3.5 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white placeholder:text-zinc-500 focus:border-white/45 focus:bg-white/[0.06] focus:outline-none transition-colors";
+const LABEL_CLS = "block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5";
+
 export default function AllocationTransferPage() {
-  const [user, setUser] = useState(null);
-  const [myRequests, setMyRequests] = useState([]);
+  const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [submittedId, setSubmittedId] = useState("");
@@ -72,38 +83,26 @@ export default function AllocationTransferPage() {
     acceptPolicy: false,
   });
 
-  const isLumen = form.registrationMode.toLowerCase().includes("lumen");
   const selectedModeObj =
     REGISTRATION_MODES.find((m) => m.id === form.registrationMode) || REGISTRATION_MODES[0];
 
-  const loadExistingRequests = async (email) => {
-    if (!email) return;
-    try {
-      const res = await fetch(`/api/transfer/?email=${encodeURIComponent(email)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (json?.success && Array.isArray(json.transfers)) {
-        setMyRequests(json.transfers);
-      }
-    } catch (_) {}
-  };
-
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u || null);
       if (u?.email) {
         setForm((prev) => ({
           ...prev,
           sellerName: prev.sellerName || u.displayName || "",
           sellerEmail: prev.sellerEmail || u.email || "",
         }));
-        loadExistingRequests(u.email);
-        // Auto-fill current registrant's Reg ID, phone & allocation if already registered
         fetch(`/api/delegate/?email=${encodeURIComponent(u.email)}`, { cache: "no-store" })
           .then((r) => r.json())
           .then((d) => {
             const del = d?.delegate;
             if (del) {
-              const alloc = [del.allocated_committee || del.allocatedCommittee, del.allocated_country || del.allocatedCountry]
+              const alloc = [
+                del.allocated_committee || del.allocatedCommittee,
+                del.allocated_country || del.allocatedCountry,
+              ]
                 .filter(Boolean)
                 .join(" — ");
               setForm((prev) => ({
@@ -121,47 +120,93 @@ export default function AllocationTransferPage() {
     return () => unsub();
   }, []);
 
+  const update = (patch) => {
+    setFeedback({ type: "", text: "" });
+    setForm((prev) => ({ ...prev, ...patch }));
+  };
+
+  const validateStep = (targetStep) => {
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (targetStep === 2) {
+      if (!form.sellerName.trim() || !form.sellerEmail.trim() || !form.sellerRegId.trim() || !form.transferReason.trim()) {
+        return "Please fill in your full name, registered email, Registration ID, and reason for transfer.";
+      }
+      if (!emailRe.test(form.sellerEmail.trim())) {
+        return "Please enter a valid registered email address.";
+      }
+      const cleanSellerPh = String(form.sellerPhone || "").replace(/\D/g, "").slice(-10);
+      if (!/^[6-9]\d{9}$/.test(cleanSellerPh)) {
+        return "Please enter a valid 10-digit Indian WhatsApp number for yourself.";
+      }
+    }
+    if (targetStep === 3) {
+      if (
+        !form.buyerName.trim() ||
+        !form.buyerEmail.trim() ||
+        !form.buyerSchool.trim() ||
+        !form.buyerEmergencyName.trim()
+      ) {
+        return "Please complete the incoming delegate's name, email, school/college, and parent/guardian name.";
+      }
+      if (!emailRe.test(form.buyerEmail.trim())) {
+        return "Please enter a valid email address for the incoming delegate.";
+      }
+      if (form.sellerEmail.trim().toLowerCase() === form.buyerEmail.trim().toLowerCase()) {
+        return "Incoming delegate email cannot be the same as your own registered email.";
+      }
+      const cleanBuyerPh = String(form.buyerPhone || "").replace(/\D/g, "").slice(-10);
+      const cleanBuyerEmg = String(form.buyerEmergencyPhone || "").replace(/\D/g, "").slice(-10);
+      if (!/^[6-9]\d{9}$/.test(cleanBuyerPh) || !/^[6-9]\d{9}$/.test(cleanBuyerEmg)) {
+        return "Please enter valid 10-digit Indian mobile numbers for the incoming delegate and their parent/guardian.";
+      }
+      if (cleanBuyerPh === cleanBuyerEmg) {
+        return "Parent / Emergency phone cannot be the same as the incoming delegate's own phone number.";
+      }
+      const prefs = [form.buyerPref1, form.buyerPref2, form.buyerPref3].filter(Boolean);
+      if (prefs.length < 3 || new Set(prefs).size < 3) {
+        return "Please pick 3 different committees for the incoming delegate's preferences.";
+      }
+    }
+    return "";
+  };
+
+  const handleNext = () => {
+    const err = validateStep(step);
+    if (err) {
+      setFeedback({ type: "error", text: err });
+      return;
+    }
+    setFeedback({ type: "", text: "" });
+    setStep((s) => Math.min(4, s + 1));
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleBack = () => {
+    setFeedback({ type: "", text: "" });
+    setStep((s) => Math.max(1, s - 1));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFeedback({ type: "", text: "" });
 
-    const fail = (text) => {
-      setFeedback({ type: "error", text });
-      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-
+    const err2 = validateStep(2);
+    if (err2) {
+      setStep(2);
+      setFeedback({ type: "error", text: err2 });
+      return;
+    }
+    const err3 = validateStep(3);
+    if (err3) {
+      setStep(3);
+      setFeedback({ type: "error", text: err3 });
+      return;
+    }
     if (!form.acceptPolicy) {
-      fail("You must accept the Mandatory Pre-Approval & No-Refund Declaration before submitting.");
-      return;
-    }
-
-    const sellerEmailClean = String(form.sellerEmail || "").trim().toLowerCase();
-    const buyerEmailClean = String(form.buyerEmail || "").trim().toLowerCase();
-    if (sellerEmailClean === buyerEmailClean) {
-      fail("Incoming delegate email cannot be the same as your own registered email.");
-      return;
-    }
-
-    const cleanSellerPh = String(form.sellerPhone || "").replace(/\D/g, "").slice(-10);
-    if (!/^[6-9]\d{9}$/.test(cleanSellerPh)) {
-      fail("Please enter a valid 10-digit Indian mobile number for your WhatsApp phone.");
-      return;
-    }
-
-    const cleanBuyerPh = String(form.buyerPhone || "").replace(/\D/g, "").slice(-10);
-    const cleanBuyerEmg = String(form.buyerEmergencyPhone || "").replace(/\D/g, "").slice(-10);
-    if (!/^[6-9]\d{9}$/.test(cleanBuyerPh) || !/^[6-9]\d{9}$/.test(cleanBuyerEmg)) {
-      fail("Please enter valid 10-digit Indian mobile numbers for the incoming delegate and their parent/guardian.");
-      return;
-    }
-    if (cleanBuyerPh === cleanBuyerEmg) {
-      fail("Incoming delegate Parent / Emergency phone cannot be the same as their own phone number.");
-      return;
-    }
-
-    const prefs = [form.buyerPref1, form.buyerPref2, form.buyerPref3].filter(Boolean);
-    if (new Set(prefs).size < 3) {
-      fail("Please pick 3 different committees for the incoming delegate's preferences.");
+      setFeedback({
+        type: "error",
+        text: "Please accept the Mandatory Pre-Approval & No-Refund Declaration before submitting.",
+      });
       return;
     }
 
@@ -170,18 +215,14 @@ export default function AllocationTransferPage() {
       const res = await fetch("/api/transfer/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          buyerTransport: isLumen ? "No (Lumen Policy — No Transport)" : form.buyerTransport,
-        }),
+        body: JSON.stringify(form),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
         setFeedback({ type: "error", text: json.message || "Could not submit transfer request." });
       } else {
         setSubmittedId(json.requestId || "RM-TRF");
         setFeedback({ type: "success", text: json.message });
-        loadExistingRequests(form.sellerEmail);
       }
     } catch (_) {
       setFeedback({ type: "error", text: "Network error while submitting transfer application." });
@@ -191,10 +232,10 @@ export default function AllocationTransferPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white font-sans flex flex-col justify-between antialiased selection:bg-white selection:text-black">
-      {/* Resend-Style Minimal Header */}
-      <header className="sticky top-0 z-40 h-14 border-b border-[#1c1c20] bg-black/90 backdrop-blur-md">
-        <div className="max-w-3xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#050508] text-white font-sans flex flex-col justify-between antialiased selection:bg-white selection:text-black">
+      {/* Minimal Glass Header */}
+      <header className="sticky top-0 z-40 h-14 border-b border-white/[0.08] bg-black/85 backdrop-blur-md">
+        <div className="max-w-2xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2 !no-underline shrink-0">
             <img src="/images/Logo.svg" alt="Resolve MUN" className="w-5 h-5 object-contain" />
             <span
@@ -203,459 +244,528 @@ export default function AllocationTransferPage() {
             >
               RESOLVE MUN 2.0
             </span>
-            <span className="text-zinc-600 text-xs hidden sm:inline">/</span>
-            <span className="text-zinc-400 text-xs font-medium hidden sm:inline">Allocation Transfer</span>
           </Link>
           <div className="flex items-center gap-2">
             <Link
               href="/terms?tab=refunds"
-              className="h-8 px-3 rounded-md border border-[#222226] bg-[#0a0a0c] text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 transition"
+              className="h-8 px-3 rounded-lg border border-white/12 bg-white/[0.03] text-xs text-zinc-300 hover:text-white hover:border-white/25 inline-flex items-center gap-1.5 transition"
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Refund &amp; Transfer Policy</span>
+              <span>Policy</span>
+            </Link>
+            <Link
+              href="/dashboard"
+              className="h-8 px-3 rounded-lg border border-white/12 bg-white/[0.03] text-xs text-zinc-300 hover:text-white hover:border-white/25 inline-flex items-center transition"
+            >
+              Dashboard
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-7">
-        {/* Title */}
-        <div className="space-y-2">
-          <span className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.18em] text-zinc-500">
-            <ArrowRightLeft className="w-3.5 h-3.5 text-zinc-400" />
-            MANDATORY PRE-APPROVAL APPLICATION · RESOLVE MUN 2.0
-          </span>
-          <h1 className="m-0 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-            Allocation Transfer &amp; Resale Request
-          </h1>
-          <p className="m-0 text-xs sm:text-[13px] text-zinc-400 leading-relaxed">
-            Every Resolve MUN 2.0 registration is strictly non-refundable. If you cannot attend and wish to transfer or sell your allocation to another student, you <strong className="text-white">MUST</strong> submit this application and receive written Secretariat approval <strong className="text-white">BEFORE</strong> finalizing any handover.
-          </p>
-        </div>
-
-        {/* Strict Warning Callout */}
-        <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.04] p-4 flex items-start gap-3">
-          <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs text-zinc-300 leading-relaxed space-y-1">
-            <strong className="text-white block">Do NOT exchange money before Secretariat approval</strong>
-            <span>
-              Unauthorized private resales or name-swaps automatically void both the seller&apos;s and buyer&apos;s pass at the gate with zero refund. Submit at least 72 hours before Day 1 (by 23 Dec 2026).
-            </span>
-          </div>
-        </div>
-
-        {/* Existing Requests Status (if signed in) */}
-        {myRequests.length > 0 && (
-          <section className="rounded-lg border border-[#1c1c20] bg-[#08080a] p-5 space-y-3">
-            <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
-              Your Transfer Applications ({myRequests.length})
-            </span>
-            <div className="divide-y divide-[#16161a]">
-              {myRequests.map((req) => (
-                <div key={req.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <span className="font-mono font-semibold text-white">{req.request_id}</span>
-                    <span className="text-zinc-500 ml-2">
-                      {req.seller_reg_id} ({req.registration_mode}) → {req.buyer_name}
-                    </span>
-                  </div>
-                  <span
-                    className={`font-mono text-[11px] font-medium ${
-                      req.status === "Approved"
-                        ? "text-emerald-400"
-                        : req.status === "Rejected"
-                        ? "text-red-400"
-                        : "text-amber-400"
-                    }`}
-                  >
-                    ● {req.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {submittedId ? (
-          /* Clean Confirmation Screen */
-          <section className="rounded-lg border border-emerald-500/30 bg-[#050806] p-6 sm:p-8 text-center space-y-4">
-            <div className="w-11 h-11 rounded-full bg-emerald-500/10 border border-emerald-500/30 mx-auto flex items-center justify-center">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-            </div>
-            <div className="space-y-1.5">
-              <span className="block text-[11px] font-mono uppercase tracking-widest text-emerald-400">
-                Request Logged · {submittedId}
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        {/* Centered Registration-Modal Style Container */}
+        <div className="relative rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[#0d0d13] to-[#08080c] shadow-[0_24px_80px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden">
+          {/* Top Modal Header */}
+          <div className="px-5 sm:px-7 pt-6 pb-5 border-b border-white/[0.08]">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.2em] text-purple-300/90">
+                <ArrowRightLeft className="w-3.5 h-3.5 text-purple-400" />
+                Pass Transfer Request
               </span>
-              <h2 className="m-0 text-xl font-semibold text-white">
-                Transfer Application Pending Approval
-              </h2>
-              <p className="m-0 text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
-                Confirmation emails have been dispatched to both <strong className="text-white">{form.sellerEmail}</strong> and <strong className="text-white">{form.buyerEmail}</strong> (CC: resolve.mun@gmail.com). Please wait for official written approval from the Secretariat before completing any private settlement.
-              </p>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                Private &amp; Confidential
+              </span>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-              <Link
-                href="/dashboard"
-                className="h-9 px-4 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 inline-flex items-center gap-1.5"
-              >
-                <span>Back to Dashboard</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-              <Link
-                href="/terms?tab=refunds"
-                className="h-9 px-4 rounded-md border border-[#222226] bg-[#0a0a0c] text-xs text-zinc-300 hover:text-white inline-flex items-center gap-1.5"
-              >
-                <span>Read Transfer Policy</span>
-              </Link>
-            </div>
-          </section>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {feedback.text && (
-              <div
-                className={`p-3.5 rounded-lg border text-xs ${
-                  feedback.type === "error"
-                    ? "border-red-500/40 bg-red-500/10 text-red-300"
-                    : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                }`}
-              >
-                {feedback.text}
-              </div>
-            )}
+            <h1
+              className="m-0 text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white"
+              style={{ fontFamily: "'Oswald', sans-serif" }}
+            >
+              Transfer Your Pass
+            </h1>
+            <p className="m-0 text-xs text-zinc-400 mt-1.5 leading-relaxed">
+              Registrations are non-refundable, but you can transfer your pass to another student with Secretariat pre-approval (submit by <strong className="text-zinc-200">23 Dec 2026</strong>).
+            </p>
 
-            {/* SECTION 1: MODE OF REGISTRATION */}
-            <section className="rounded-lg border border-[#1c1c20] bg-[#060608] p-5 sm:p-6 space-y-4">
-              <div className="border-b border-[#16161a] pb-3">
-                <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
-                  Step 01 · Registration Category
-                </span>
-                <h2 className="m-0 text-sm font-semibold text-white mt-0.5">
-                  Select Your Original Mode of Registration
-                </h2>
-              </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {REGISTRATION_MODES.map((m) => {
-                  const active = form.registrationMode === m.id;
+            {/* 4-Step Wizard Progress Indicator */}
+            {!submittedId && (
+              <div className="mt-5 grid grid-cols-4 gap-2">
+                {STEPS.map((s) => {
+                  const active = step === s.num;
+                  const done = step > s.num;
                   return (
                     <button
-                      key={m.id}
+                      key={s.num}
                       type="button"
-                      onClick={() =>
-                        setForm((p) => ({
-                          ...p,
-                          registrationMode: m.id,
-                          buyerTransport: m.id.toLowerCase().includes("lumen") ? "No" : p.buyerTransport,
-                        }))
-                      }
-                      className={`p-3.5 rounded-lg border text-left transition cursor-pointer ${
-                        active
-                          ? "border-white bg-[#121216]"
-                          : "border-[#1f1f24] bg-black hover:border-zinc-700"
-                      }`}
+                      onClick={() => {
+                        if (s.num < step) {
+                          setFeedback({ type: "", text: "" });
+                          setStep(s.num);
+                        }
+                      }}
+                      className={`text-left group ${s.num < step ? "cursor-pointer" : "cursor-default"}`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white">{m.title}</span>
-                        <span className="text-[10px] font-mono text-zinc-400">{m.badge}</span>
+                      <div
+                        className={`h-1 rounded-full transition-all ${
+                          done
+                            ? "bg-emerald-400"
+                            : active
+                            ? "bg-white"
+                            : "bg-white/12"
+                        }`}
+                      />
+                      <div className="mt-1.5 flex items-center gap-1">
+                        <span
+                          className={`text-[10px] font-mono ${
+                            done
+                              ? "text-emerald-400"
+                              : active
+                              ? "text-white font-semibold"
+                              : "text-zinc-500"
+                          }`}
+                        >
+                          0{s.num}
+                        </span>
+                        <span
+                          className={`text-[10px] truncate ${
+                            active ? "text-zinc-200 font-medium" : "text-zinc-500"
+                          }`}
+                        >
+                          {s.label}
+                        </span>
                       </div>
-                      <span className="block text-[11px] text-zinc-500 mt-1">{m.subtitle}</span>
                     </button>
                   );
                 })}
               </div>
+            )}
+          </div>
 
-              {/* Dynamic Mode-Specific Policy Notice */}
-              <div
-                className={`rounded-md border p-3.5 text-xs leading-relaxed flex items-start gap-2.5 ${
-                  isLumen
-                    ? "border-amber-500/35 bg-amber-500/[0.06] text-amber-200"
-                    : "border-[#1f1f24] bg-black text-zinc-400"
-                }`}
-              >
-                {isLumen ? (
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                ) : (
-                  <Clock className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
-                )}
-                <span>{selectedModeObj.note}</span>
-              </div>
-            </section>
-
-            {/* SECTION 2: CURRENT PASS HOLDER (SELLER) */}
-            <section className="rounded-lg border border-[#1c1c20] bg-[#060608] p-5 sm:p-6 space-y-4">
-              <div className="border-b border-[#16161a] pb-3">
-                <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
-                  Step 02 · Current Pass Holder (Seller)
-                </span>
-                <h2 className="m-0 text-sm font-semibold text-white mt-0.5">
-                  Original Registrant Details
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Your Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.sellerName}
-                    onChange={(e) => setForm((p) => ({ ...p, sellerName: e.target.value }))}
-                    placeholder="Current registered name"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
+          {/* Modal Body */}
+          <div className="p-5 sm:p-7">
+            {submittedId ? (
+              <div className="py-4 text-center space-y-5">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/35 mx-auto flex items-center justify-center">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-400" />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Your Registered Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={form.sellerEmail}
-                    onChange={(e) => setForm((p) => ({ ...p, sellerEmail: e.target.value }))}
-                    placeholder="you@example.com"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-mono uppercase tracking-widest text-emerald-400">
+                    Request Logged · {submittedId}
+                  </span>
+                  <h2 className="m-0 text-xl font-bold text-white">
+                    Transfer Request Submitted
+                  </h2>
+                  <p className="m-0 text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
+                    Confirmation emails have been sent to <strong className="text-white">{form.sellerEmail}</strong> and <strong className="text-white">{form.buyerEmail}</strong>. Wait for official Secretariat approval before completing any handover.
+                  </p>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Your WhatsApp Phone *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={form.sellerPhone}
-                    onChange={(e) => setForm((p) => ({ ...p, sellerPhone: e.target.value }))}
-                    placeholder="10-digit mobile number"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white font-mono focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Your Registration ID *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.sellerRegId}
-                    onChange={(e) => setForm((p) => ({ ...p, sellerRegId: e.target.value.toUpperCase() }))}
-                    placeholder={isLumen ? "e.g. RM-LMN-4821" : "e.g. RM-4821"}
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white font-mono uppercase focus:border-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Current Allotted Committee / Portfolio (if allotted)</label>
-                  <input
-                    type="text"
-                    value={form.currentAllocation}
-                    onChange={(e) => setForm((p) => ({ ...p, currentAllocation: e.target.value }))}
-                    placeholder="e.g. DISEC — USA (or Pending)"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Proposed Private Settlement Amount (Optional)</label>
-                  <input
-                    type="text"
-                    value={form.agreedAmount}
-                    onChange={(e) => setForm((p) => ({ ...p, agreedAmount: e.target.value }))}
-                    placeholder="e.g. ₹2,200 (Cannot exceed original fee)"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] text-zinc-400">Reason for Requesting Allocation Transfer *</label>
-                <textarea
-                  required
-                  rows={2}
-                  value={form.transferReason}
-                  onChange={(e) => setForm((p) => ({ ...p, transferReason: e.target.value }))}
-                  placeholder="Briefly explain why you are unable to attend Resolve MUN 2.0..."
-                  className="w-full p-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none resize-none"
-                />
-              </div>
-            </section>
-
-            {/* SECTION 3: INCOMING DELEGATE (BUYER) */}
-            <section className="rounded-lg border border-[#1c1c20] bg-[#060608] p-5 sm:p-6 space-y-4">
-              <div className="border-b border-[#16161a] pb-3">
-                <span className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500">
-                  Step 03 · Incoming Delegate (Buyer / Recipient)
-                </span>
-                <h2 className="m-0 text-sm font-semibold text-white mt-0.5">
-                  New Participant Details
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Incoming Delegate Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.buyerName}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerName: e.target.value }))}
-                    placeholder="Full legal name"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Incoming Delegate Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={form.buyerEmail}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerEmail: e.target.value }))}
-                    placeholder="buyer@example.com"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Incoming Delegate WhatsApp Phone *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={form.buyerPhone}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerPhone: e.target.value }))}
-                    placeholder="10-digit mobile number"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white font-mono focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">School / College / Institution *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.buyerSchool}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerSchool: e.target.value }))}
-                    placeholder="Institution name"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Parent / Guardian Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.buyerEmergencyName}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerEmergencyName: e.target.value }))}
-                    placeholder="Parent or guardian name"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Parent / Emergency Phone *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={form.buyerEmergencyPhone}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerEmergencyPhone: e.target.value }))}
-                    placeholder="Must differ from buyer's phone"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white font-mono focus:border-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Grade / Year *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.buyerGrade}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerGrade: e.target.value }))}
-                    placeholder="e.g. Grade 11"
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Date of Birth *</label>
-                  <input
-                    type="date"
-                    required
-                    value={form.buyerDob}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerDob: e.target.value }))}
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] text-zinc-400">Bus Transport</label>
-                  <select
-                    disabled={isLumen}
-                    value={isLumen ? "No" : form.buyerTransport}
-                    onChange={(e) => setForm((p) => ({ ...p, buyerTransport: e.target.value }))}
-                    className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none disabled:opacity-60"
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                  <Link
+                    href="/dashboard"
+                    className="h-10 px-5 rounded-xl bg-white text-black text-xs font-bold uppercase tracking-wider hover:bg-zinc-200 inline-flex items-center gap-1.5 transition"
                   >
-                    <option value="No">{isLumen ? "Not Included (Lumen Policy)" : "No — Self Commute"}</option>
-                    {!isLumen && <option value="Yes">Yes — Northfield Bus</option>}
-                  </select>
+                    <span>Open Dashboard</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                  <Link
+                    href="/"
+                    className="h-10 px-5 rounded-xl border border-white/15 bg-white/[0.03] text-xs text-zinc-300 hover:text-white inline-flex items-center transition"
+                  >
+                    Back to Home
+                  </Link>
                 </div>
               </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] text-zinc-400">Incoming Delegate Residential Address *</label>
-                <input
-                  type="text"
-                  required
-                  value={form.buyerAddress}
-                  onChange={(e) => setForm((p) => ({ ...p, buyerAddress: e.target.value }))}
-                  placeholder="Area, Hyderabad, Pincode"
-                  className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
-                {[
-                  { key: "buyerPref1", label: "Committee Preference 1 *" },
-                  { key: "buyerPref2", label: "Committee Preference 2 *" },
-                  { key: "buyerPref3", label: "Committee Preference 3 *" },
-                ].map((pref) => (
-                  <div key={pref.key} className="space-y-1">
-                    <label className="text-[11px] text-zinc-400">{pref.label}</label>
-                    <select
-                      required
-                      value={form[pref.key]}
-                      onChange={(e) => setForm((p) => ({ ...p, [pref.key]: e.target.value }))}
-                      className="w-full h-9 px-3 rounded-md bg-black border border-[#222226] text-xs text-white focus:border-white focus:outline-none"
-                    >
-                      {COMMITTEES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+            ) : (
+              <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                {feedback.text && (
+                  <div
+                    className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
+                      feedback.type === "error"
+                        ? "border-red-500/40 bg-red-500/10 text-red-300"
+                        : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{feedback.text}</span>
                   </div>
-                ))}
-              </div>
-            </section>
+                )}
 
-            {/* LEGAL DECLARATION & SUBMIT */}
-            <section className="rounded-lg border border-[#1c1c20] bg-[#060608] p-5 space-y-4">
-              <label className="flex items-start gap-3 text-xs text-zinc-300 leading-relaxed cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.acceptPolicy}
-                  onChange={(e) => setForm((p) => ({ ...p, acceptPolicy: e.target.checked }))}
-                  className="mt-0.5 h-4 w-4 accent-white rounded cursor-pointer shrink-0"
-                />
-                <span>
-                  I confirm that all details above are accurate and acknowledge the{" "}
-                  <Link href="/terms?tab=refunds" target="_blank" className="text-white underline">
-                    Strict No-Refund &amp; Allocation Transfer Policy
-                  </Link>
-                  . I understand this submission is a <strong className="text-white">pre-approval request only</strong>, that unauthorized private resale voids the pass with zero refund, and that Resolve MUN 2.0 holds no liability for private payments between buyer and seller.
-                </span>
-              </label>
+                {/* STEP 1: PASS TYPE */}
+                {step === 1 && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.05] p-3.5 flex items-start gap-2.5 text-xs text-zinc-300 leading-relaxed">
+                      <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-white">Do not exchange money yet.</strong> Unauthorized swaps without Secretariat approval void both passes at check-in.
+                      </span>
+                    </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full h-10 rounded-md bg-white text-black text-xs font-semibold hover:bg-zinc-200 transition cursor-pointer disabled:opacity-50"
-              >
-                {submitting ? "Submitting Pre-Approval Request..." : "Submit Transfer Pre-Approval Application →"}
-              </button>
-            </section>
-          </form>
-        )}
+                    <div className="space-y-2.5">
+                      <span className={LABEL_CLS}>Select Your Registration Type</span>
+                      {REGISTRATION_MODES.map((m) => {
+                        const active = form.registrationMode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => update({ registrationMode: m.id })}
+                            className={`w-full text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                              active
+                                ? "border-white/50 bg-white/[0.07] shadow-[0_0_0_1px_rgba(255,255,255,0.2)]"
+                                : "border-white/10 bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.04]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-white">{m.title}</span>
+                              <span
+                                className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
+                                  active
+                                    ? "bg-white text-black font-bold"
+                                    : "bg-white/[0.06] text-zinc-400"
+                                }`}
+                              >
+                                {m.badge}
+                              </span>
+                            </div>
+                            <p className="m-0 text-xs text-zinc-400 mt-1">{m.subtitle}</p>
+                            <p className="m-0 text-[11px] text-zinc-500 mt-2 leading-relaxed">
+                              {m.note}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 2: CURRENT PASS HOLDER */}
+                {step === 2 && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className={LABEL_CLS}>Your Full Name *</label>
+                        <input
+                          type="text"
+                          value={form.sellerName}
+                          onChange={(e) => update({ sellerName: e.target.value })}
+                          placeholder="Name on your current pass"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Registered Email *</label>
+                        <input
+                          type="email"
+                          value={form.sellerEmail}
+                          onChange={(e) => update({ sellerEmail: e.target.value })}
+                          placeholder="you@example.com"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Your WhatsApp Number *</label>
+                        <input
+                          type="tel"
+                          value={form.sellerPhone}
+                          onChange={(e) => update({ sellerPhone: e.target.value })}
+                          placeholder="10-digit mobile number"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Registration ID *</label>
+                        <input
+                          type="text"
+                          value={form.sellerRegId}
+                          onChange={(e) => update({ sellerRegId: e.target.value.toUpperCase() })}
+                          placeholder="e.g. RM-4821"
+                          className={`${INPUT_CLS} font-mono uppercase`}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Current Allocation (Optional)</label>
+                        <input
+                          type="text"
+                          value={form.currentAllocation}
+                          onChange={(e) => update({ currentAllocation: e.target.value })}
+                          placeholder="e.g. DISEC — USA (or Unallocated)"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Private Settlement Amount (Optional)</label>
+                        <input
+                          type="text"
+                          value={form.agreedAmount}
+                          onChange={(e) => update({ agreedAmount: e.target.value })}
+                          placeholder="e.g. ₹2,100 or Free"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className={LABEL_CLS}>Reason for Transfer *</label>
+                      <textarea
+                        rows={3}
+                        value={form.transferReason}
+                        onChange={(e) => update({ transferReason: e.target.value })}
+                        placeholder="Briefly share why you cannot attend..."
+                        className="w-full p-3.5 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white placeholder:text-zinc-500 focus:border-white/45 focus:outline-none resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 3: INCOMING DELEGATE */}
+                {step === 3 && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className={LABEL_CLS}>Incoming Delegate Full Name *</label>
+                        <input
+                          type="text"
+                          value={form.buyerName}
+                          onChange={(e) => update({ buyerName: e.target.value })}
+                          placeholder="Full name for ID & certificate"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Incoming Delegate Email *</label>
+                        <input
+                          type="email"
+                          value={form.buyerEmail}
+                          onChange={(e) => update({ buyerEmail: e.target.value })}
+                          placeholder="newdelegate@example.com"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Delegate WhatsApp *</label>
+                        <input
+                          type="tel"
+                          value={form.buyerPhone}
+                          onChange={(e) => update({ buyerPhone: e.target.value })}
+                          placeholder="10-digit mobile number"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>School / College *</label>
+                        <input
+                          type="text"
+                          value={form.buyerSchool}
+                          onChange={(e) => update({ buyerSchool: e.target.value })}
+                          placeholder="School or institution name"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Parent / Guardian Name *</label>
+                        <input
+                          type="text"
+                          value={form.buyerEmergencyName}
+                          onChange={(e) => update({ buyerEmergencyName: e.target.value })}
+                          placeholder="Parent / Guardian full name"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Parent / Emergency Phone *</label>
+                        <input
+                          type="tel"
+                          value={form.buyerEmergencyPhone}
+                          onChange={(e) => update({ buyerEmergencyPhone: e.target.value })}
+                          placeholder="Must differ from delegate phone"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Grade / Year</label>
+                        <input
+                          type="text"
+                          value={form.buyerGrade}
+                          onChange={(e) => update({ buyerGrade: e.target.value })}
+                          placeholder="e.g. 10th / 12th / UG"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Date of Birth</label>
+                        <input
+                          type="date"
+                          value={form.buyerDob}
+                          onChange={(e) => update({ buyerDob: e.target.value })}
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className={LABEL_CLS}>Residential Address</label>
+                        <input
+                          type="text"
+                          value={form.buyerAddress}
+                          onChange={(e) => update({ buyerAddress: e.target.value })}
+                          placeholder="Area, City, Pincode"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Bus Transport Needed?</label>
+                        <select
+                          value={form.buyerTransport}
+                          onChange={(e) => update({ buyerTransport: e.target.value })}
+                          className={`${INPUT_CLS} bg-[#111116]`}
+                        >
+                          <option value="No">No — Self Commute</option>
+                          <option value="Yes">Yes — Bus Transport (if on original pass)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-white/[0.08]">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className={LABEL_CLS + " !mb-0"}>
+                          3 Distinct Committee Preferences *
+                        </span>
+                        <Link
+                          href="/matrix"
+                          target="_blank"
+                          className="text-[11px] font-mono text-emerald-400 hover:underline"
+                        >
+                          View Open Portfolios →
+                        </Link>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {[
+                          { key: "buyerPref1", label: "1st Preference" },
+                          { key: "buyerPref2", label: "2nd Preference" },
+                          { key: "buyerPref3", label: "3rd Preference" },
+                        ].map((p) => (
+                          <div key={p.key}>
+                            <span className="block text-[10px] font-mono text-zinc-500 mb-1">
+                              {p.label}
+                            </span>
+                            <select
+                              value={form[p.key]}
+                              onChange={(e) => update({ [p.key]: e.target.value })}
+                              className={`${INPUT_CLS} bg-[#111116]`}
+                            >
+                              {COMMITTEES.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 4: REVIEW & SUBMIT */}
+                {step === 4 && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-white/10 bg-black/50 divide-y divide-white/[0.08] text-xs">
+                      <div className="p-3.5 flex items-center justify-between gap-3">
+                        <span className="text-zinc-500 font-mono text-[10px] uppercase">Pass Type</span>
+                        <span className="text-white font-semibold">{selectedModeObj.title}</span>
+                      </div>
+                      <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <span className="block text-[10px] font-mono uppercase text-zinc-500 mb-1">
+                            From (Current Holder)
+                          </span>
+                          <div className="text-white font-semibold">{form.sellerName}</div>
+                          <div className="text-zinc-400">{form.sellerEmail}</div>
+                          <div className="text-zinc-500 font-mono text-[11px] mt-0.5">
+                            {form.sellerRegId} · {form.sellerPhone}
+                          </div>
+                        </div>
+                        <div className="sm:border-l sm:border-white/[0.08] sm:pl-3">
+                          <span className="block text-[10px] font-mono uppercase text-zinc-500 mb-1">
+                            To (New Delegate)
+                          </span>
+                          <div className="text-white font-semibold">{form.buyerName}</div>
+                          <div className="text-zinc-400">{form.buyerEmail}</div>
+                          <div className="text-zinc-500 text-[11px] mt-0.5">
+                            {form.buyerSchool} · {form.buyerPhone}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-3.5 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-zinc-500 font-mono text-[10px] uppercase">
+                          New Preferences
+                        </span>
+                        <span className="text-zinc-200 font-mono text-[11px]">
+                          1. {form.buyerPref1} · 2. {form.buyerPref2} · 3. {form.buyerPref3}
+                        </span>
+                      </div>
+                    </div>
+
+                    <label className="flex items-start gap-3 p-3.5 rounded-xl border border-white/12 bg-white/[0.02] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.acceptPolicy}
+                        onChange={(e) => update({ acceptPolicy: e.target.checked })}
+                        className="mt-0.5 rounded border-white/25 bg-black shrink-0"
+                      />
+                      <span className="text-xs text-zinc-300 leading-relaxed">
+                        I understand that all fees are <strong className="text-white">strictly non-refundable</strong>, this transfer is only valid after <strong className="text-white">written Secretariat approval</strong>, and unauthorized swaps void both passes at the gate.
+                      </span>
+                    </label>
+                  </div>
+                )}
+
+                {/* Wizard Navigation Footer */}
+                <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between gap-3">
+                  {step > 1 ? (
+                    <button
+                      type="button"
+                      onClick={handleBack}
+                      disabled={submitting}
+                      className="h-10 px-4 rounded-xl border border-white/15 bg-white/[0.03] hover:bg-white/[0.07] text-xs font-medium text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Back</span>
+                    </button>
+                  ) : (
+                    <Link
+                      href="/"
+                      className="h-10 px-4 rounded-xl border border-white/12 text-xs text-zinc-400 hover:text-white inline-flex items-center transition"
+                    >
+                      Cancel
+                    </Link>
+                  )}
+
+                  {step < 4 ? (
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="h-10 px-5 rounded-xl bg-white hover:bg-zinc-200 text-black text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <span>Continue</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="h-10 px-6 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-50 text-black text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{submitting ? "Submitting..." : "Submit Transfer Request"}</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       </main>
 
       <Footer />
