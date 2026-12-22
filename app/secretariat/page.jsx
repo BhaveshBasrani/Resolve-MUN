@@ -961,6 +961,29 @@ export default function SecretariatDashboardPage() {
                 )}
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] text-zinc-400">Display Name (on Website &amp; ID Card)</label>
+                  <input
+                    type="text"
+                    value={onboardingForm.fullName}
+                    onChange={(e) => setOnboardingForm((p) => ({ ...p, fullName: e.target.value }))}
+                    placeholder="Your name as printed on ID card"
+                    className="w-full h-9 px-3 rounded-md bg-[#070709] border border-[#262626] text-xs text-white focus:border-white focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-zinc-400">Role / Title (on Website &amp; ID Card)</label>
+                  <input
+                    type="text"
+                    value={onboardingForm.allottedRole}
+                    onChange={(e) => setOnboardingForm((p) => ({ ...p, allottedRole: e.target.value }))}
+                    placeholder="e.g. USG Delegate Affairs"
+                    className="w-full h-9 px-3 rounded-md bg-[#070709] border border-[#262626] text-xs text-white focus:border-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <textarea
                 rows={3}
                 maxLength={180}
@@ -982,18 +1005,28 @@ export default function SecretariatDashboardPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-3">
-                <a
-                  href="/#secretariat"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs text-zinc-400 hover:text-white underline underline-offset-2"
-                >
-                  Preview on Homepage →
-                </a>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <a
+                    href="/#secretariat"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-2"
+                  >
+                    Preview on Homepage →
+                  </a>
+                  <a
+                    href="/secretariat/cards"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-2"
+                  >
+                    Preview ID Card →
+                  </a>
+                </div>
                 <button
                   type="button"
-                  disabled={bioSaving || (!badgeBio.trim() && !rawCropSrc && !badgeAvatarUrl)}
+                  disabled={bioSaving || (!badgeBio.trim() && !rawCropSrc && !badgeAvatarUrl && !onboardingForm.fullName.trim() && !onboardingForm.allottedRole.trim())}
                   onClick={async () => {
                     if (!user?.email) return;
                     setBioSaving(true);
@@ -1025,6 +1058,7 @@ export default function SecretariatDashboardPage() {
                           setRawCropSrc("");
                         }
                         setBioFeedback({ type: "success", text: json.message });
+                        fetchStats(user.email);
                       }
                     } catch (_) {
                       setBioFeedback({ type: "error", text: "Network error saving badge updates." });
@@ -1034,7 +1068,7 @@ export default function SecretariatDashboardPage() {
                   }}
                   className="h-9 px-4 rounded-md bg-white text-black hover:bg-zinc-200 text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
                 >
-                  {bioSaving ? "Saving..." : "Save Badge Photo & Bio"}
+                  {bioSaving ? "Saving..." : "Save Badge & ID Card"}
                 </button>
               </div>
             </section>

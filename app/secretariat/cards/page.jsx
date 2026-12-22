@@ -374,6 +374,8 @@ export default function SecretariatIdCardsPage() {
         : "https://resolvemun.in/register/delegate";
       return {
         ...effectiveMember,
+        name: override?.fullName || m.name,
+        role: override?.allottedRole || m.role,
         bio: override?.bio || m.bio,
         image: override?.avatarUrl || m.image,
         referralCode: topCode || "",

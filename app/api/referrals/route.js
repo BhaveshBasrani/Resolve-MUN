@@ -1086,13 +1086,14 @@ export async function POST(request) {
       const email = String(body.email || '').trim().toLowerCase();
       const bio = body.bio !== undefined ? String(body.bio || '').trim().slice(0, 200) : undefined;
       const fullName = String(body.fullName || '').trim();
+      const allottedRole = String(body.allottedRole || '').trim();
       const rawAvatarUrl = String(body.avatarUrl || '').trim();
       const avatarBase64 = String(body.avatarBase64 || '').trim();
       if (!email || !email.includes('@')) {
         return NextResponse.json({ success: false, message: 'Valid signed-in email is required.' }, { status: 400 });
       }
-      if (!bio && !rawAvatarUrl && !avatarBase64) {
-        return NextResponse.json({ success: false, message: 'Please enter a bio or upload a photo.' }, { status: 400 });
+      if (!bio && !rawAvatarUrl && !avatarBase64 && !fullName && !allottedRole) {
+        return NextResponse.json({ success: false, message: 'Please update at least one field.' }, { status: 400 });
       }
       let finalAvatarUrl = '';
       if (avatarBase64.startsWith('data:')) {
@@ -1114,11 +1115,13 @@ export async function POST(request) {
         const nowIso = new Date().toISOString();
         const { data: ex } = await supabase
           .from('secretariat_roster')
-          .select('id, bio, avatar_url')
+          .select('id, bio, avatar_url, full_name, allotted_role')
           .ilike('email', email)
           .limit(1)
           .maybeSingle();
         const patch = { updated_at: nowIso };
+        if (fullName) patch.full_name = fullName;
+        if (allottedRole) patch.allotted_role = allottedRole;
         if (bio !== undefined && bio !== '') patch.bio = bio;
         if (finalAvatarUrl) patch.avatar_url = finalAvatarUrl;
         if (ex?.id) {
@@ -1132,9 +1135,10 @@ export async function POST(request) {
             {
               email,
               full_name: fullName || email.split('@')[0],
-              allotted_role: String(body.allottedRole || 'Secretariat Member').trim(),
+              allotted_role: allottedRole || 'Secretariat Member',
               bio: bio || '',
               avatar_url: finalAvatarUrl || '',
+              onboarded: true,
               updated_at: nowIso,
             },
           ]);
@@ -1143,9 +1147,11 @@ export async function POST(request) {
       }
       return NextResponse.json({
         success: true,
+        fullName,
+        allottedRole,
         bio: bio ?? '',
         avatarUrl: finalAvatarUrl || rawAvatarUrl || '',
-        message: 'Lanyard badge updated! Your changes are now live on the homepage.',
+        message: 'Badge & ID card updated! Your changes are now live on the website and printable ID cards.',
       });
     }
 
