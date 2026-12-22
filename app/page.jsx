@@ -2901,6 +2901,10 @@ export default function Home() {
             if (json?.status === "success") window.__liveMatrixData = json;
           }
           const info = window.__liveMatrixData?.committees?.[committee];
+          if (committee === "Marvel" || info?.classified) {
+            pickerEl.innerHTML = `<div style="font-size:11px;color:#f87171;font-family:monospace;letter-spacing:0.08em;padding:4px 0;">CLASSIFIED · Current Location: Unknown — type your preferred Marvel character(s) above.</div>`;
+            return;
+          }
           if (!info || !Array.isArray(info.portfolios) || info.portfolios.length === 0) {
             pickerEl.innerHTML = `<div style="font-size:11px;color:#94a3b8;font-family:monospace;padding:4px 0;">Type any ${committee === "Marvel" ? "Marvel character" : "portfolio"} preference above.</div>`;
             return;

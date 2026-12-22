@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { isAdminRequestAuthorized } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -241,15 +242,37 @@ async function fetchSheetTab(tab) {
   return items;
 }
 
+function formatMatrixResponse(payload, isAdmin) {
+  if (isAdmin) {
+    return NextResponse.json(payload, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
+  }
+  const publicCommittees = { ...(payload.committees || {}) };
+  if (publicCommittees.Marvel) {
+    publicCommittees.Marvel = {
+      key: 'Marvel',
+      classified: true,
+      total: 0,
+      taken: 0,
+      available: 0,
+      portfolios: [],
+    };
+  }
+  return NextResponse.json(
+    { ...payload, committees: publicCommittees },
+    { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } }
+  );
+}
+
 export async function GET(request) {
   try {
+    const isAdmin = isAdminRequestAuthorized(request);
     const { searchParams } = new URL(request.url);
     const force = searchParams.get('fresh') === '1' || searchParams.get('refresh') === '1';
 
     if (!force && cachedPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
-      return NextResponse.json(cachedPayload, {
-        headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
-      });
+      return formatMatrixResponse(cachedPayload, isAdmin);
     }
 
     // 1. Fetch all 6 committee tabs from Google Sheets + live Supabase allocations in parallel
@@ -340,9 +363,7 @@ export async function GET(request) {
     cachedPayload = payload;
     cachedAt = Date.now();
 
-    return NextResponse.json(payload, {
-      headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
-    });
+    return formatMatrixResponse(payload, isAdmin);
   } catch (err) {
     console.error('[GET /api/matrix] Error:', err);
     return NextResponse.json(

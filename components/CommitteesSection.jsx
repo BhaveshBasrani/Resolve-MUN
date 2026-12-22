@@ -278,6 +278,7 @@ export default function CommitteesSection() {
               </div>
 
               {/* Razor-Clean Toolbar */}
+              {selectedMatrixComm.label !== "Marvel" && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-5 border-b sm:border-b-0 border-white/[0.06] pb-2 sm:pb-0">
                   {[
@@ -324,11 +325,31 @@ export default function CommitteesSection() {
                   />
                 </div>
               </div>
+              )}
             </div>
 
             {/* Clean Hairline Matrix Grid (No Box-Soup, No Repeated Labels) */}
             <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: "touch" }}>
-              {matrixLoading && !currentMatrixInfo ? (
+              {selectedMatrixComm.label === "Marvel" ? (
+                <div className="py-16 px-6 text-center space-y-3">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-red-500/35 bg-red-500/10 text-[10px] font-mono uppercase tracking-[0.26em] text-red-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                    Clearance Required
+                  </div>
+                  <h3
+                    className="m-0 text-3xl sm:text-5xl font-extrabold uppercase tracking-[0.18em] text-white"
+                    style={{ fontFamily: "'Oswald', sans-serif" }}
+                  >
+                    CLASSIFIED
+                  </h3>
+                  <p className="m-0 text-xs font-mono uppercase tracking-widest text-zinc-500">
+                    Current Location: Unknown
+                  </p>
+                  <p className="m-0 text-xs sm:text-sm text-zinc-400 max-w-md mx-auto pt-1 leading-relaxed">
+                    The Marvel Crisis Committee allocation matrix is classified. You can still select Marvel and submit your preferred characters during registration.
+                  </p>
+                </div>
+              ) : matrixLoading && !currentMatrixInfo ? (
                 <div className="py-16 text-center text-xs text-zinc-500">
                   Loading...
                 </div>

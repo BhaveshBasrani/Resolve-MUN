@@ -133,6 +133,27 @@ function MatrixContent() {
 
         {/* Editorial Hairline Matrix Container */}
         <div className="rounded-2xl border border-white/[0.1] bg-[#040405] overflow-hidden">
+          {activeComm.key === "Marvel" ? (
+            <div className="py-20 px-6 text-center space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-red-500/35 bg-red-500/10 text-[10px] font-mono uppercase tracking-[0.26em] text-red-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                Clearance Required
+              </div>
+              <h2
+                className="m-0 text-3xl sm:text-5xl font-extrabold uppercase tracking-[0.18em] text-white"
+                style={{ fontFamily: "'Oswald', sans-serif" }}
+              >
+                CLASSIFIED
+              </h2>
+              <p className="m-0 text-xs font-mono uppercase tracking-widest text-zinc-500">
+                Current Location: Unknown
+              </p>
+              <p className="m-0 text-xs sm:text-sm text-zinc-400 max-w-md mx-auto pt-1 leading-relaxed">
+                The Marvel Crisis Committee allocation matrix is classified. You can still select Marvel and submit your preferred characters during registration.
+              </p>
+            </div>
+          ) : (
+            <>
           <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/[0.07] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             {/* Minimal Underline Filter Tabs */}
             <div className="flex items-center gap-5 border-b sm:border-b-0 border-white/[0.06] pb-2 sm:pb-0">
@@ -241,6 +262,8 @@ function MatrixContent() {
               </div>
             )}
           </div>
+          </>
+          )}
 
           {/* Minimal Footer */}
           <div className="px-4 py-3.5 sm:px-6 border-t border-white/[0.07] flex items-center justify-between gap-3 bg-[#040405]">
