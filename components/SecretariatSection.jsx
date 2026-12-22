@@ -78,7 +78,7 @@ export const BASE_MEMBERS = [
     image: "/images/secretariat/chaitra-tumunuri-deputy-secretary-general.jpg",
     bio: "Overseeing conference operations, substantive debate frameworks, and procedural excellence.",
     tags: ["High Command", "Substantive"],
-    tone: 4,
+    tone: 5,
   },
   {
     id: "dg-abhignya",
