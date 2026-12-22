@@ -93,6 +93,16 @@ const ALIAS_MAP = {
   'dil raju': 'dil raju',
   czechia: 'czech republic',
   'czech republic': 'czech republic',
+  'spider man': 'tom hollands spiderman',
+  'spiderman': 'tom hollands spiderman',
+  'tom holland spiderman': 'tom hollands spiderman',
+  'tom holland spider man': 'tom hollands spiderman',
+  'tom hollands spider man': 'tom hollands spiderman',
+  'peter parker': 'tom hollands spiderman',
+  'iron man': 'tony stark',
+  'captain america': 'steve rogers',
+  'black widow': 'natasha romanoff',
+  'scarlet witch': 'wanda maximoff',
 };
 
 function canonicalizePortfolio(raw) {
@@ -234,7 +244,7 @@ async function fetchSheetTab(tab) {
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const force = searchParams.get('fresh') === '1';
+    const force = searchParams.get('fresh') === '1' || searchParams.get('refresh') === '1';
 
     if (!force && cachedPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
       return NextResponse.json(cachedPayload, {
@@ -274,9 +284,19 @@ export async function GET(request) {
       for (const k of buildPortfolioKeys(country)) {
         takenKeysByComm[comm].add(k);
       }
+      // Also split multi-portfolio strings like "China , Russia" or "USA / UK"
+      if (/[\/,]/.test(country)) {
+        for (const part of country.split(/[\/,]+/)) {
+          const p = part.trim();
+          if (!p) continue;
+          for (const k of buildPortfolioKeys(p)) {
+            takenKeysByComm[comm].add(k);
+          }
+        }
+      }
     }
 
-    // 3. Merge Google Sheet portfolios with live taken status
+    // 3. Merge Google Sheet portfolios with live taken status (keep exact sheet roster — never append typo rows)
     const committees = {};
     COMMITTEE_TABS.forEach((tab, idx) => {
       const r = sheetResults[idx];
@@ -299,26 +319,6 @@ export async function GET(request) {
           taken: isTaken,
         };
       });
-
-      // Also include any Supabase-allocated portfolio not present in the sheet yet
-      const existingKeys = new Set();
-      portfolios.forEach((p) => {
-        for (const k of buildPortfolioKeys(p.name)) existingKeys.add(k);
-      });
-      for (const allocName of rawAllocationsByComm[tab.key]) {
-        const allocKeys = buildPortfolioKeys(allocName);
-        let found = false;
-        for (const k of allocKeys) {
-          if (existingKeys.has(k)) {
-            found = true;
-            break;
-          }
-        }
-        if (!found) {
-          portfolios.push({ name: allocName, taken: true });
-          for (const k of allocKeys) existingKeys.add(k);
-        }
-      }
 
       const takenCount = portfolios.filter((p) => p.taken).length;
       committees[tab.key] = {
