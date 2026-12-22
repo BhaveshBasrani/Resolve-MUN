@@ -24,6 +24,13 @@ const REGISTRATION_MODES = [
     note: "Full allocation transfer upon Secretariat approval. Transport option (if opted) is reviewed during approval.",
   },
   {
+    id: "Lumen MUN Delegate (Acquired Pass)",
+    title: "Lumen MUN Delegate",
+    subtitle: "Transferred from Acquired Lumen MUN",
+    badge: "No Bus Transport",
+    note: "Eligible for pass transfer upon Secretariat approval. Per Lumen MUN acquisition policy, conference bus transport is not included.",
+  },
+  {
     id: "School / Institutional Delegation (8+)",
     title: "School / Institutional Delegation",
     subtitle: "Part of an 8+ school or college delegation",
@@ -83,6 +90,7 @@ export default function AllocationTransferPage() {
     acceptPolicy: false,
   });
 
+  const isLumen = form.registrationMode.toLowerCase().includes("lumen");
   const selectedModeObj =
     REGISTRATION_MODES.find((m) => m.id === form.registrationMode) || REGISTRATION_MODES[0];
 
@@ -215,7 +223,10 @@ export default function AllocationTransferPage() {
       const res = await fetch("/api/transfer/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          buyerTransport: isLumen ? "No (Lumen Policy — No Transport)" : form.buyerTransport,
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
@@ -615,14 +626,20 @@ export default function AllocationTransferPage() {
                       </div>
                       <div>
                         <label className={LABEL_CLS}>Bus Transport Needed?</label>
-                        <select
-                          value={form.buyerTransport}
-                          onChange={(e) => update({ buyerTransport: e.target.value })}
-                          className={`${INPUT_CLS} bg-[#111116]`}
-                        >
-                          <option value="No">No — Self Commute</option>
-                          <option value="Yes">Yes — Bus Transport (if on original pass)</option>
-                        </select>
+                        {isLumen ? (
+                          <div className="h-10 px-3.5 rounded-xl bg-white/[0.02] border border-white/10 text-xs text-zinc-400 flex items-center">
+                            Not Included (Lumen Pass Policy)
+                          </div>
+                        ) : (
+                          <select
+                            value={form.buyerTransport}
+                            onChange={(e) => update({ buyerTransport: e.target.value })}
+                            className={`${INPUT_CLS} bg-[#111116]`}
+                          >
+                            <option value="No">No — Self Commute</option>
+                            <option value="Yes">Yes — Bus Transport (if on original pass)</option>
+                          </select>
+                        )}
                       </div>
                     </div>
 
