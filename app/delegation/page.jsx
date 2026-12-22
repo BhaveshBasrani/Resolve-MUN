@@ -241,13 +241,13 @@ export default function DelegationCriteriaPage() {
                 className="block text-3xl font-bold text-white tabular-nums"
                 style={{ fontFamily: "'Oswald', sans-serif" }}
               >
-                7 / 7
+                6 / 6
               </span>
               <span className="block text-xs font-semibold text-white mt-2">
                 1 Person Per Committee
               </span>
               <p className="m-0 text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                At least 1 member in {COMMITTEES.join(", ")}.
+                Minimum 8 delegates, with at least one delegate in each of the 6 eligible committees ({COMMITTEES.join(", ")}).
               </p>
             </div>
 
@@ -277,7 +277,7 @@ export default function DelegationCriteriaPage() {
                 Send Your List
               </span>
               <p className="m-0 text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                Delegation Head sends the names list at least 3 days before Day 1.
+                Final delegate list must be submitted by 23 December 2026.
               </p>
             </div>
 

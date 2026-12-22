@@ -37,7 +37,7 @@
   // UTILITY FUNCTIONS (QR & VALIDATION)
   // ==========================================
 
-  const DELEGATE_BASE_FEE = 2670;
+  const DELEGATE_BASE_FEE = 2100;
   const REFERRAL_CODE_PRICING = {
     SBXS2026: 2400,
     AETHERXR2026: 2399,
@@ -185,9 +185,9 @@
 
   // 1. Dynamic UPI QR Generator (Ad-Blocker Safe QuickChart API with Local Fallback)
   async function generateDynamicQR(amountStr, imgElementId, upiTextElementId) {
-    let cleanAmount = "2670";
+    let cleanAmount = "2100";
     if (amountStr) {
-      cleanAmount = String(amountStr).replace(/[^0-9.]/g, '') || "2670";
+      cleanAmount = String(amountStr).replace(/[^0-9.]/g, '') || "2100";
     }
 
     const currentPayee = {

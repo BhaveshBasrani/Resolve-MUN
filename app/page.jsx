@@ -1328,7 +1328,7 @@ export default function Home() {
         if (!settings) return;
         window.__siteSettings = settings;
         setSiteSettings((prev) => ({ ...prev, ...settings }));
-        const delFee = Number(settings.delegateFee || 2670);
+        const delFee = Number(settings.delegateFee || 2100);
         const delgFee = Number(settings.delegationFee || 2200);
         const upi = settings.upiId || "9618768589@nyes";
 
@@ -1425,14 +1425,14 @@ export default function Home() {
         if (badgeDel) {
           badgeDel.innerText =
             settings.delegateOpen !== false && settings.registrationsOpen !== false
-              ? `${(settings.roundName || "ROUND 1").toUpperCase()} · ₹${delFee.toLocaleString("en-IN")}`
+              ? `${(settings.roundName || "SPECIAL OFFER").toUpperCase()} · ₹${delFee.toLocaleString("en-IN")}`
               : "CLOSED";
         }
         const badgeDelg = document.getElementById("pathwayBadgeDelegation");
         if (badgeDelg) {
           badgeDelg.innerText =
             settings.delegationOpen !== false && settings.registrationsOpen !== false
-              ? "MIN 8 · CUSTOM QUOTE"
+              ? "MIN 8 · ALL 6 COMMITTEES"
               : "CLOSED";
         }
         const perDelNote = document.getElementById("delPerDelegateNote");
@@ -2007,7 +2007,7 @@ export default function Home() {
       };
 
       window.generateDynamicQR = function (amountStr, imgElementId, upiTextElementId) {
-        const defaultFee = String(window.__siteSettings?.delegateFee || 2670);
+        const defaultFee = String(window.__siteSettings?.delegateFee || 2100);
         let cleanAmount = defaultFee;
         if (amountStr) {
           cleanAmount = String(amountStr).replace(/[^0-9.]/g, "") || defaultFee;
@@ -2061,7 +2061,7 @@ export default function Home() {
         if (typeof window.updateDelegatePaymentUI === "function") {
           window.updateDelegatePaymentUI();
         } else {
-          const fee = String(window.__siteSettings?.delegateFee || 2670);
+          const fee = String(window.__siteSettings?.delegateFee || 2100);
           window.generateDynamicQR(fee, "paymentQRImage", "upiID");
         }
         if (window.showCustomAlert) {
@@ -2189,7 +2189,7 @@ export default function Home() {
       let referralLookupTimer = null;
 
       window.__resolveGetDelegateFee = function () {
-        const baseFee = Number(window.__siteSettings?.delegateFee || 2670);
+        const baseFee = Number(window.__siteSettings?.delegateFee || 2100);
         if (window.__siteSettings?.delegateReferralsDisabled) return baseFee;
         const val = normalizeReferral(document.getElementById("regReferral")?.value);
         const maxDiscount =
@@ -2226,7 +2226,7 @@ export default function Home() {
       window.getDelegateFeeFromReferral = window.__resolveGetDelegateFee;
 
       const applyFeeToPaymentControls = (fee, discountNote = "") => {
-        const numericFee = Math.max(0, Number(fee) || 2670);
+        const numericFee = Math.max(0, Number(fee) || 2100);
         const feeDisplay = document.getElementById("regFeeDisplay");
         if (feeDisplay) {
           feeDisplay.innerText = discountNote
@@ -2247,8 +2247,8 @@ export default function Home() {
       };
 
       window.__resolveUpdateDelegatePaymentUI = function () {
-        const baseFee = Number(window.__siteSettings?.delegateFee || 2670);
-        const regularFee = Number(window.__siteSettings?.regularDelegateFee || 2670);
+        const baseFee = Number(window.__siteSettings?.delegateFee || 2100);
+        const regularFee = Number(window.__siteSettings?.regularDelegateFee || 2999);
         const maxDiscount =
           window.__siteSettings?.maxDiscount !== undefined && window.__siteSettings?.maxDiscount !== null
             ? Math.max(0, Number(window.__siteSettings.maxDiscount))

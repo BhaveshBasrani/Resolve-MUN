@@ -515,10 +515,10 @@ export function PaymentReceiptModal() {
                     Resolve MUN 2.0 — {receipt.passCategory || "Delegate Pass"}
                   </p>
                   <p className="text-[11px] text-zinc-500">
-                    Includes 3-day admission, committee pack, high tea, delegate kit &amp; socials entry
+                    Includes 2-day admission, committee pack, high tea, delegate kit &amp; socials entry
                   </p>
                 </td>
-                <td className="py-3 text-center font-mono text-zinc-600">3 Days</td>
+                <td className="py-3 text-center font-mono text-zinc-600">2 Days</td>
                 <td className="py-3 text-right font-mono font-bold text-zinc-900">
                   ₹{Number(receipt.amount || 2500).toLocaleString("en-IN")}.00
                 </td>

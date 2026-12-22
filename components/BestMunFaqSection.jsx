@@ -5,7 +5,7 @@ import React, { useState } from "react";
 const FAQ_ITEMS = [
   {
     q: "Why is Resolve MUN 2.0 rated the best MUN in Hyderabad?",
-    a: "Resolve MUN is built from the ground up for delegates. It brings together 500+ students from top schools and colleges across India. With 6 top-tier committees, exciting cash prizes (Total CP: TBA, with ₹15,000 Delegation CP), and experienced executive boards that genuinely help delegates speak and grow, Resolve is recognized as the best MUN in Hyderabad.",
+    a: "Resolve MUN is built from the ground up for delegates. It brings together 250+ students from top schools and colleges across India. With 6 top-tier committees, exciting cash prizes (Total CP: TBA, with ₹15,000 Delegation CP), and experienced executive boards that genuinely help delegates speak and grow, Resolve is recognized as the best MUN in Hyderabad.",
   },
   {
     q: "When and where is Resolve MUN 2.0 taking place?",
@@ -17,7 +17,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Which committees are available at Resolve MUN 2.0?",
-    a: "Resolve MUN 2.0 features 7 exciting committees: UNCSW (Women's Rights), UNHRC (Human Rights), DISEC (Security & Disarmament), International Press (Journalism & Photography), Lok Sabha (Indian Politics), Marvel Crisis Committee (Continuous Crisis), and IFI (Indian Film Industry).",
+    a: "Resolve MUN 2.0 features 6 exciting committees: UNCSW (Women's Rights), UNHRC (Human Rights), DISEC (Security & Disarmament), Lok Sabha (Indian Politics), Marvel Crisis Committee (Continuous Crisis), and IFI (Indian Film Industry).",
   },
   {
     q: "What are the cash prizes and delegate awards?",

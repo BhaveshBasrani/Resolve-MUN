@@ -55,7 +55,7 @@ export const homeHtml = `
       <!-- 1. Priority Round Delegate -->
       <div id="pathwayCardDelegate" class="selection-card selection-card--delegate selection-card--featured" style="border: 1.5px solid rgba(168, 85, 247, 0.55); background: linear-gradient(135deg, rgba(59, 7, 100, 0.45) 0%, rgba(15, 23, 42, 0.92) 100%); cursor: pointer;" onclick="selectPathway('delegate')">
         <div class="selection-card-header">
-          <span id="pathwayBadgeDelegate" class="selection-badge" style="background: #a855f7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">ROUND 1 · ₹2,670</span>
+          <span id="pathwayBadgeDelegate" class="selection-badge" style="background: #a855f7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">SPECIAL OFFER · ₹2,100</span>
           <span style="font-size: 10px; color: #d8b4fe; font-family: monospace;">OPEN</span>
         </div>
         <div class="selection-card-body" style="padding: 8px 0;">
@@ -72,13 +72,13 @@ export const homeHtml = `
       <!-- 2. Institutional Delegation -->
       <div id="pathwayCardDelegation" class="selection-card selection-card--delegation selection-card--featured" style="border: 1.5px solid rgba(56, 189, 248, 0.45); background: linear-gradient(135deg, rgba(12, 74, 110, 0.4) 0%, rgba(15, 23, 42, 0.92) 100%); cursor: pointer;" onclick="selectPathway('delegation')">
         <div class="selection-card-header">
-          <span id="pathwayBadgeDelegation" class="selection-badge" style="background: #0284c7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">MIN 8 · ALL 7 COMMITTEES</span>
+          <span id="pathwayBadgeDelegation" class="selection-badge" style="background: #0284c7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">MIN 8 · ALL 6 COMMITTEES</span>
           <span id="delegationPrizePoolBadge" style="font-size: 10px; color: #7dd3fc; font-family: monospace;">₹15,000 PRIZE POOL</span>
         </div>
         <div class="selection-card-body" style="padding: 8px 0;">
           <h3 style="font-size: 1.25rem; color: #ffffff;">DELEGATION</h3>
           <p id="delegationPrizePoolDesc" style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.78); line-height: 1.45;">
-            Min 8 delegates · Register individually · At least 1 delegate per committee · Submit sheet max 3 days prior · ₹15,000 Best Delegation CP (not averaged).
+            Minimum 8 delegates, with at least one delegate in each of the 6 eligible committees · Register individually · Final delegate list must be submitted by 23 December 2026 · ₹15,000 Best Delegation CP (not averaged).
           </p>
         </div>
         <div class="selection-card-action">
@@ -102,17 +102,17 @@ export const homeHtml = `
         </div>
       </div>
 
-      <!-- 4. Secretariat 2.0 -->
-      <div id="pathwayCardSecretariat" class="selection-card selection-card--sec" onclick="selectPathway('secretariat')" style="cursor: pointer; border: 1px solid rgba(52, 211, 153, 0.35);">
+      <!-- 4. Secretariat 2.0 (Closed by default unless enabled) -->
+      <div id="pathwayCardSecretariat" class="selection-card selection-card--sec selection-card--disabled selection-card--closed" onclick="selectPathway('secretariat')" style="display: none; opacity: 0.45; filter: grayscale(1); cursor: not-allowed;">
         <div class="selection-card-header">
-          <span id="pathwayBadgeSecretariat" class="selection-badge" style="background: rgba(52, 211, 153, 0.15); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.3);">NOW OPEN · FREE</span>
+          <span id="pathwayBadgeSecretariat" class="selection-badge selection-badge--muted">CLOSED</span>
         </div>
         <div class="selection-card-body">
-          <h3 style="font-size: 1.05rem; color: #fff;">SECRETARIAT 2.0</h3>
-          <p style="font-size: 0.72rem;">Apply for SG, DSG, DG, or USG leadership roles. Free application.</p>
+          <h3 style="font-size: 1.05rem;">SECRETARIAT 2.0</h3>
+          <p style="font-size: 0.72rem;">Secretariat applications are currently closed.</p>
         </div>
         <div class="selection-card-action">
-          <span class="selection-btn-ghost text-xs">Apply Free &rarr;</span>
+          <span class="selection-btn-ghost opacity-40 text-xs">Closed</span>
         </div>
       </div>
 
@@ -337,7 +337,7 @@ export const homeHtml = `
           <div class="payment-banner-row">
             <div>
               <span class="payment-banner-label">REGISTRATION FEE</span>
-              <h3 id="regFeeDisplay" class="payment-banner-amount">Registration Fee: ₹2,670</h3>
+              <h3 id="regFeeDisplay" class="payment-banner-amount">Registration Fee: ₹2,100</h3>
             </div>
             <span class="payment-banner-badge">Non-Refundable</span>
           </div>
@@ -351,7 +351,7 @@ export const homeHtml = `
             </div>
 
             <!-- Direct UPI Launch Button for Mobile Users -->
-            <a id="payUpiMobileLink" href="upi://pay?pa=9618768589@nyes&pn=Nukala%20Sai%20Teja&am=2670&cu=INR&tn=Resolve%20MUN%202026%20Delegate%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
+            <a id="payUpiMobileLink" href="upi://pay?pa=9618768589@nyes&pn=Nukala%20Sai%20Teja&am=2100&cu=INR&tn=Resolve%20MUN%202026%20Delegate%20Fee" class="upi-mobile-pay-btn" aria-label="Pay via UPI">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
               <span>Pay via UPI</span>
             </a>
@@ -1781,7 +1781,7 @@ export const homeHtml = `
             Resolve MUN is inviting motivated individuals to apply for our Secretariat for Resolve MUN 2.0.
           </p>
           <p style="font-size: 0.82rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 12px;">
-            As part of the Secretariat, you'll be at the core of how this conference comes together, working across areas like delegate affairs, logistics, committee management, PR and media, IT, and sponsorship outreach. You'll get hands-on experience planning and coordinating a conference for 500+ delegates, working closely with the Executive Board to make sure every committee runs smoothly, and being part of the behind-the-scenes decision-making that turns a three-day event from an idea into reality.
+            As part of the Secretariat, you'll be at the core of how this conference comes together, working across areas like delegate affairs, logistics, committee management, PR and media, IT, and sponsorship outreach. You'll get hands-on experience planning and coordinating a conference for 250+ delegates, working closely with the Executive Board to make sure every committee runs smoothly, and being part of the behind-the-scenes decision-making that turns a two-day conference from an idea into reality.
           </p>
           <p style="font-size: 0.82rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 12px;">
             This is real responsibility, not a title. You'll be involved from the planning stage right through to execution on the ground, gaining experience in leadership, crisis management, negotiation, and large-scale event operations that goes well beyond what a typical school activity offers.
@@ -2136,7 +2136,7 @@ export const homeHtml = `
         </div>
       </div>
       <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 0.73rem; line-height: 1.5; color: #e4e4e7;">
-        <strong style="color: #ffffff;">Eligibility:</strong> Minimum <strong>8 delegates</strong> · Every delegate must <strong>register individually</strong> · At least <strong>1 delegate in each of the 7 committees</strong> · Delegation Head must send the final delegate list <strong>at least 3 days before the conference (by 23 Dec 2026)</strong>.
+        <strong style="color: #ffffff;">Eligibility:</strong> Minimum <strong>8 delegates</strong>, with at least <strong>one delegate in each of the 6 eligible committees</strong> (UNCSW, UNHRC, DISEC, Lok Sabha, Marvel, IFI) · Every delegate must <strong>register individually</strong> · <strong>Final delegate list must be submitted by 23 December 2026</strong>.
         <span style="display: block; margin-top: 5px;"><strong style="color: #ffffff;">Marksheet will NOT be averaged:</strong> Total cumulative points win (e.g., 4 BDs + 3 HCs in 20 beats 2 BDs + 1 HC in 15). <a href="/delegation" style="color: #7dd3fc; text-decoration: underline;">View full Delegation Policy &rarr;</a></span>
       </div>
     </div>
