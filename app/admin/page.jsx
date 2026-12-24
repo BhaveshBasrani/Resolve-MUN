@@ -135,6 +135,14 @@ const isLumenDelegate = (d) =>
         String(d.referral || "").toUpperCase() === "LUMEN-MUN")
   );
 
+const isNorthfieldDelegate = (d) =>
+  Boolean(
+    d &&
+      (String(d.regId || "").toUpperCase().startsWith("RM-NF-") ||
+        String(d.referral || "").toUpperCase() === "NORTHFIELD" ||
+        String(d.additional_info || d.additionalInfo || "").toUpperCase().includes("NORTHFIELD_HOST_SCHOOL"))
+  );
+
 const parseDateMs = (val) => {
   if (!val) return 0;
   if (typeof val === "number") return val;
@@ -1551,11 +1559,35 @@ export default function SuperAdminPage() {
     notify(`Exported ${filename}.csv`);
   };
 
+  const exportToCSV = exportCsv;
+
+  // Safe clipboard helper (shared across all admin tabs)
+  const copyToClipboardSafe = async (val, label) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(val);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = val;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      notify(`Copied ${label}: ${val}`);
+    } catch (_) {
+      window.prompt(`Copy ${label}:`, val);
+    }
+  };
+
   // Counts for sidebar badges
   const navCounts = useMemo(
     () => ({
-      delegates: registrations.filter((d) => !isLumenDelegate(d)).length,
+      delegates: registrations.filter((d) => !isLumenDelegate(d) && !isNorthfieldDelegate(d)).length,
       lumen: registrations.filter((d) => isLumenDelegate(d)).length,
+      northfield: registrations.filter((d) => isNorthfieldDelegate(d)).length,
       socials: socialsPasses.length,
       delegations: delegations.length,
       leads: abandonedLeads.length,
@@ -1629,14 +1661,20 @@ export default function SuperAdminPage() {
 
   // Overview Command Metrics (100% Real Live Financials, Headcount, Demand & Transport)
   const overviewMetrics = useMemo(() => {
-    const resolveDels = registrations.filter((d) => !isLumenDelegate(d));
+    const resolveDels = registrations.filter((d) => !isLumenDelegate(d) && !isNorthfieldDelegate(d));
     const lumenDels = registrations.filter((d) => isLumenDelegate(d));
-    const baseFee = Number(siteSettings.delegateFee || 2670);
+    const northfieldDels = registrations.filter((d) => isNorthfieldDelegate(d));
+    const baseFee = Number(siteSettings.delegateFee || 2100);
 
     let verifiedRevenue = 0;
     let pendingRevenue = 0;
     resolveDels.forEach((d) => {
       const fee = Number(d.registrationFee || baseFee);
+      if (d.paymentStatus === "VERIFIED") verifiedRevenue += fee;
+      else pendingRevenue += fee;
+    });
+    northfieldDels.forEach((d) => {
+      const fee = Number(d.registrationFee || 1800);
       if (d.paymentStatus === "VERIFIED") verifiedRevenue += fee;
       else pendingRevenue += fee;
     });
@@ -1663,8 +1701,10 @@ export default function SuperAdminPage() {
     }).length;
 
     const pendingDelPayments = resolveDels.filter((d) => d.paymentStatus !== "VERIFIED").length;
+    const pendingNorthfieldPayments = northfieldDels.filter((d) => d.paymentStatus !== "VERIFIED").length;
     const pendingSocialsPayments = socialsPasses.filter((s) => s.paymentStatus !== "VERIFIED").length;
     const unallocatedResolve = resolveDels.filter((d) => !d.allocatedCommittee).length;
+    const unallocatedNorthfield = northfieldDels.filter((d) => !d.allocatedCommittee).length;
     const unallocatedLumen = lumenDels.filter((d) => !d.allocatedCommittee).length;
     const missingParentDels = resolveDels.filter((d) => !d.emergencyName && !d.emergencyPhone).length;
     const missingParentSocials = socialsPasses.filter((s) => !s.emergencyName && !s.emergencyPhone).length;
@@ -1710,14 +1750,17 @@ export default function SuperAdminPage() {
     return {
       resolveDelsCount: resolveDels.length,
       lumenDelsCount: lumenDels.length,
+      northfieldDelsCount: northfieldDels.length,
       verifiedRevenue,
       pendingRevenue,
       delBusCount,
       ocBusCount,
       socialsGroup30,
       pendingDelPayments,
+      pendingNorthfieldPayments,
       pendingSocialsPayments,
       unallocatedResolve,
+      unallocatedNorthfield,
       unallocatedLumen,
       missingParentDels,
       missingParentSocials,
@@ -1822,7 +1865,7 @@ export default function SuperAdminPage() {
   const filteredDelegates = useMemo(() => {
     const q = deferredSearchQuery.toLowerCase().trim();
     const list = registrations.filter((d) => {
-      if (isLumenDelegate(d)) return false;
+      if (isLumenDelegate(d) || isNorthfieldDelegate(d)) return false;
       const matchSearch =
         !q ||
         (d.fullName || "").toLowerCase().includes(q) ||
@@ -2150,6 +2193,7 @@ export default function SuperAdminPage() {
             {[
               { id: "overview", label: "Overview" },
               { id: "delegates", label: "Delegates", count: navCounts.delegates },
+              { id: "northfield", label: "Northfield", count: navCounts.northfield },
               { id: "allocations", label: "Allocations" },
               { id: "scanner", label: "Scanner" },
               { id: "secretariat", label: "Secretariat & OCs", count: navCounts.secretariatRoster },
@@ -2276,6 +2320,16 @@ export default function SuperAdminPage() {
                     label: `${overviewMetrics.unallocatedLumen} Unallocated Lumen Delegate(s)`,
                     tone: "zinc",
                     onClick: () => setActiveTab("lumen"),
+                  },
+                  overviewMetrics.pendingNorthfieldPayments > 0 && {
+                    label: `${overviewMetrics.pendingNorthfieldPayments} Pending Northfield Payment(s)`,
+                    tone: "amber",
+                    onClick: () => setActiveTab("northfield"),
+                  },
+                  overviewMetrics.unallocatedNorthfield > 0 && {
+                    label: `${overviewMetrics.unallocatedNorthfield} Unallocated Northfield Delegate(s)`,
+                    tone: "zinc",
+                    onClick: () => setActiveTab("northfield"),
                   },
                   overviewMetrics.missingParentDels > 0 && {
                     label: `${overviewMetrics.missingParentDels} Delegate(s) Missing Parent Info`,
@@ -4217,6 +4271,316 @@ export default function SuperAdminPage() {
           })()}
 
           {/* ===============================================================
+              TAB: NORTHFIELD HOST SCHOOL DELEGATES (₹1,800 · NO BUS)
+              =============================================================== */}
+          {activeTab === "northfield" && (() => {
+            const q = deferredSearchQuery.toLowerCase().trim();
+            const nfList = registrations
+              .filter((d) => isNorthfieldDelegate(d))
+              .filter((d) => {
+                const matchSearch =
+                  !q ||
+                  (d.fullName || "").toLowerCase().includes(q) ||
+                  (d.email || "").toLowerCase().includes(q) ||
+                  (d.phone || "").toLowerCase().includes(q) ||
+                  (d.regId || "").toLowerCase().includes(q) ||
+                  (d.grade || "").toLowerCase().includes(q) ||
+                  (d.allocatedCommittee || "").toLowerCase().includes(q) ||
+                  (d.allocatedCountry || "").toLowerCase().includes(q);
+                const matchComm =
+                  committeeFilter === "ALL" ||
+                  (d.allocatedCommittee || "").toUpperCase() === committeeFilter.toUpperCase();
+                return matchSearch && matchComm;
+              });
+            const verifiedNf = nfList.filter((d) => d.paymentStatus === "VERIFIED").length;
+            const allottedNf = nfList.filter((d) => Boolean(d.allocatedCommittee)).length;
+            const nfPortalLink =
+              typeof window !== "undefined" ? `${window.location.origin}/northfield` : "https://resolvemun.in/northfield";
+
+            return (
+              <Card>
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base font-semibold">
+                      Northfield Delegates ({nfList.length})
+                    </CardTitle>
+                    <CardDescription className="text-xs text-zinc-400 mt-0.5">
+                      Host School · ₹1,800 flat · No bus transport · {verifiedNf} verified · {allottedNf} allotted
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copyToClipboardSafe(nfPortalLink, "Northfield Registration Link")}
+                      className="h-8 px-3 text-xs border-[#262626] bg-black text-zinc-300 hover:text-white cursor-pointer"
+                    >
+                      Copy /northfield Link
+                    </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() =>
+                        exportToCSV(
+                          nfList.map((d) => ({
+                            RegID: d.regId,
+                            Name: d.fullName,
+                            Email: d.email,
+                            Phone: d.phone,
+                            Grade: d.grade,
+                            DOB: d.dob,
+                            ParentName: d.emergencyName || "",
+                            ParentPhone: d.emergencyPhone || "",
+                            Pref1: `${d.pref1_committee || ""} ${d.pref1_country || ""}`.trim(),
+                            Pref2: `${d.pref2_committee || ""} ${d.pref2_country || ""}`.trim(),
+                            Pref3: `${d.pref3_committee || ""} ${d.pref3_country || ""}`.trim(),
+                            AllocatedCommittee: d.allocatedCommittee || "",
+                            AllocatedPortfolio: d.allocatedCountry || "",
+                            Fee: d.registrationFee || 1800,
+                            UTR: d.paymentUTR || "",
+                            PaymentStatus: d.paymentStatus,
+                          })),
+                          "Resolve_MUN_Northfield_Delegates"
+                        )
+                      }
+                      className="h-8 px-3 text-xs bg-white text-black hover:bg-zinc-200 font-semibold cursor-pointer"
+                    >
+                      Export CSV
+                    </Button>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[220px]">
+                      <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search Northfield student by name, grade, email, ID, portfolio..."
+                        className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#262626] bg-black text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/40"
+                      />
+                    </div>
+                    <select
+                      value={committeeFilter}
+                      onChange={(e) => setCommitteeFilter(e.target.value)}
+                      className="h-9 px-3 rounded-lg border border-[#262626] bg-black text-xs text-zinc-200 font-mono focus:outline-none"
+                    >
+                      <option value="ALL">All Committees</option>
+                      {COMMITTEES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="rounded-lg border border-[#1a1a1a] bg-[#050505] overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[#181818] text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                            <th className="px-3 py-3">ID / Date</th>
+                            <th className="px-3 py-3">Student &amp; Grade</th>
+                            <th className="px-3 py-3">Preferences (1 · 2 · 3)</th>
+                            <th className="px-3 py-3">Contact &amp; Parent</th>
+                            <th className="px-3 py-3">Allocation</th>
+                            <th className="px-3 py-3">Payment (₹1,800)</th>
+                            <th className="px-3 py-3 text-right sticky right-0 z-10 bg-[#050505] border-l border-[#141414]">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody
+                          key={`nf|${committeeFilter}|${searchQuery}`}
+                          className="divide-y divide-[#141414] font-sans"
+                        >
+                          {nfList.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="py-10 text-center text-zinc-500 text-xs">
+                                No Northfield delegates yet. Share <span className="font-mono text-zinc-300">resolvemun.in/northfield</span> to collect registrations.
+                              </td>
+                            </tr>
+                          ) : (
+                            nfList.map((d) => (
+                              <tr
+                                key={d.id || d.regId}
+                                onClick={() => setViewingDossier(d)}
+                                className="admin-fast-row hover:bg-white/[0.025] transition-colors cursor-pointer group"
+                              >
+                                <td className="px-3 py-3.5 whitespace-nowrap align-top">
+                                  <span className="font-mono text-xs font-semibold text-white block">{d.regId}</span>
+                                  <span className="text-[10px] text-zinc-500 font-mono block mt-0.5">{formatDisplayDate(d.timestamp)}</span>
+                                  <span className="text-[10px] font-mono text-emerald-400 block mt-0.5">Host School</span>
+                                </td>
+                                <td className="px-3 py-3.5 align-top">
+                                  <span className="font-semibold text-white group-hover:underline block">{d.fullName}</span>
+                                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                                    Grade {d.grade || "—"} · DOB: {d.dob || "—"}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-zinc-500 block mt-0.5">
+                                    No Bus (Northfield)
+                                  </span>
+                                </td>
+                                <td className="px-3 py-3.5 align-top">
+                                  <div className="space-y-0.5 text-[11px] font-mono leading-snug">
+                                    {[1, 2, 3].map((n) => {
+                                      const cm = d[`pref${n}_committee`];
+                                      const ct = d[`pref${n}_country`];
+                                      if (!cm) return null;
+                                      return (
+                                        <div key={n} className="truncate max-w-[180px] text-zinc-300" title={`Choice ${n}: ${cm}${ct ? " — " + ct : ""}`}>
+                                          <span className="text-zinc-600">{n}.</span>{" "}
+                                          <span className="text-zinc-100 font-medium">{cm}</span>
+                                          {ct ? <span className="text-zinc-500"> · {ct}</span> : ""}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
+                                  <span className="text-zinc-200 block font-mono text-[11px] truncate max-w-[165px]" title={d.email}>{d.email}</span>
+                                  <a
+                                    href={`https://wa.me/91${String(d.phone || "").replace(/[^0-9]/g, "")}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-zinc-400 hover:text-white transition-colors text-[11px] font-mono block mt-0.5"
+                                  >
+                                    +91 {d.phone || "—"}
+                                  </a>
+                                  {(d.emergencyName || d.emergencyPhone) && (
+                                    <span className="text-[10px] font-mono text-zinc-500 block mt-0.5 truncate max-w-[165px]">
+                                      Parent: {d.emergencyName || "—"}{d.emergencyPhone ? ` · ${d.emergencyPhone}` : ""}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-3 py-3.5 align-top" onClick={(e) => e.stopPropagation()}>
+                                  {d.allocatedCommittee ? (
+                                    <div>
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-mono text-xs font-bold text-white">{d.allocatedCommittee}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleClearAllocation(d.regId || d.id, d.fullName || d.name, d.email, d.id)}
+                                          title="Clear Allocation"
+                                          className="text-zinc-600 hover:text-red-400 p-0.5 rounded cursor-pointer transition-colors"
+                                        >
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                      </div>
+                                      <span className="block text-[11px] text-zinc-400 truncate max-w-[160px] mt-0.5">
+                                        {d.allocatedCountry || "General Delegate"}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAllottingDelegate(d);
+                                        setAllotForm({
+                                          committee: d.pref1_committee || "DISEC",
+                                          country: (d.pref1_country || "").split("/")[0]?.trim() || "",
+                                          sendEmail: false,
+                                        });
+                                      }}
+                                      className="text-[11px] font-mono text-emerald-400 hover:text-white underline decoration-emerald-700 underline-offset-2 cursor-pointer"
+                                    >
+                                      + Assign
+                                    </button>
+                                  )}
+                                </td>
+                                <td className="px-3 py-3.5 whitespace-nowrap align-top" onClick={(e) => e.stopPropagation()}>
+                                  <span className="font-mono text-xs font-semibold text-white block">₹{Number(d.registrationFee || 1800).toLocaleString("en-IN")}</span>
+                                  <span className="text-[10px] font-mono text-zinc-500 block truncate max-w-[120px]">{d.paymentUTR || "—"}</span>
+                                  <div className="flex items-center gap-2 mt-1 text-[11px] font-mono">
+                                    {d.paymentStatus === "VERIFIED" ? (
+                                      <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                        Verified
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1.5 text-amber-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                                        Pending
+                                      </span>
+                                    )}
+                                    {d.paymentScreenshotURL && (
+                                      <button
+                                        onClick={() => openScreenshotLightbox(d.paymentScreenshotURL, d)}
+                                        className="text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
+                                      >
+                                        Proof
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3.5 text-right whitespace-nowrap align-top sticky right-0 z-10 bg-[#050505] group-hover:bg-[#0c0c0c] border-l border-[#141414]" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center justify-end gap-1">
+                                    {d.paymentStatus !== "VERIFIED" && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleVerifyPayment(d.regId, d.email, "VERIFIED")}
+                                        className="h-7 px-2 text-[10px] font-mono text-white border-[#262626] hover:bg-white hover:text-black cursor-pointer mr-1"
+                                      >
+                                        Verify
+                                      </Button>
+                                    )}
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => setViewingDossier(d)}
+                                      className="h-7 w-7 text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                                      title="Open Delegate Drawer"
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => setEditingDelegate(d)}
+                                      className="h-7 w-7 text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                                      title="Edit Delegate"
+                                    >
+                                      <Edit3 className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => {
+                                        setAllottingDelegate(d);
+                                        setAllotForm({
+                                          committee: d.allocatedCommittee || d.pref1_committee || "DISEC",
+                                          country: d.allocatedCountry || (d.pref1_country || "").split("/")[0]?.trim() || "",
+                                          sendEmail: false,
+                                        });
+                                      }}
+                                      className="h-7 w-7 text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                                      title="Allot Committee & Portfolio"
+                                    >
+                                      <Layers className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => handleDeleteDelegate(d.regId, d.fullName, d.email)}
+                                      className="h-7 w-7 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                                      title="Delete Delegate"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
+
+          {/* ===============================================================
               TAB: SOCIALS NIGHT PASSES (₹499 & GROUP 30+ TRANSPORT)
               =============================================================== */}
           {activeTab === "socials" && (() => {
@@ -4856,26 +5220,6 @@ export default function SuperAdminPage() {
                 String(d.paymentUTR || "").toUpperCase() === "LUMEN-ACQUIRED" ||
                 String(d.referral || "").toUpperCase() === "LUMEN-MUN"
             );
-
-            const copyToClipboardSafe = async (val, label) => {
-              try {
-                if (navigator.clipboard && window.isSecureContext) {
-                  await navigator.clipboard.writeText(val);
-                } else {
-                  const ta = document.createElement("textarea");
-                  ta.value = val;
-                  ta.style.position = "fixed";
-                  ta.style.opacity = "0";
-                  document.body.appendChild(ta);
-                  ta.select();
-                  document.execCommand("copy");
-                  document.body.removeChild(ta);
-                }
-                notify(`Copied ${label}: ${val}`);
-              } catch (_) {
-                window.prompt(`Copy ${label}:`, val);
-              }
-            };
 
             const handleAddRosterMember = async (e) => {
               e.preventDefault();

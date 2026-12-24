@@ -3618,6 +3618,7 @@ export async function POST(request) {
       const calcFeeForRow = (row) => {
         const regId = String(row.reg_id || '').toUpperCase();
         if (regId.includes('LMN')) return 2000;
+        if (regId.includes('NF-') || String(row.referral || '').toUpperCase() === 'NORTHFIELD') return 1800;
         if (regId.includes('SOC')) return 499;
         const t = extractPaymentMs(row.payment_utr, row.created_at || row.timestamp);
         let baseFee = 2100;

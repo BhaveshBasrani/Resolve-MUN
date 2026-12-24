@@ -225,6 +225,7 @@ export async function GET(request) {
     const rawEmail = searchParams.get('email');
     const rawOcEmail = searchParams.get('ocEmail');
     const rawLumenEmail = searchParams.get('lumenEmail');
+    const rawNorthfieldEmail = searchParams.get('northfieldEmail');
     const mode = searchParams.get('mode');
 
     // MODE 00B: Public Live Secretariat & OC Referral Leaderboard (?mode=leaderboard)
@@ -304,7 +305,7 @@ export async function GET(request) {
             // Skip self-referrals, free Lumen transfers, and Socials Passes (no rem on Socials)
             if (ownerEmail && d.email === ownerEmail) continue;
             const idUp = String(d.id || '').toUpperCase();
-            if (idUp.startsWith('RM-LMN-') || idUp.startsWith('RM-SOC-')) continue;
+            if (idUp.startsWith('RM-LMN-') || idUp.startsWith('RM-SOC-') || idUp.startsWith('RM-NF-')) continue;
             const { commission: delComm } = computeReferralPayoutForDelegate(d, c);
             entry.totalCount += 1;
             if (isRowVerified(d)) {
@@ -402,6 +403,62 @@ export async function GET(request) {
         topCodes = Array.from(byOwner.values());
       } catch (_) {}
       return NextResponse.json({ success: true, bios, topCodes }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+
+    // MODE 0B-NF: Northfield Host School Delegate Lookup (?northfieldEmail=...)
+    if (rawNorthfieldEmail) {
+      const email = rawNorthfieldEmail.trim().toLowerCase();
+      let northfieldDelegate = null;
+      if (supabase && email) {
+        try {
+          const { data: row } = await supabase
+            .from('delegate_applications')
+            .select('*')
+            .ilike('email', email)
+            .limit(1)
+            .maybeSingle();
+          if (row) {
+            const rawId = row.reg_id || row.id || '';
+            const shortId = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(rawId))
+              ? `RM-NF-${String(rawId).replace(/-/g, '').slice(0, 4).toUpperCase()}`
+              : String(rawId).replace(/^RM26-DEL-/i, 'RM-');
+            northfieldDelegate = {
+              id: row.id,
+              regId: shortId,
+              fullName: row.name || row.full_name || '',
+              email: row.email || email,
+              phone: row.phone || '',
+              school: row.institute || row.school || 'Northfield International School',
+              grade: row.grade || '',
+              dob: row.dob || '',
+              address: row.address || '',
+              emergencyName: row.emergency_name || '',
+              emergencyPhone: row.emergency_phone || '',
+              experience: row.experience || '',
+              transport: 'No (Host School — Northfield)',
+              pref1Committee: row.pref1_committee || '',
+              pref1Country: row.pref1_country || '',
+              pref2Committee: row.pref2_committee || '',
+              pref2Country: row.pref2_country || '',
+              pref3Committee: row.pref3_committee || '',
+              pref3Country: row.pref3_country || '',
+              preferencesLocked: Boolean(String(row.allocated_committee || '').trim()),
+              allocatedCommittee: row.allocated_committee || '',
+              allocatedCountry: row.allocated_country || '',
+              paymentUtr: row.payment_utr || '',
+              paymentScreenshotUrl: row.payment_screenshot_url || '',
+              status: row.status || 'PENDING',
+              paymentStatus: String(row.payment_status || '').toUpperCase() === 'VERIFIED' ? 'VERIFIED' : 'PENDING_VERIFICATION',
+              createdAt: row.created_at,
+            };
+          }
+        } catch (_) {}
+      }
+      return NextResponse.json({
+        success: true,
+        found: Boolean(northfieldDelegate),
+        northfieldDelegate,
+      });
     }
 
     // MODE 0A: Acquired Lumen MUN Delegate Lookup (?lumenEmail=...)
@@ -518,7 +575,7 @@ export async function GET(request) {
       const myReferrals = allDelegates
         .filter((d) => {
           const idUp = String(d.id || '').toUpperCase();
-          return d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email && !idUp.startsWith('RM-SOC-') && !idUp.startsWith('RM-LMN-');
+          return d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email && !idUp.startsWith('RM-SOC-') && !idUp.startsWith('RM-LMN-') && !idUp.startsWith('RM-NF-');
         })
         .map((d) => {
           const cfg = codeMap.get(d.referralCode) || {};
@@ -773,7 +830,7 @@ export async function GET(request) {
       const myReferrals = delegates
         .filter((d) => {
           const idUp = String(d.id || '').toUpperCase();
-          return d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email && !idUp.startsWith('RM-SOC-') && !idUp.startsWith('RM-LMN-');
+          return d.referralCode && myCodeSet.has(d.referralCode) && d.email !== email && !idUp.startsWith('RM-SOC-') && !idUp.startsWith('RM-LMN-') && !idUp.startsWith('RM-NF-');
         })
         .map((d) => {
           const cfg = codeMap.get(d.referralCode) || {};
@@ -1569,6 +1626,188 @@ export async function POST(request) {
         success: true,
         regId: savedRegId,
         message: 'Lumen Delegate transfer & payment proof submitted! Awaiting Secretariat approval.',
+      });
+    }
+
+    if (action === 'COMPLETE_NORTHFIELD_ONBOARDING') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        return NextResponse.json({ success: false, message: 'Valid signed-in email is required.' }, { status: 400 });
+      }
+      const fullName = String(body.fullName || '').trim();
+      const phone = String(body.phone || '').trim();
+      const grade = String(body.grade || '').trim();
+      const dob = String(body.dob || '').trim();
+      const address = String(body.address || '').trim();
+      const emergencyName = String(body.emergencyName || '').trim();
+      const emergencyPhone = String(body.emergencyPhone || '').trim();
+      const experience = String(body.experience || 'First Timer / N/A').trim();
+      const pref1Committee = String(body.pref1Committee || '').trim();
+      const pref1Country = String(body.pref1Country || '').trim();
+      const pref2Committee = String(body.pref2Committee || '').trim();
+      const pref2Country = String(body.pref2Country || '').trim();
+      const pref3Committee = String(body.pref3Committee || '').trim();
+      const pref3Country = String(body.pref3Country || '').trim();
+      const paymentUtr = String(body.paymentUtr || '').trim();
+
+      if (!fullName || !phone || !grade || !dob || !emergencyName || !emergencyPhone || !pref1Committee || !pref2Committee || !pref3Committee) {
+        return NextResponse.json(
+          { success: false, message: 'Please complete your details, parent contact, DOB, and all 3 committee preferences.' },
+          { status: 400 }
+        );
+      }
+      const cleanDelPhone = phone.replace(/\D/g, '').slice(-10);
+      const cleanEmgPhone = emergencyPhone.replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(cleanDelPhone) || !/^[6-9]\d{9}$/.test(cleanEmgPhone)) {
+        return NextResponse.json(
+          { success: false, message: 'Please enter valid 10-digit Indian mobile numbers for yourself and your parent/guardian.' },
+          { status: 400 }
+        );
+      }
+      if (cleanDelPhone === cleanEmgPhone) {
+        return NextResponse.json(
+          { success: false, message: "Parent / Emergency number cannot be the same as the delegate's phone number." },
+          { status: 400 }
+        );
+      }
+      if (new Set([pref1Committee, pref2Committee, pref3Committee].map((c) => c.toUpperCase())).size < 3) {
+        return NextResponse.json(
+          { success: false, message: 'Please select 3 distinct committees.' },
+          { status: 400 }
+        );
+      }
+      if (!paymentUtr) {
+        return NextResponse.json(
+          { success: false, message: 'Please enter your UPI transaction ID / UTR reference.' },
+          { status: 400 }
+        );
+      }
+
+      let savedRegId = `RM-NF-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (supabase) {
+        try {
+          const { data: existing } = await supabase
+            .from('delegate_applications')
+            .select('*')
+            .ilike('email', email)
+            .limit(1)
+            .maybeSingle();
+
+          if (existing?.id) {
+            const exIdUp = String(existing.reg_id || '').toUpperCase();
+            const exRefUp = String(existing.referral || '').toUpperCase();
+            const exInfoUp = String(existing.additional_info || '').toUpperCase();
+            const isExistingNf = exIdUp.startsWith('RM-NF-') || exRefUp === 'NORTHFIELD' || exInfoUp.includes('NORTHFIELD_HOST_SCHOOL');
+            if (!isExistingNf) {
+              return NextResponse.json(
+                {
+                  success: false,
+                  message: `This email (${email}) is already registered under ${existing.reg_id || 'another pass'}. Please use a different email or open your Dashboard.`,
+                },
+                { status: 409 }
+              );
+            }
+            savedRegId = exIdUp.startsWith('RM-NF-') ? existing.reg_id : savedRegId;
+          } else {
+            // Ensure collision-free RM-NF-XXXX ID
+            for (let attempt = 0; attempt < 8; attempt++) {
+              const { data: clash } = await supabase
+                .from('delegate_applications')
+                .select('id')
+                .eq('reg_id', savedRegId)
+                .limit(1);
+              if (!clash || clash.length === 0) break;
+              savedRegId = `RM-NF-${Math.floor(1000 + Math.random() * 9000)}`;
+            }
+          }
+
+          let paymentScreenshotUrl = String(body.paymentScreenshotUrl || '').trim() || existing?.payment_screenshot_url || '';
+          const paymentScreenshotBase64 = String(body.paymentScreenshotBase64 || '').trim();
+          if (!paymentScreenshotUrl && paymentScreenshotBase64) {
+            paymentScreenshotUrl = await uploadBase64ProofToStorage(paymentScreenshotBase64, 'payment-screenshots', savedRegId);
+          }
+          if (!paymentScreenshotUrl) {
+            return NextResponse.json(
+              { success: false, message: 'Please upload your ₹1,800 payment screenshot.' },
+              { status: 400 }
+            );
+          }
+
+          const isAlreadyAllocated = Boolean(String(existing?.allocated_committee || '').trim());
+          const alreadyVerified = String(existing?.payment_status || '').toUpperCase() === 'VERIFIED';
+
+          const nfPayload = {
+            reg_id: savedRegId,
+            name: fullName,
+            email,
+            phone,
+            institute: 'Northfield International School',
+            grade,
+            dob,
+            address,
+            emergency_name: emergencyName,
+            emergency_phone: emergencyPhone,
+            experience,
+            transport: 'No (Host School — Northfield)',
+            pref1_committee: isAlreadyAllocated ? existing.pref1_committee : pref1Committee,
+            pref1_country: isAlreadyAllocated ? existing.pref1_country : pref1Country,
+            pref2_committee: isAlreadyAllocated ? existing.pref2_committee : pref2Committee,
+            pref2_country: isAlreadyAllocated ? existing.pref2_country : pref2Country,
+            pref3_committee: isAlreadyAllocated ? existing.pref3_committee : pref3Committee,
+            pref3_country: isAlreadyAllocated ? existing.pref3_country : pref3Country,
+            registration_fee: 1800,
+            payment_utr: paymentUtr,
+            payment_screenshot_url: paymentScreenshotUrl,
+            referral: 'NORTHFIELD',
+            payment_status: alreadyVerified ? 'VERIFIED' : 'PENDING_VERIFICATION',
+            status: alreadyVerified ? (isAlreadyAllocated ? 'ALLOTTED' : 'Confirmed') : 'PENDING',
+            additional_info: body.liabilityAccepted ? 'NORTHFIELD_HOST_SCHOOL | LIABILITY_ACCEPTED' : 'NORTHFIELD_HOST_SCHOOL',
+            updated_at: new Date().toISOString(),
+          };
+
+          if (existing?.id) {
+            const { error: updErr } = await supabase
+              .from('delegate_applications')
+              .update(nfPayload)
+              .eq('id', existing.id);
+            if (updErr) return NextResponse.json({ success: false, message: updErr.message }, { status: 500 });
+          } else {
+            const { error: insErr } = await supabase
+              .from('delegate_applications')
+              .insert([nfPayload]);
+            if (insErr) return NextResponse.json({ success: false, message: insErr.message }, { status: 500 });
+          }
+
+          await supabase.from('draft_leads').delete().ilike('email', email);
+        } catch (err) {
+          return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+        }
+      }
+
+      await sendTransactionalEmail({
+        to: email,
+        cc: RESOLVE_CC_EMAIL,
+        name: fullName,
+        subject: `Northfield Registration Received — Verification Pending [${savedRegId}]`,
+        eyebrow: 'Northfield International School · ₹1,800 Host Rate',
+        title: 'Registration Received',
+        text:
+          `Thank you for registering for Resolve MUN 2.0 via the Northfield International School portal!\n\n` +
+          `Registration ID: ${savedRegId}\nFee: ₹1,800 (Host School Rate · No Bus Transport)\nUTR: ${paymentUtr}\nPreferences: ${[pref1Committee, pref2Committee, pref3Committee].filter(Boolean).join(' · ')}\n\n` +
+          `Our team is verifying your payment screenshot. Once approved, your QR Gate Pass and committee allotment will appear on your dashboard.\n\n` +
+          `Resolve MUN 2.0 Secretariat`,
+        ctaLabel: 'Open Dashboard',
+        ctaUrl: 'https://resolvemun.in/dashboard',
+        highlightBox: {
+          label: 'Northfield Delegate Pass',
+          value: `${savedRegId} · ₹1,800 · UTR: ${paymentUtr}`,
+        },
+      }).catch(() => {});
+
+      return NextResponse.json({
+        success: true,
+        regId: savedRegId,
+        message: 'Northfield registration submitted! Awaiting payment verification.',
       });
     }
 
