@@ -12,7 +12,6 @@ const COMMITTEE_TABS = [
   { key: 'UNCSW', gid: '2044649445' },
   { key: 'Lok Sabha', gid: '1180806157' },
   { key: 'Marvel', gid: '1805064392' },
-  { key: 'IFI', gid: '273836606' },
 ];
 
 // Lightweight 30-second server cache for instant responses + real-time freshness
@@ -61,7 +60,6 @@ function normalizeCommitteeKey(raw) {
   if (s.includes('uncsw')) return 'UNCSW';
   if (s.includes('lok sabha') || s.includes('loksabha')) return 'Lok Sabha';
   if (s.includes('marvel')) return 'Marvel';
-  if (s.includes('ifi') || s.includes('film')) return 'IFI';
   return '';
 }
 
@@ -275,7 +273,7 @@ export async function GET(request) {
       return formatMatrixResponse(cachedPayload, isAdmin);
     }
 
-    // 1. Fetch all 6 committee tabs from Google Sheets + live Supabase allocations in parallel
+    // 1. Fetch all 5 committee tabs from Google Sheets + live Supabase allocations in parallel
     const [sheetResults, dbRes] = await Promise.all([
       Promise.allSettled(COMMITTEE_TABS.map((t) => fetchSheetTab(t))),
       supabase

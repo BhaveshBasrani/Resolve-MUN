@@ -14,7 +14,6 @@ const COMMITTEES = [
   { key: "UNCSW", label: "UNCSW" },
   { key: "Lok Sabha", label: "LOK SABHA" },
   { key: "Marvel", label: "MARVEL" },
-  { key: "IFI", label: "IFI" },
 ];
 
 function MatrixContent() {

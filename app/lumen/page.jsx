@@ -32,7 +32,6 @@ const COMMITTEES = [
   "DISEC",
   "Lok Sabha",
   "Marvel",
-  "IFI",
 ];
 
 const GRADES = [

@@ -61,7 +61,7 @@ export const homeHtml = `
         <div class="selection-card-body" style="padding: 8px 0;">
           <h3 style="font-size: 1.25rem; color: #ffffff;">INDIVIDUAL DELEGATE</h3>
           <p style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.78); line-height: 1.45;">
-            Represent a portfolio across 6 dynamic committees (UNCSW, UNHRC, DISEC, Lok Sabha, Marvel, IFI).
+            Represent a portfolio across 5 dynamic committees (UNCSW, UNHRC, DISEC, Lok Sabha, Marvel).
           </p>
         </div>
         <div class="selection-card-action">
@@ -72,13 +72,13 @@ export const homeHtml = `
       <!-- 2. Institutional Delegation -->
       <div id="pathwayCardDelegation" class="selection-card selection-card--delegation selection-card--featured" style="border: 1.5px solid rgba(56, 189, 248, 0.45); background: linear-gradient(135deg, rgba(12, 74, 110, 0.4) 0%, rgba(15, 23, 42, 0.92) 100%); cursor: pointer;" onclick="selectPathway('delegation')">
         <div class="selection-card-header">
-          <span id="pathwayBadgeDelegation" class="selection-badge" style="background: #0284c7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">MIN 8 · ALL 6 COMMITTEES</span>
+          <span id="pathwayBadgeDelegation" class="selection-badge" style="background: #0284c7; color: #ffffff; font-weight: 800; letter-spacing: 0.08em;">MIN 8 · ALL 5 COMMITTEES</span>
           <span id="delegationPrizePoolBadge" style="font-size: 10px; color: #7dd3fc; font-family: monospace;">₹15,000 PRIZE POOL</span>
         </div>
         <div class="selection-card-body" style="padding: 8px 0;">
           <h3 style="font-size: 1.25rem; color: #ffffff;">DELEGATION</h3>
           <p id="delegationPrizePoolDesc" style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.78); line-height: 1.45;">
-            Minimum 8 delegates, with at least one delegate in each of the 6 eligible committees · Register individually · Final delegate list must be submitted by 23 December 2026 · ₹15,000 Best Delegation CP (not averaged).
+            Minimum 8 delegates, with at least one delegate in each of the 5 eligible committees · Register individually · Final delegate list must be submitted by 23 December 2026 · ₹15,000 Best Delegation CP (not averaged).
           </p>
         </div>
         <div class="selection-card-action">
@@ -255,7 +255,6 @@ export const homeHtml = `
             <option value="DISEC">DISEC</option>
                         <option value="Lok Sabha">Lok Sabha</option>
             <option value="Marvel">Marvel</option>
-            <option value="IFI">IFI (Indian Film Industry)</option>
           </select>
           <div id="pref1_container" style="display: none; margin-top: 10px;">
             <div id="pref1_portfolios" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -281,7 +280,6 @@ export const homeHtml = `
             <option value="DISEC">DISEC</option>
                         <option value="Lok Sabha">Lok Sabha</option>
             <option value="Marvel">Marvel</option>
-            <option value="IFI">IFI (Indian Film Industry)</option>
           </select>
           <div id="pref2_container" style="display: none; margin-top: 10px;">
             <div id="pref2_portfolios" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -307,7 +305,6 @@ export const homeHtml = `
             <option value="DISEC">DISEC</option>
                         <option value="Lok Sabha">Lok Sabha</option>
             <option value="Marvel">Marvel</option>
-            <option value="IFI">IFI (Indian Film Industry)</option>
           </select>
           <div id="pref3_container" style="display: none; margin-top: 10px;">
             <div id="pref3_portfolios" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -2066,7 +2063,6 @@ export const homeHtml = `
               <option value="DISEC">DISEC</option>
                             <option value="Lok Sabha">Lok Sabha</option>
               <option value="Marvel">Marvel</option>
-              <option value="IFI">IFI (Indian Film Industry)</option>
             </select>
           </div>
           <div>
@@ -2078,7 +2074,6 @@ export const homeHtml = `
               <option value="DISEC">DISEC</option>
                             <option value="Lok Sabha">Lok Sabha</option>
               <option value="Marvel">Marvel</option>
-              <option value="IFI">IFI (Indian Film Industry)</option>
             </select>
           </div>
         </div>
@@ -2136,7 +2131,7 @@ export const homeHtml = `
         </div>
       </div>
       <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 0.73rem; line-height: 1.5; color: #e4e4e7;">
-        <strong style="color: #ffffff;">Eligibility:</strong> Minimum <strong>8 delegates</strong>, with at least <strong>one delegate in each of the 6 eligible committees</strong> (UNCSW, UNHRC, DISEC, Lok Sabha, Marvel, IFI) · Every delegate must <strong>register individually</strong> · <strong>Final delegate list must be submitted by 23 December 2026</strong>.
+        <strong style="color: #ffffff;">Eligibility:</strong> Minimum <strong>8 delegates</strong>, with at least <strong>one delegate in each of the 5 eligible committees</strong> (UNCSW, UNHRC, DISEC, Lok Sabha, Marvel) · Every delegate must <strong>register individually</strong> · <strong>Final delegate list must be submitted by 23 December 2026</strong>.
         <span style="display: block; margin-top: 5px;"><strong style="color: #ffffff;">Marksheet will NOT be averaged:</strong> Total cumulative points win (e.g., 4 BDs + 3 HCs in 20 beats 2 BDs + 1 HC in 15). <a href="/delegation" style="color: #7dd3fc; text-decoration: underline;">View full Delegation Policy &rarr;</a></span>
       </div>
     </div>

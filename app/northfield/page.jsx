@@ -38,7 +38,6 @@ const COMMITTEES = [
   "DISEC",
   "Lok Sabha",
   "Marvel",
-  "IFI",
 ];
 
 const GRADES = [
@@ -739,8 +738,6 @@ export default function NorthfieldRegistrationPage() {
                           placeholder={
                             form[commKey] === "Marvel"
                               ? "Preferred character(s)"
-                              : form[commKey] === "IFI"
-                              ? "Actor / Director preference"
                               : "e.g. India / Japan / Brazil"
                           }
                           className={`${INPUT_CLS} disabled:opacity-50`}

@@ -1432,7 +1432,7 @@ export default function Home() {
         if (badgeDelg) {
           badgeDelg.innerText =
             settings.delegationOpen !== false && settings.registrationsOpen !== false
-              ? "MIN 8 · ALL 6 COMMITTEES"
+              ? "MIN 8 · ALL 5 COMMITTEES"
               : "CLOSED";
         }
         const perDelNote = document.getElementById("delPerDelegateNote");

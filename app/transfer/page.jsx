@@ -46,7 +46,7 @@ const REGISTRATION_MODES = [
   },
 ];
 
-const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "Lok Sabha", "Marvel", "IFI"];
+const COMMITTEES = ["UNCSW", "UNHRC", "DISEC", "Lok Sabha", "Marvel"];
 
 const STEPS = [
   { num: 1, label: "Pass Type" },

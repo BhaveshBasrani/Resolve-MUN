@@ -12,16 +12,19 @@ const SHORT_SUBTITLES = {
   uncsw: "Status of Women",
   loksabha: "Indian Parliament",
   marvel: "Crisis Committee",
-  ifi: "Indian Film Industry",
 };
 
 const COMMITTEES = COMMITTEE_AGENDAS.map((c) => ({
   ...c,
   shortMeta: SHORT_SUBTITLES[c.id] || c.fullName,
   files: [
-    { id: "bg", name: "Background Guide", meta: "Coming Soon" },
+    {
+      id: "bg",
+      name: "Background Guide",
+      meta: c.bgUrl ? "Open PDF" : "Classified",
+    },
     { id: "eb", name: "EB Information", meta: "Coming Soon" },
-    { id: "matrix", name: "Allocation Matrix", meta: "Live Matrix" },
+    { id: "matrix", name: "Allocation Matrix", meta: c.id === "marvel" ? "Classified" : "Live Matrix" },
     {
       id: "agenda",
       name: "Agenda",
@@ -116,6 +119,23 @@ export default function CommitteesSection() {
   };
 
   const handleFileSelect = (file, comm) => {
+    if (file?.id === "bg") {
+      if (comm.bgUrl) {
+        if (typeof window !== "undefined") {
+          window.open(comm.bgUrl, "_blank", "noopener,noreferrer");
+        }
+        return;
+      }
+      if (typeof window !== "undefined" && window.showCustomAlert) {
+        window.showCustomAlert(
+          comm.id === "marvel"
+            ? "Marvel — Background Guide is CLASSIFIED."
+            : `${comm.label} — Background Guide Coming Soon!`,
+          "info"
+        );
+      }
+      return;
+    }
     if (file?.id === "agenda") {
       setSelectedAgendaComm(comm);
       return;
@@ -176,7 +196,7 @@ export default function CommitteesSection() {
           Where the Debate Happens
         </h2>
         <p className="font-['Oswald'] text-xs sm:text-sm font-normal text-zinc-400 max-w-xl mx-auto tracking-wide uppercase leading-relaxed text-center">
-          Six committees. Tap any folder to open its Live Allocation Matrix, Agenda, EB Info &amp; Background Guide.
+          Five committees. Tap any folder to open its Background Guide, Live Allocation Matrix, Agenda &amp; EB Info.
         </p>
       </div>
 
@@ -203,8 +223,20 @@ export default function CommitteesSection() {
               onOpenChange={(isOpen) => setActiveFolder(isOpen ? comm.id : null)}
               onFileSelect={(file) => handleFileSelect(file, comm)}
               menu={[
+                ...(comm.bgUrl
+                  ? [
+                      {
+                        label: "Open Background Guide (PDF)",
+                        onSelect: () => {
+                          if (typeof window !== "undefined") {
+                            window.open(comm.bgUrl, "_blank", "noopener,noreferrer");
+                          }
+                        },
+                      },
+                    ]
+                  : []),
                 {
-                  label: "Open Live Allocation Matrix",
+                  label: comm.id === "marvel" ? "Allocation Matrix (Classified)" : "Open Live Allocation Matrix",
                   onSelect: () => openMatrixFor(comm),
                 },
                 {

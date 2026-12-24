@@ -13,7 +13,6 @@ const COMMITTEES = [
   "UNCSW",
   "Lok Sabha",
   "Marvel",
-  "IFI",
 ];
 
 const CELL =
@@ -128,7 +127,7 @@ export default function DelegationCriteriaPage() {
               </div>
               <div className="mt-8 border-t border-white/[0.08] pt-4 flex items-center justify-between text-[11px] font-mono text-zinc-400">
                 <span>Min. 8 Delegates</span>
-                <span className="text-white">All 6 Committees</span>
+                <span className="text-white">All 5 Committees</span>
               </div>
             </div>
 
@@ -241,13 +240,13 @@ export default function DelegationCriteriaPage() {
                 className="block text-3xl font-bold text-white tabular-nums"
                 style={{ fontFamily: "'Oswald', sans-serif" }}
               >
-                6 / 6
+                5 / 5
               </span>
               <span className="block text-xs font-semibold text-white mt-2">
                 1 Person Per Committee
               </span>
               <p className="m-0 text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                Minimum 8 delegates, with at least one delegate in each of the 6 eligible committees ({COMMITTEES.join(", ")}).
+                Minimum 8 delegates, with at least one delegate in each of the 5 eligible committees ({COMMITTEES.join(", ")}).
               </p>
             </div>
 

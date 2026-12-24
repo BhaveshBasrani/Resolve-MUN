@@ -437,7 +437,7 @@ export default function DelegateDashboard() {
     if (u.includes("UNCSW")) return "UNCSW";
     if (u.includes("UNHRC")) return "UNHRC";
     if (u.includes("DISEC")) return "DISEC";
-    if (u === "IFI" || u.includes("INDIAN FILM")) return "IFI";
+    if (u === "IFI" || u.includes("INDIAN FILM")) return "";
     return s;
   };
 
@@ -2744,7 +2744,6 @@ export default function DelegateDashboard() {
                       <option value="DISEC">DISEC</option>
                       <option value="Lok Sabha">Lok Sabha</option>
                       <option value="Marvel">Marvel Crisis Committee</option>
-                      <option value="IFI">IFI (Indian Film Industry)</option>
                     </select>
                   </div>
 
@@ -3044,7 +3043,6 @@ export default function DelegateDashboard() {
                             <option value="DISEC">DISEC</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
-                            <option value="IFI">IFI (Indian Film Industry)</option>
                           </select>
                         </div>
                         <div>
@@ -3080,7 +3078,6 @@ export default function DelegateDashboard() {
                             <option value="DISEC">DISEC</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
-                            <option value="IFI">IFI (Indian Film Industry)</option>
                           </select>
                         </div>
                         <div>
@@ -3116,7 +3113,6 @@ export default function DelegateDashboard() {
                             <option value="DISEC">DISEC</option>
                             <option value="Lok Sabha">Lok Sabha</option>
                             <option value="Marvel">Marvel</option>
-                            <option value="IFI">IFI (Indian Film Industry)</option>
                           </select>
                         </div>
                         <div>
