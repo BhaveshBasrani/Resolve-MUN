@@ -74,10 +74,23 @@ export default function UltraFastEntranceScanner() {
 
   // Scanner Mode: "GATE" (Venue Entry) vs "BUS" (Transport Bus Boarding)
   const [scanMode, setScanMode] = useState("GATE");
-  const [selectedDay, setSelectedDay] = useState("Day 1");
+  const [selectedDay, setSelectedDay] = useState(() => {
+    try {
+      const istDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      return istDate >= "2026-12-27" ? "Day 2" : "Day 1";
+    } catch (_) {
+      return "Day 1";
+    }
+  });
   const [actionType, setActionType] = useState("ENTRY"); // ENTRY or EXIT
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [autoCheckIn, setAutoCheckIn] = useState(true);
+  const [syncWarning, setSyncWarning] = useState("");
 
   // Active Scan Pop State
   const [activeBadge, setActiveBadge] = useState(null);
@@ -207,10 +220,24 @@ export default function UltraFastEntranceScanner() {
           transport: "Yes (EB)",
           paymentStatus: "VERIFIED",
         }));
-        setDelegatesList([...regs, ...ocs, ...secs, ...ebs]);
+        const socials = (data.socialsPasses || []).map((s) => ({
+          ...s,
+          roleType: "SOCIALS",
+          regId: normalizePassId(s.regId || s.id),
+          fullName: s.fullName || s.name || "Socials Guest",
+          allocatedCommittee: "Socials Night Pass",
+          allocatedCountry: "Socials Only",
+          transport: String(s.transport || "No"),
+          paymentStatus: String(s.paymentStatus || "PENDING").toUpperCase(),
+        }));
+        setDelegatesList([...regs, ...ocs, ...secs, ...ebs, ...socials]);
         setRosterSyncTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+        setSyncWarning("");
+      } else {
+        setSyncWarning(`Roster sync failed (HTTP ${res.status}). Tap Sync to retry.`);
       }
     } catch (err) {
+      setSyncWarning("Offline / network error loading roster. Tap Sync to retry.");
       console.warn("Roster sync notice:", err);
     } finally {
       setIsLoadingRoster(false);
@@ -259,12 +286,56 @@ export default function UltraFastEntranceScanner() {
           String(matched.referral || "").toUpperCase() === "LUMEN-MUN" ||
           String(matched.transport || "").toLowerCase().includes("lumen");
 
+        const isNorthfield =
+          String(matched.regId || "").toUpperCase().startsWith("RM-NF-") ||
+          String(matched.referral || "").toUpperCase() === "NORTHFIELD" ||
+          String(matched.transport || "").toLowerCase().includes("northfield");
+
         const rawTransport = String(matched.transport || "No").trim();
         const hasBusPass =
           !isLumen &&
+          !isNorthfield &&
+          matched.roleType !== "SOCIALS" &&
           (rawTransport.toLowerCase().startsWith("yes") ||
             matched.roleType === "SECRETARIAT" ||
             matched.roleType === "EB");
+
+        const markLocalStatus = (prop, nextVal) => {
+          const matchId = normalizePassId(matched.regId || matched.id);
+          setDelegatesList((prev) =>
+            prev.map((row) =>
+              normalizePassId(row.regId || row.id) === matchId &&
+              (row.email || "").toLowerCase() === (matched.email || "").toLowerCase()
+                ? { ...row, [prop]: nextVal }
+                : row
+            )
+          );
+        };
+
+        const postCheckIn = (modeStr) => {
+          if (!autoCheckIn) return;
+          fetch("/api/admin/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "RECORD_CHECK_IN",
+              scanMode: modeStr,
+              delegateId: matched.regId || matched.id,
+              fullName: matched.fullName,
+              email: matched.email,
+              role: matched.roleType || "DELEGATE",
+              day: selectedDay,
+              actionType: actionType,
+            }),
+          })
+            .then((r) => {
+              if (!r.ok) setSyncWarning(`Could not save check-in for ${matched.fullName} (HTTP ${r.status}).`);
+              else setSyncWarning("");
+            })
+            .catch(() => {
+              setSyncWarning(`Network error saving check-in for ${matched.fullName}.`);
+            });
+        };
 
         // BUS SCANNER MODE
         if (scanMode === "BUS") {
@@ -283,9 +354,11 @@ export default function UltraFastEntranceScanner() {
             action: actionType,
             time: timeNow,
             message: !hasBusPass
-              ? isLumen
-                ? "LUMEN DELEGATE — NO TRANSPORT INCLUDED (SELF COMMUTE)"
-                : "NO TRANSPORT PASS — SELF COMMUTE OPTED"
+              ? isNorthfield
+                ? "NORTHFIELD HOST SCHOOL — NO BUS TRANSPORT"
+                : isLumen
+                  ? "LUMEN DELEGATE — NO TRANSPORT INCLUDED (SELF COMMUTE)"
+                  : "NO TRANSPORT PASS — SELF COMMUTE OPTED"
               : alreadyBoarded
                 ? `Repeat scan · Already boarded bus for ${selectedDay}`
                 : `Bus Boarding Authorized: ${matched.fullName}`,
@@ -296,31 +369,15 @@ export default function UltraFastEntranceScanner() {
           setScanHistory((prev) => [badgeData, ...prev.slice(0, 49)]);
 
           if (hasBusPass) {
-            matched[busProp] = actionType === "ENTRY" ? "Present" : "Absent";
-            if (autoCheckIn) {
-              fetch("/api/admin/", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  action: "RECORD_CHECK_IN",
-
-                  scanMode: "BUS",
-                  delegateId: matched.regId || matched.id,
-                  fullName: matched.fullName,
-                  email: matched.email,
-                  role: matched.roleType || "DELEGATE",
-                  day: selectedDay,
-                  actionType: actionType,
-                }),
-              }).catch(() => { });
-            }
+            markLocalStatus(busProp, actionType === "ENTRY" ? "Present" : "Absent");
+            postCheckIn("BUS");
           }
         } else {
           // GATE ENTRY SCANNER MODE
           const dayProp = selectedDay === "Day 2" ? "checkInDay2" : "checkInDay1";
           const alreadyCheckedIn = matched[dayProp] === "Present" && actionType === "ENTRY";
           const isPayUnverified =
-            matched.roleType === "DELEGATE" &&
+            (matched.roleType === "DELEGATE" || matched.roleType === "SOCIALS") &&
             !isLumen &&
             String(matched.paymentStatus || "").toUpperCase() !== "VERIFIED";
 
@@ -346,31 +403,15 @@ export default function UltraFastEntranceScanner() {
           setScanHistory((prev) => [badgeData, ...prev.slice(0, 49)]);
 
           if (!isPayUnverified) {
-            matched[dayProp] = actionType === "ENTRY" ? "Present" : "Absent";
-            if (autoCheckIn) {
-              fetch("/api/admin/", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  action: "RECORD_CHECK_IN",
-
-                  scanMode: "GATE",
-                  delegateId: matched.regId || matched.id,
-                  fullName: matched.fullName,
-                  email: matched.email,
-                  role: matched.roleType || "DELEGATE",
-                  day: selectedDay,
-                  actionType: actionType,
-                }),
-              }).catch(() => { });
-            }
+            markLocalStatus(dayProp, actionType === "ENTRY" ? "Present" : "Absent");
+            postCheckIn("GATE");
           }
         }
 
         if (badgeTimerRef.current) clearTimeout(badgeTimerRef.current);
         badgeTimerRef.current = setTimeout(() => {
           setActiveBadge(null);
-        }, 2500);
+        }, 4000);
       } else {
         const failData = {
           id: `scan_${Date.now()}`,
@@ -428,35 +469,41 @@ export default function UltraFastEntranceScanner() {
     e.target.value = "";
   };
 
+  const lastDecodeAtRef = useRef(0);
   const scanFrame = useCallback(() => {
     if (!videoRef.current || !cameraActive) return;
 
+    const nowMs = Date.now();
     const video = videoRef.current;
-    if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+    // Throttle decoding to ~10 FPS on a scaled-down 640px frame so phones stay fast & cool all day
+    if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0 && nowMs - lastDecodeAtRef.current >= 95) {
+      lastDecodeAtRef.current = nowMs;
       let canvas = canvasRef.current;
       if (!canvas) {
         canvas = document.createElement("canvas");
         canvasRef.current = canvas;
       }
+      const scale = Math.min(1, 640 / video.videoWidth);
+      const targetW = Math.max(1, Math.round(video.videoWidth * scale));
+      const targetH = Math.max(1, Math.round(video.videoHeight * scale));
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.drawImage(video, 0, 0, targetW, targetH);
 
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+      const imageData = ctx.getImageData(0, 0, targetW, targetH);
+      const code = jsQR(imageData.data, targetW, targetH, {
         inversionAttempts: "attemptBoth",
       });
 
       if (code && code.data) {
         const scannedText = code.data.trim();
-        const now = Date.now();
         if (
           scannedText !== lastScannedCodeRef.current ||
-          now - lastScanTimestampRef.current > 1800
+          nowMs - lastScanTimestampRef.current > 1800
         ) {
           lastScannedCodeRef.current = scannedText;
-          lastScanTimestampRef.current = now;
+          lastScanTimestampRef.current = nowMs;
           executeScan(scannedText);
         }
       }
@@ -553,9 +600,32 @@ export default function UltraFastEntranceScanner() {
   const busEligibleCount = delegatesList.filter(
     (d) =>
       !String(d.regId || "").startsWith("RM-LMN-") &&
+      !String(d.regId || "").startsWith("RM-NF-") &&
+      d.roleType !== "SOCIALS" &&
       String(d.paymentUTR || "") !== "LUMEN-ACQUIRED" &&
       String(d.transport || "").toLowerCase().startsWith("yes")
   ).length;
+
+  // Instant tap-to-check-in autocomplete matches for walk-up lookup
+  const trimmedSearch = searchQuery.trim().toLowerCase();
+  const quickMatches =
+    trimmedSearch.length >= 2 && !trimmedSearch.includes(":")
+      ? delegatesList
+          .filter((d) => {
+            const fields = [
+              d.fullName,
+              d.name,
+              d.regId,
+              d.email,
+              d.phone,
+              d.allocatedCommittee,
+              d.allocatedCountry,
+              d.institution,
+            ];
+            return fields.some((f) => String(f || "").toLowerCase().includes(trimmedSearch));
+          })
+          .slice(0, 6)
+      : [];
 
   const topBar = (
     <header className="sticky top-0 z-40 h-14 border-b border-[#1f1f1f] bg-black/95 backdrop-blur-sm">
@@ -742,6 +812,23 @@ export default function UltraFastEntranceScanner() {
           </div>
         </div>
 
+        {/* SYNC WARNING BANNER */}
+        {syncWarning && (
+          <div className="p-3 rounded-md border border-red-500/40 bg-red-950/30 text-red-200 text-xs flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
+              <span>{syncWarning}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSyncWarning("")}
+              className="text-red-300 hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* LEFT COLUMN: CAMERA & MANUAL / BARCODE INPUT */}
           <div className="lg:col-span-7 space-y-4">
@@ -910,20 +997,69 @@ export default function UltraFastEntranceScanner() {
                   {scanMode === "BUS" ? "Verify Bus" : "Check In"}
                 </button>
               </div>
+              {quickMatches.length > 0 && (
+                <div className="mt-2 rounded-md border border-[#262626] bg-[#08080a] divide-y divide-[#1a1a1f] overflow-hidden">
+                  {quickMatches.map((m) => (
+                    <button
+                      key={`${m.roleType}-${m.regId}-${m.email}`}
+                      type="button"
+                      onClick={() => executeScan(m.regId || m.email)}
+                      className="w-full px-3 py-2.5 text-left hover:bg-white/[0.06] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-white truncate">
+                          {m.fullName}
+                        </div>
+                        <div className="text-[10px] font-mono text-zinc-400 truncate">
+                          {m.regId} · {m.allocatedCommittee || "Unallocated"}
+                          {m.allocatedCountry ? ` · ${m.allocatedCountry}` : ""}
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/10 text-zinc-200 shrink-0">
+                        {scanMode === "BUS" ? "Tap Bus" : "Tap In"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
           </div>
 
           {/* RIGHT COLUMN: INSTANT VERIFICATION RESULT & SESSION LOG */}
           <div className="lg:col-span-5 space-y-4 flex flex-col">
             {/* Instant Badge Verification Card */}
-            <div className="rounded-md border border-[#262626] bg-black p-5 min-h-[225px] flex flex-col justify-between">
-              <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-2.5">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">
+            <div
+              className={`rounded-md border p-5 min-h-[245px] flex flex-col justify-between transition-colors ${
+                !activeBadge
+                  ? "border-[#262626] bg-black"
+                  : activeBadge.status === "AUTHORIZED" || activeBadge.status === "BUS_AUTHORIZED"
+                    ? activeBadge.isRepeat
+                      ? "border-sky-500/50 bg-sky-950/20"
+                      : "border-emerald-500/60 bg-emerald-950/25"
+                    : activeBadge.status === "PAYMENT_UNVERIFIED"
+                      ? "border-amber-500/60 bg-amber-950/25"
+                      : "border-red-500/60 bg-red-950/25"
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-400">
                   {scanMode === "BUS" ? "Bus Boarding Verification" : "Gate Entry Verification"}
                 </span>
-                <span className="text-[10px] font-mono text-zinc-500">
-                  {selectedDay} · {actionType}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono text-zinc-400">
+                    {selectedDay} · {actionType}
+                  </span>
+                  {activeBadge && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveBadge(null)}
+                      className="text-zinc-400 hover:text-white cursor-pointer"
+                      aria-label="Dismiss result"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {activeBadge ? (
@@ -982,6 +1118,11 @@ export default function UltraFastEntranceScanner() {
                       <p className="m-0 text-zinc-500 font-mono text-[11px]">
                         {activeBadge.delegate.regId} · {activeBadge.delegate.roleType || "DELEGATE"} · {activeBadge.time}
                       </p>
+                      {scanMode === "GATE" && (activeBadge.delegate.roleType === "DELEGATE" || activeBadge.delegate.roleType === "OC") && (
+                        <p className="m-0 pt-1 text-[10px] font-mono uppercase tracking-wider text-amber-300">
+                          Collect Printed &amp; Signed Liability Form
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
