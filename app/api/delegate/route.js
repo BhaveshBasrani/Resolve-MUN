@@ -68,7 +68,12 @@ export async function GET(request) {
           ]);
           const rows1 = Array.isArray(res1.data) ? res1.data : [];
           const rows2 = Array.isArray(res2.data) ? res2.data : [];
-          delRow = rows1[0] || rows2[0] || null;
+          const allMatched = [...rows1, ...rows2];
+          // Prefer full Delegate Pass (non-Socials) over a Socials-only pass on the same email
+          const primaryDelegate = allMatched.find(
+            (r) => !String(r.reg_id || r.delegate_id || '').toUpperCase().startsWith('RM-SOC-')
+          );
+          delRow = primaryDelegate || rows1[0] || rows2[0] || null;
           const idSet = new Set();
           [...rows1, ...rows2].forEach((r) => {
             const rid = String(r.reg_id || r.delegate_id || '').trim();
