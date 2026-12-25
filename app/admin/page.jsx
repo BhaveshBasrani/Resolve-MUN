@@ -960,8 +960,14 @@ export default function SuperAdminPage() {
     if (!editingDelegate) return;
 
     const targetId = editingDelegate.regId || editingDelegate.id;
+    const rawFee = editingDelegate.registrationFee ?? editingDelegate.registration_fee;
+    const parsedFee = rawFee !== undefined && rawFee !== "" && rawFee !== null
+      ? Number(String(rawFee).replace(/[^0-9.]/g, ""))
+      : undefined;
+    const cleanFee = parsedFee !== undefined && Number.isFinite(parsedFee) && parsedFee >= 0 ? parsedFee : undefined;
     const updated = {
       ...editingDelegate,
+      ...(cleanFee !== undefined ? { registrationFee: cleanFee, registration_fee: cleanFee } : {}),
       paymentVerified: editingDelegate.paymentStatus === "VERIFIED" ? "verified" : "Pending",
       updated_at: new Date().toISOString(),
     };
@@ -970,6 +976,9 @@ export default function SuperAdminPage() {
     setRegistrations((prev) =>
       prev.map((d) => (d.regId === targetId || d.id === targetId ? updated : d))
     );
+    if (viewingDossier && (viewingDossier.regId === targetId || viewingDossier.id === targetId)) {
+      setViewingDossier(updated);
+    }
     notify(`Updated record for ${editingDelegate.fullName}`);
     setEditingDelegate(null);
 
@@ -8047,7 +8056,26 @@ export default function SuperAdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Amount Paid (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={editingDelegate.registrationFee ?? editingDelegate.registration_fee ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditingDelegate({
+                        ...editingDelegate,
+                        registrationFee: val === "" ? "" : Number(val),
+                        registration_fee: val === "" ? "" : Number(val),
+                      });
+                    }}
+                    placeholder="e.g. 2100"
+                    className="w-full h-8 px-2.5 rounded-lg border border-white/15 bg-zinc-900 text-white focus:outline-none font-mono"
+                  />
+                </div>
                 <div>
                   <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Payment Status</label>
                   <select

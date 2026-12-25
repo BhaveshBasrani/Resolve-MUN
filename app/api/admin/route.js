@@ -2480,6 +2480,13 @@ export async function POST(request) {
           if (body.allocatedCommittee !== undefined) patch.allocated_committee = body.allocatedCommittee;
           if (body.allocatedCountry !== undefined) patch.allocated_country = body.allocatedCountry;
           if (body.paymentUTR !== undefined) patch.payment_utr = body.paymentUTR;
+          const feeVal = body.registrationFee !== undefined ? body.registrationFee : body.registration_fee;
+          if (feeVal !== undefined && feeVal !== '' && feeVal !== null) {
+            const parsedFee = Number(String(feeVal).replace(/[^0-9.]/g, ''));
+            if (Number.isFinite(parsedFee) && parsedFee >= 0) {
+              patch.registration_fee = parsedFee;
+            }
+          }
           if (body.paymentStatus !== undefined) {
             const rawPs = String(body.paymentStatus || '').toUpperCase();
             const ps = rawPs.includes('FAIL') || rawPs.includes('REJECT')
