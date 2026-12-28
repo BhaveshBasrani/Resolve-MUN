@@ -3480,6 +3480,36 @@ export default function Home() {
     <>
       <Navbar />
 
+      {siteSettings.registrationsOpen === false && (
+        <div
+          style={{
+            position: "fixed",
+            top: "68px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 900,
+            maxWidth: "92vw",
+            padding: "8px 16px",
+            borderRadius: "999px",
+            border: "1px solid rgba(52, 211, 153, 0.35)",
+            background: "rgba(6, 18, 12, 0.88)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)",
+            color: "#ecfdf5",
+            fontSize: "12px",
+            fontFamily: "var(--font-mono, monospace)",
+            letterSpacing: "0.06em",
+            textAlign: "center",
+            boxShadow: "0 12px 36px rgba(0,0,0,0.45)",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          ● Thank you for Resolve MUN 2.0 · Registrations closed · 3.0 coming soon
+        </div>
+      )}
+
       {/* HERO SECTION WITH BOUNDED SHADER BACKGROUND ONLY */}
       <section
         id="hero"
