@@ -373,6 +373,7 @@ export default function Footer() {
       links: [
         { label: "Terms & Conditions", href: "/terms" },
         { label: "Privacy Policy", href: "/terms?tab=privacy" },
+        { label: "Liability Waiver", href: "/liability" },
       ],
     },
   ];

@@ -387,6 +387,10 @@ function TermsContent() {
             <Link href="/#secretariat" className="text-zinc-300 hover:text-white inline-flex items-center gap-1">
               <span>Meet the Team</span>
             </Link>
+            <Link href="/liability" className="text-zinc-300 hover:text-white inline-flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Liability Waiver</span>
+            </Link>
           </div>
         </div>
       </main>

@@ -15,8 +15,6 @@ export const config = {
     '/matrix/:path*',
     '/brochure',
     '/brochure/:path*',
-    '/liability',
-    '/liability/:path*',
     '/leaderboard',
     '/leaderboard/:path*',
     '/leaderborad',
