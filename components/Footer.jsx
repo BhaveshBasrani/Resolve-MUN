@@ -362,44 +362,17 @@ export default function Footer() {
 
   const columns = [
     {
-      title: "Register",
+      title: "Resolve MUN",
       links: [
-        { label: "Delegate", href: "/register/delegate" },
-        { label: "Delegation", href: "/register/delegation" },
-        { label: "Organizing Committee", href: "/register/oc" },
-        { label: "Socials Pass", href: "/register/socials" },
-        { label: "All Registrations", href: "/register" },
+        { label: "Home", href: "/" },
+        { label: "Meet the Team", href: "/#secretariat" },
       ],
     },
     {
-      title: "Conference",
+      title: "Legal",
       links: [
-        { label: "About", href: "/#about" },
-        { label: "Committees", href: "/#committees" },
-        { label: "Passes", href: "/#delegate-pass" },
-        { label: "Venue", href: "/#venue" },
-        { label: "FAQ", href: "/#faq" },
-      ],
-    },
-    {
-      title: "Resources",
-      links: [
-        { label: "Information Brochure (PDF)", href: "/brochure" },
-        { label: "Delegation Policy & ₹15k CP", href: "/delegation" },
-        { label: "Allocation Transfer Form", href: "/transfer" },
-        { label: "Liability Waiver", href: "/liability" },
-        { label: "Terms & No-Refund Policy", href: "/terms" },
+        { label: "Terms & Conditions", href: "/terms" },
         { label: "Privacy Policy", href: "/terms?tab=privacy" },
-      ],
-    },
-    {
-      title: "Contact (4–7 PM)",
-      links: [
-        { label: "Del Affairs · Dhanvi +91 76748 53040", href: "tel:+917674853040" },
-        { label: "Del Affairs · Parinitha +91 95736 58740", href: "tel:+919573658740" },
-        { label: "OC Head · Anshu +91 891 977 9020", href: "tel:+918919779020" },
-        { label: "OC Head · Devansh +91 70759 05890", href: "tel:+917075905890" },
-        { label: "Partnerships · Havish +91 836 753 2224", href: "tel:+918367532224" },
       ],
     },
   ];
@@ -776,7 +749,7 @@ export default function Footer() {
               Model United Nations conference in Hyderabad. {footerInfo.venue} · {footerInfo.dates}.
             </p>
 
-            {/* Social Icons */}
+            {/* Social Icons (Instagram only — contact details hidden post-conference) */}
             <ul className="rdf-social">
               <li className="rdf-r" style={{ "--d": 280 }}>
                 <a
@@ -789,28 +762,6 @@ export default function Footer() {
                     <rect x="3" y="3" width="18" height="18" rx="5" />
                     <circle cx="12" cy="12" r="4.2" />
                     <circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none" />
-                  </svg>
-                </a>
-              </li>
-              <li className="rdf-r" style={{ "--d": 330 }}>
-                <a
-                  href="https://wa.me/917674853040?text=Hi%20Resolve%20MUN%20Delegate%20Affairs"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="WhatsApp"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v7.018Z" />
-                  </svg>
-                </a>
-              </li>
-              <li className="rdf-r" style={{ "--d": 380 }}>
-                <a
-                  href="mailto:resolve.mun@gmail.com"
-                  aria-label="Email"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
                   </svg>
                 </a>
               </li>

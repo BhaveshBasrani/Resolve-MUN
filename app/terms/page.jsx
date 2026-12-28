@@ -379,15 +379,13 @@ function TermsContent() {
 
         {/* Footer Quick Links */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#1c1c20] text-xs text-zinc-500">
-          <span>Official Secretariat Inquiries: resolve.mun@gmail.com</span>
+          <span>Resolve MUN 2.0 &middot; Concluded Archive</span>
           <div className="flex items-center gap-4">
-            <Link href="/transfer" className="text-zinc-300 hover:text-white inline-flex items-center gap-1">
-              <span>Allocation Transfer Form</span>
-              <ExternalLink className="w-3 h-3" />
+            <Link href="/" className="text-zinc-300 hover:text-white inline-flex items-center gap-1">
+              <span>Back to Home</span>
             </Link>
-            <Link href="/liability" className="text-zinc-300 hover:text-white inline-flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Liability Waiver</span>
+            <Link href="/#secretariat" className="text-zinc-300 hover:text-white inline-flex items-center gap-1">
+              <span>Meet the Team</span>
             </Link>
           </div>
         </div>
