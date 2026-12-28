@@ -552,6 +552,9 @@ export default function SecretariatSection() {
         >
           MEET THE TEAM
         </h2>
+        <p className="mt-2 text-xs sm:text-sm text-zinc-400">
+          Who made Resolve MUN 2.0 possible.
+        </p>
       </div>
 
       {/* Interactive Self-Moving Sideways Lanyard Rail (1 Card at a Time on Phones) */}
